@@ -51,21 +51,28 @@ public class BlazorCleanupSmokeTests
             page, _appFixture.BaseAddress, $"Image upload {Guid.NewGuid():N}")).Single();
         await pageObject.GotoAsync($"/recipes/{recipeId}");
 
-        await page.Locator("#FotoUpload").SetInputFilesAsync(new FilePayload
-        {
-            Name = "smoke.png",
-            MimeType = "image/png",
-            Buffer = CreatePng(64, 64)
-        });
-
         var backdrop = page.Locator(".image-cropper-backdrop");
         var content = page.Locator(".image-cropper-content");
-        await content.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        // The InputFile's change event is dispatched over the interactive circuit: a file selection
+        // that lands before the circuit attaches is dropped, so the selection is retried until the
+        // cropper renders (or the overall deadline expires).
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await page.Locator("#FotoUpload").SetInputFilesAsync(new FilePayload
+            {
+                Name = "smoke.png",
+                MimeType = "image/png",
+                Buffer = CreatePng(64, 64)
+            }, new LocatorSetInputFilesOptions { Timeout = 3000 });
+            await content.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 5000 });
+        }, timeoutMilliseconds: 30000);
 
         var saveButton = content.Locator("button.btn-primary");
         // The save button stays disabled until cropper.js has initialized on the loaded image.
         await Expect(saveButton).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = 30000 });
-        await AssertDialogContentInViewportAsync(page, content, content.Locator("img"));
+        // cropper.js renders three <img> elements (hidden source, crop view, preview); the hidden
+        // source has no bounding box, so the first visible one is asserted.
+        await AssertDialogContentInViewportAsync(page, content, content.Locator("img:not(.cropper-hidden)").First);
         await SaveScreenshotAsync(page, "image-cropper");
 
         await saveButton.ClickAsync();
@@ -92,10 +99,15 @@ public class BlazorCleanupSmokeTests
             page, _appFixture.BaseAddress, $"Schedule {Guid.NewGuid():N}")).Single();
         await pageObject.GotoAsync($"/recipes/{recipeId}");
 
-        await page.Locator("button.btn-success", new PageLocatorOptions { HasText = "Termin planen" }).ClickAsync();
-
+        var openButton = page.Locator("button.btn-success", new PageLocatorOptions { HasText = "Termin planen" });
         var container = page.Locator(".calendar-dialog-container");
-        await container.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        // A click that lands before the interactive circuit attaches is dropped; the handler is
+        // idempotent (it only sets showCalendarDialog = true), so retrying the click is safe.
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await openButton.ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+            await container.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 3000 });
+        }, timeoutMilliseconds: 20000);
         await AssertDialogContentInViewportAsync(page, container, page.Locator(".calendar-dialog-container > .card"));
         await SaveScreenshotAsync(page, "schedule-dialog");
     }
@@ -257,9 +269,9 @@ public class BlazorCleanupSmokeTests
         var recipeId = (await RecipeSeedHelper.SeedRecipesWithIdsAsync(page, _appFixture.BaseAddress, title)).Single();
         await pageObject.GotoAsync($"/recipes/{recipeId}/edit");
 
-        var titleInput = page.Locator("input.form-control").First;
-        await titleInput.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
-        (await titleInput.InputValueAsync()).Should().Be(title);
+        // Scope to <main>: an unscoped first input.form-control matches the navbar search field.
+        var titleInput = page.Locator("main input.form-control").First;
+        await Expect(titleInput).ToHaveValueAsync(title, new LocatorAssertionsToHaveValueOptions { Timeout = 20000 });
         await SaveScreenshotAsync(page, "recipe-edit");
     }
 
@@ -281,12 +293,15 @@ public class BlazorCleanupSmokeTests
         await pageObject.GotoAsync($"/recipes/{recipeId}");
 
         var openButton = page.Locator("button[title='Zutaten zur Einkaufsliste']");
-        await openButton.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
-        await openButton.ClickAsync();
-
         var dialog = page.Locator(".modal.d-block");
         var content = dialog.Locator(".modal-content");
-        await content.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        // A click that lands before the interactive circuit attaches is dropped, so the click is
+        // retried until the dialog renders (the button is owner-gated and must stay visible).
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await openButton.ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+            await content.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 3000 });
+        }, timeoutMilliseconds: 25000);
 
         (await content.Locator(".modal-title").TextContentAsync()).Should().Contain("Zutaten übernehmen");
         await content.Locator(".alert-info", new LocatorLocatorOptions { HasText = "keine Zutaten" })
@@ -366,6 +381,34 @@ public class BlazorCleanupSmokeTests
         (contentRect.X + contentRect.Width).Should().BeLessThanOrEqualTo(dialogRect.X + dialogRect.Width + tolerance, "the content must not extend past the dialog box's right edge");
         (contentRect.Y + contentRect.Height).Should().BeGreaterThan(dialogRect.Y - tolerance, "the content must overlap the dialog box");
         contentRect.Y.Should().BeLessThan(dialogRect.Y + dialogRect.Height + tolerance, "the content must overlap the dialog box");
+    }
+
+    /// <summary>
+    /// Retries an interaction until it succeeds or the overall deadline expires. Each
+    /// <c>pageObject.GotoAsync</c> performs a full document load, so the interactive server circuit
+    /// re-attaches on every navigation; a click or file selection that lands before hydration is
+    /// dropped silently. Retrying the idempotent interaction is the deterministic way to bridge
+    /// that window - no pollable "circuit ready" signal is exposed by Blazor to the page.
+    /// </summary>
+    /// <param name="attempt">The interaction attempt; must throw while it has not taken effect.</param>
+    /// <param name="timeoutMilliseconds">The overall retry budget.</param>
+    /// <returns>A task that resolves once the attempt succeeded.</returns>
+    private static async Task RetryUntilSuccessAsync(Func<Task> attempt, int timeoutMilliseconds)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
+        while (true)
+        {
+            try
+            {
+                await attempt();
+                return;
+            }
+            catch (Exception ex) when (DateTime.UtcNow < deadline
+                && (ex is TimeoutException or PlaywrightException))
+            {
+                await Task.Delay(400);
+            }
+        }
     }
 
     /// <summary>
