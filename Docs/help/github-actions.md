@@ -67,6 +67,42 @@ Der Workflow `.github/workflows/verify-pr-source.yml` verhindert, dass Pull Requ
 
 Der Workflow `.github/workflows/sync-staging-with-main.yml` startet nach jedem Push auf `main` und erstellt einen PR `main -> staging`, falls `staging` hinter `main` zurückliegt. Dies hält die Release-Tags und History auf `staging` konsistent. Der Sync-PR sollte mit "Create a merge commit" gemergt werden.
 
+## Required Status Checks und Auto-Merge
+
+![Ablaufdiagramm der drei PR-Phasen (PR → staging, PR → main, PR Backmerge) mit ihren Checks; required sind verify-source, release gate und ci gate](../images/pr-pipeline-checks.svg)
+
+Drei Status-Checks werden in der Branch Protection als *required* hinterlegt (Maintainer-Schritt, siehe unten) — alle anderen Checks laufen zwar, blockieren aber keinen Merge:
+
+- **`main`:** `verify-source` (`.github/workflows/verify-pr-source.yml`) — prüft, dass der Kopf-Branch des PR `staging` ist — sowie `release gate` (Job `release-gate` in `staging-ci.yml`).
+- **`staging`:** nur `ci gate` (Job `ci-gate` in `pr-staging-ci.yml`).
+
+Der Eintrag ist ein Maintainer-Schritt in den Repository-Einstellungen (Settings → Branches → Branch protection rules); der einzutragende Kontextname ist der `name:`-Wert des Gate-Jobs. Er sollte erst erfolgen, nachdem die Gate-Jobs auf echten Läufen mindestens einmal Status gemeldet haben — GitHub listet required Check-Kontexte nur zuverlässig, wenn sie bereits gesehen wurden. Existiert zum Aktivierungszeitpunkt eine offene Promotion-PR, deren Head-SHA noch keinen `release gate`-Status trägt, bleibt der Kontext auf „Expected" und blockiert; Abhilfe ist ein erneuter `staging-ci`-Lauf auf diesem SHA (Push auf `staging` oder Workflow-Re-Run).
+
+`release gate` läuft nicht im PR gegen `main` selbst — die automatisch erzeugte Promotion-PR (`staging-to-main-promotion.yml`) hat `staging` als Kopf-Branch, also denselben Commit-SHA, für den `staging-ci.yml` beim vorausgegangenen Push auf `staging` bereits gelaufen ist. GitHub ordnet Status-Checks dem SHA zu, nicht dem auslösenden Workflow-Lauf, daher erscheint `release gate` trotzdem auf der Promotion-PR.
+
+`static checks`, `build & test`, `no pending backmerge`, `version` und `prerelease` sind bewusst **nicht** einzeln required: die Jobs hängen an `detect-backmerge` bzw. `version.outputs.changed` und werden für einen Backmerge-PR (`main` → `staging`) beziehungsweise einen Push ohne Versionserhöhung per `if:` übersprungen. Ein direkt auf einen dieser Jobs gerichteter required Check würde in diesen Fällen nie einen Status melden und den Merge (inklusive Auto-Merge) dauerhaft auf „Expected" blockieren.
+
+`ci-gate` löst das, indem er `if: always()` setzt — das hebt das implizite `success()`-Gate von `needs:` auf; der Job läuft also immer, unabhängig davon, ob seine Vorgänger erfolgreich waren, fehlschlugen oder übersprungen wurden:
+
+| Fall | `static checks`/`build & test`/`no pending backmerge` | `ci-gate` | Ergebnis |
+|---|---|---|---|
+| Feature-PR, alle drei grün | `success` | läuft | prüft Ergebnisse → alle `success` → **passt** |
+| Feature-PR, einer schlägt fehl | `failure` | läuft | prüft Ergebnisse → nicht `success` → **exit 1** |
+| Backmerge-PR | `skipped` | läuft | erkennt `is_backmerge == true` → **passt trivial** |
+
+`browser tests` ist bewusst **nicht** Teil der `needs:` von `ci-gate` — der Job ist best-effort (`continue-on-error: true`, bis zu ~45 Minuten Laufzeit, siehe [Umgebungssensitive Tests](os-interface-tests.md)) und darf Auto-Merge nicht zusätzlich auf seine Laufzeit warten lassen. Ein roter `browser tests`-Check bleibt auf dem PR sichtbar, blockiert aber nicht.
+
+`release-gate` (in `staging-ci.yml`) folgt demselben Prinzip, unterscheidet aber zusätzlich den Fall, dass `version`/`prerelease` nicht nur für Backmerge-Pushes übersprungen werden, sondern auch dann, wenn Semantic Release keine Versionserhöhung ermittelt (`version.outputs.changed != 'true'`, z. B. bei reinen `docs:`/`chore:`-Commits). Ein fehlendes Pre-Release ist in diesem Fall kein Fehler. Zusätzlich wird `version.result` explizit auf `success` geprüft — sonst würde ein fehlgeschlagener `version`-Job über das dann leere `changed`-Output als „nichts zu releasen" grün durchgehen:
+
+| Fall | `static checks`/`build & test`/`version` | `version.changed` | `prerelease` | `release-gate` |
+|---|---|---|---|---|
+| Backmerge-Push | `skipped` | — | `skipped` | **passt trivial** |
+| Push ohne release-relevante Commits | `success` | `false` | `skipped` | **passt** (nichts zu gaten) |
+| Push mit release-relevanten Commits, Pre-Release gelingt | `success` | `true` | `success` | **passt** |
+| Push mit fehlschlagendem Vorgänger (`static checks`, `build & test`, `version` oder — bei `changed == 'true'` — `prerelease` nicht `success`) | `failure`/`skipped` | beliebig | `failure`/`skipped` | **exit 1** |
+
+Restrisiko: `cancel-in-progress: true` in den `concurrency`-Gruppen kann auch einen laufenden `staging-ci`- beziehungsweise PR-Lauf auf `cancelled` setzen, sodass der Push-SHA — und damit eine Promotion-PR — ohne `release gate`-Status bleibt beziehungsweise der required Check blockiert, bis der nächste Lauf (Push/PR-Update oder Workflow-Re-Run) einen neuen Status meldet. Schlägt `detect-backmerge` selbst fehl, bleibt `is_backmerge` leer, alle Downstream-Jobs werden `skipped` und die Gates werten `skipped != success` als Fehlschlag — fail-safe, kein stilles Durchwinken.
+
 ## Zeitgesteuerte Review-Workflows
 
 Drei Workflows erzeugen zu festen Intervallen Review-Issues, deren Body mit einer `@softwarewerkstatt`-Erwähnung beginnt; die Erwähnung stößt die externe Analyse- und Bearbeitungsautomatik des Accounts an. Die Workflows führen die Reviews nicht selbst durch.

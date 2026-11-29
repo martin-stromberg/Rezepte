@@ -357,3 +357,27 @@ jobs:
     steps:
       - name: Back-merge detected
         run: echo "Back-merge PR from main detected. Redundant checks are skipped."
+
+  ci-gate:
+    name: ci gate
+    needs: [detect-backmerge, static-checks, build-and-test, no-pending-backmerge]
+    # Aggregating gate that serves as the single required status check on PRs against
+    # staging (branch-protection context = the job's name value). if: always() lifts the
+    # implicit success() gating of needs:, so the job always reports a status even when
+    # its predecessors failed or were skipped on a back-merge PR - a skipped direct check
+    # would never report and would block merges forever.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate result
+        run: |
+          if [[ "${{ needs.detect-backmerge.outputs.is_backmerge }}" == "true" ]]; then
+            echo "Back-merge - static checks/build & test/no pending backmerge were skipped by design, nothing to gate on."
+            exit 0
+          fi
+          if [[ "${{ needs.static-checks.result }}" != "success" || "${{ needs.build-and-test.result }}" != "success" || "${{ needs.no-pending-backmerge.result }}" != "success" ]]; then
+            echo "::error::static checks, build & test or no pending backmerge did not succeed."
+            exit 1
+          fi
+          echo "static checks, build & test and no pending backmerge all succeeded."
