@@ -269,7 +269,18 @@ else
     private async Task OpenScheduleDialog()
     {
         // Debug: log to browser console to verify click handler fires
-        await JS.InvokeVoidAsync("console.log", $"OpenScheduleDialog clicked for recipe {Id}");
+        try
+        {
+            await JS.InvokeVoidAsync("console.log", $"OpenScheduleDialog clicked for recipe {Id}");
+        }
+        catch (JSDisconnectedException)
+        {
+            // circuit is already gone; nothing left to log on the client
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not write the OpenScheduleDialog debug log for recipe {RecipeId}", Id);
+        }
 
         // Prepare initial event filled with this recipe Id
         calendarInitialEvent = new CalendarEventDto(
@@ -357,7 +368,18 @@ else
         else
         {
             // Fehlermeldung anzeigen
-            await JS.InvokeVoidAsync("alert", "Bild konnte nicht hochgeladen werden. Bitte erneut versuchen.");
+            try
+            {
+                await JS.InvokeVoidAsync("alert", "Bild konnte nicht hochgeladen werden. Bitte erneut versuchen.");
+            }
+            catch (JSDisconnectedException)
+            {
+                // circuit is already gone; there is no client left to show the alert on
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Could not show the image upload failure alert for recipe {RecipeId}", Id);
+            }
         }
     }
 
@@ -444,7 +466,18 @@ else
     private async Task OnShoppingListAdded()
     {
         showShoppingListDialog = false;
-        await JS.InvokeVoidAsync("console.log", $"Recipe {Id} added to shopping list.");
+        try
+        {
+            await JS.InvokeVoidAsync("console.log", $"Recipe {Id} added to shopping list.");
+        }
+        catch (JSDisconnectedException)
+        {
+            // circuit is already gone; nothing left to log on the client
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not write the shopping list debug log for recipe {RecipeId}", Id);
+        }
     }
 
     private void CloseAssignOverlay()

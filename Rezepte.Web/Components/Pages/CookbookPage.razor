@@ -268,7 +268,18 @@ else
     private async Task TriggerImportFile()
     {
         // trigger hidden InputFile via JS; Input must not use display:none to allow click()
-        await JS.InvokeVoidAsync("eval", "document.getElementById('cookbookImportFile').click()");
+        try
+        {
+            await JS.InvokeVoidAsync("eval", "document.getElementById('cookbookImportFile').click()");
+        }
+        catch (JSDisconnectedException)
+        {
+            // circuit is already gone; there is no client left to open the file picker on
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not trigger the hidden cookbook import file input");
+        }
     }
 
     // OnChange handler for Blazor InputFile
@@ -291,7 +302,18 @@ else
         else
         {
             var body = await res.Content.ReadAsStringAsync();
-            await JS.InvokeVoidAsync("alert", "Import fehlgeschlagen: " + res.StatusCode + " - " + body);
+            try
+            {
+                await JS.InvokeVoidAsync("alert", "Import fehlgeschlagen: " + res.StatusCode + " - " + body);
+            }
+            catch (JSDisconnectedException)
+            {
+                // circuit is already gone; there is no client left to show the alert on
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Could not show the cookbook import failure alert (status {StatusCode})", res.StatusCode);
+            }
         }
     }
 

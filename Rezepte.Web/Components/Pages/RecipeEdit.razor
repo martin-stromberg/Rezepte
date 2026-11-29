@@ -377,7 +377,19 @@ else
         }
 
         // Bestätigungsabfrage vor dem Löschen
-        var ok = await JS.InvokeAsync<bool>("confirm", "Soll das Rezept komplett gelöscht werden?. Diese Aktion kann nicht rückgängig gemacht werden.");
+        var ok = false;
+        try
+        {
+            ok = await JS.InvokeAsync<bool>("confirm", "Soll das Rezept komplett gelöscht werden?. Diese Aktion kann nicht rückgängig gemacht werden.");
+        }
+        catch (JSDisconnectedException)
+        {
+            // circuit is already gone; there is no client left to confirm on — do not delete
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The delete confirmation for recipe {RecipeId} could not be shown", Id);
+        }
         if (!ok) return;
 
         isBusy = true;

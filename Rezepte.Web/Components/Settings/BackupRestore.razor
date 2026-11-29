@@ -2,6 +2,7 @@
 @using Microsoft.JSInterop
 @inject ApiClient Api
 @inject IJSRuntime JS
+@inject ILogger<BackupRestore> Logger
 @inject IStringLocalizer<UiStrings> Localizer
 
 <div class="p-3">
@@ -296,7 +297,19 @@
             return;
         }
 
-        var okConfirm = await JS.InvokeAsync<bool>("confirm", "Wirklich wiederherstellen? Bestehende Daten werden überschrieben.");
+        var okConfirm = false;
+        try
+        {
+            okConfirm = await JS.InvokeAsync<bool>("confirm", "Wirklich wiederherstellen? Bestehende Daten werden überschrieben.");
+        }
+        catch (JSDisconnectedException)
+        {
+            // circuit is already gone; there is no client left to confirm on — do not restore
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The restore confirmation could not be shown");
+        }
         if (!okConfirm) return;
 
         isBusy = true;
