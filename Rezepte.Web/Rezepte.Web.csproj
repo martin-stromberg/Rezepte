@@ -6,11 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsAsErrors>CS1591</WarningsAsErrors>
-    <!-- Blazor best-practice analyzers introduced with the .NET 11 SDK flag pre-existing
-         component patterns; suppressed to keep the platform migration free of functional changes.
-         Follow-up to fix or scope the suppression to the legacy call sites:
-         https://github.com/martin-stromberg/Rezepte/issues/234 -->
-    <NoWarn>$(NoWarn);BL0010;BL0012;BL0013;BL0016</NoWarn>
     <ExternalImportPluginsPath>$(MSBuildProjectDirectory)\..\external\rezepte-import-plugins-private\artifacts\plugins</ExternalImportPluginsPath>
   </PropertyGroup>
 
