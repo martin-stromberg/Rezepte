@@ -8,7 +8,6 @@
 @using System.Security.Claims
 @attribute [Authorize]
 @inject IRecipeService RecipeService
-@inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Nav
 @inject ILogger<Rezepte.Web.Components.Pages.RecipeSearch> Logger
 @inject IStringLocalizer<UiStrings> Localizer
@@ -110,6 +109,9 @@ else
     [SupplyParameterFromQuery(Name = "pageSize")]
     public int pageSize { get; set; } = 10;
 
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private bool isLoading;
     private bool searchFailed;
     private CancellationTokenSource? cts;
@@ -163,8 +165,8 @@ else
             results = Array.Empty<RecipeResult>();
             totalItems = 0;
 
-            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-            var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var authState = AuthStateTask is null ? null : await AuthStateTask;
+            var userId = authState?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId))
             {
                 Logger.LogWarning("Recipe search for query {Query} skipped: no authenticated user", q);
