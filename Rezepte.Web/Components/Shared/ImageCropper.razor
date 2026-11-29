@@ -149,20 +149,23 @@
             }
         }
 
-        var result = await JS.InvokeAsync<object>("imageCropper.uploadCroppedBlob", ImgId, UploadUrl, "photo.jpg", token, 0.9, 1600, 1600, 15000);
-
-        bool ok = false;
+        var ok = false;
         try
         {
-            var json = System.Text.Json.JsonSerializer.Serialize(result);
-            var doc = System.Text.Json.JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("ok", out var p) && p.GetBoolean())
-                ok = true;
+            var result = await JS.InvokeAsync<ImageCropperUploadResult>("imageCropper.uploadCroppedBlob", ImgId, UploadUrl, "photo.jpg", token, 0.9, 1600, 1600, 15000);
+            ok = result?.Ok == true;
+        }
+        catch (JSDisconnectedException)
+        {
+            // circuit is already gone; the upload result can no longer be retrieved
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "The image cropper upload call failed for {ImageElementId}", ImgId);
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Could not interpret the upload result of the image cropper");
-            ok = false;
+            Logger.LogWarning(ex, "Could not interpret the upload result of the image cropper for {ImageElementId}", ImgId);
         }
 
         isUploading = false;
