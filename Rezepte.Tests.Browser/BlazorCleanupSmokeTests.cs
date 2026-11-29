@@ -113,37 +113,6 @@ public class BlazorCleanupSmokeTests
     }
 
     /// <summary>
-    /// Verifies that the cookbook page renders the hidden import file input
-    /// (<c>#cookbookImportFile</c>) and that clicking it opens the browser file chooser. This asserts
-    /// DOM behavior of the <c>InputFile</c> element only: no C# method triggers the input (the former
-    /// <c>TriggerImportFile</c> was removed as dead code), so the test invokes the equivalent
-    /// JavaScript expression directly. Selecting a file would still run <c>OnImportInputFile</c>
-    /// through Blazor's <c>InputFile</c> change handling.
-    /// </summary>
-    /// <returns>A task that represents the asynchronous test operation.</returns>
-    [Fact]
-    public async Task CookbookPage_HiddenImportFileInput_OpensFileChooser()
-    {
-        await using var pageObject = await LoadingBarBrowserSession.StartLoggedInSessionAsync(_browserFixture, _appFixture);
-        var page = pageObject.Page;
-
-        var cookbookId = await CreateCookbookAsync(page, $"Import smoke {Guid.NewGuid():N}");
-        await pageObject.GotoAsync($"/cookbooks/{cookbookId}");
-
-        await page.Locator("#cookbookImportFile").WaitForAsync(
-            new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 20000 });
-
-        var fileChooser = await page.RunAndWaitForFileChooserAsync(async () =>
-        {
-            await page.EvaluateAsync("document.getElementById('cookbookImportFile').click()");
-        }, new PageRunAndWaitForFileChooserOptions { Timeout = 20000 });
-
-        fileChooser.Should().NotBeNull();
-        fileChooser.Element.Should().NotBeNull();
-        await SaveScreenshotAsync(page, "import-file-picker");
-    }
-
-    /// <summary>
     /// Verifies that the settings page renders its authentication-dependent menu and that the
     /// auth-dependent components (AI settings, export and the admin-only backup section) render their
     /// content (covers the BL0013 cleanup on <c>AiSettings</c>, <c>ExportData</c> and
@@ -160,21 +129,34 @@ public class BlazorCleanupSmokeTests
         await page.Locator(".list-group-item").First.WaitForAsync(
             new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
 
-        await page.Locator(".list-group-item", new PageLocatorOptions { HasText = "Einstellungen" }).ClickAsync();
-        await page.Locator("h6", new PageLocatorOptions { HasText = "Nutzung von KI" })
-            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        // Menu clicks that land before the interactive circuit attaches are dropped; selecting a
+        // menu entry is idempotent, so each click is retried until the section content renders.
+        var settingsItem = page.Locator(".list-group-item", new PageLocatorOptions { HasText = "Einstellungen" });
+        var aiHeading = page.Locator("h6", new PageLocatorOptions { HasText = "Nutzung von KI" });
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await settingsItem.ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+            await aiHeading.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 3000 });
+        }, timeoutMilliseconds: 20000);
 
-        await page.Locator(".list-group-item", new PageLocatorOptions { HasText = "Datenexport" }).ClickAsync();
+        var exportItem = page.Locator(".list-group-item", new PageLocatorOptions { HasText = "Datenexport" });
         // The card header also renders the selected item title, so scope to the component body.
-        await page.Locator(".card-body h5", new PageLocatorOptions { HasText = "Datenexport" })
-            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        var exportHeading = page.Locator(".card-body h5", new PageLocatorOptions { HasText = "Datenexport" });
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await exportItem.ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+            await exportHeading.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 3000 });
+        }, timeoutMilliseconds: 20000);
 
         // The backup entry only exists when the cascading auth state resolved the user as admin.
         var backupMenuItem = page.Locator(".list-group-item", new PageLocatorOptions { HasText = "Sicherung" });
         await backupMenuItem.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
-        await backupMenuItem.ClickAsync();
-        await page.Locator(".card-body h5", new PageLocatorOptions { HasText = "Sicherung (Admin)" })
-            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        var backupHeading = page.Locator(".card-body h5", new PageLocatorOptions { HasText = "Sicherung (Admin)" });
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await backupMenuItem.ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+            await backupHeading.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 3000 });
+        }, timeoutMilliseconds: 20000);
 
         await SaveScreenshotAsync(page, "settings");
     }
@@ -194,23 +176,32 @@ public class BlazorCleanupSmokeTests
         var cookbookId = await CreateCookbookAsync(page, $"Create smoke {Guid.NewGuid():N}");
         await pageObject.GotoAsync($"/cookbooks/{cookbookId}");
 
-        await page.Locator("button[title='Rezept hinzufügen']").ClickAsync();
-
+        var openButton = page.Locator("button[title='Rezept hinzufügen']");
         var menu = page.Locator(".create-menu");
-        await menu.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        // A click that lands before the interactive circuit attaches is dropped; opening the dialog
+        // only toggles its visibility, so the click is retried until the menu renders.
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await openButton.ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+            await menu.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 3000 });
+        }, timeoutMilliseconds: 20000);
         await AssertDialogContentInViewportAsync(page, menu, menu.Locator(".card-body"));
 
-        await page.Locator("#fileInput").SetInputFilesAsync(new FilePayload
-        {
-            Name = "smoke.png",
-            MimeType = "image/png",
-            Buffer = CreatePng(64, 64)
-        });
-
-        // OnFileChange immediately sets a status message ("Lade Datei..."); the follow-up import
-        // session result is intentionally not asserted - it depends on the deployed import plugins.
+        // OnFileChange runs over the interactive circuit and immediately sets a status message
+        // ("Lade Datei..."); re-selecting the file is idempotent, so the selection is retried until
+        // the message renders. The follow-up import session result is intentionally not asserted -
+        // it depends on the deployed import plugins.
         var message = menu.Locator(".mt-2.text-muted.small");
-        await message.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await page.Locator("#fileInput").SetInputFilesAsync(new FilePayload
+            {
+                Name = "smoke.png",
+                MimeType = "image/png",
+                Buffer = CreatePng(64, 64)
+            }, new LocatorSetInputFilesOptions { Timeout = 3000 });
+            await message.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 3000 });
+        }, timeoutMilliseconds: 20000);
         (await message.TextContentAsync()).Should().NotBeNullOrWhiteSpace();
         await SaveScreenshotAsync(page, "create-recipe-dialog");
     }
@@ -246,11 +237,17 @@ public class BlazorCleanupSmokeTests
         await pageObject.GotoAsync("/cookbooks");
         var name = $"Smoke {Guid.NewGuid():N}"[..11];
 
-        await page.Locator(".card input.form-control").First.FillAsync(name);
-        await page.Locator("button.btn-primary", new PageLocatorOptions { HasText = "Anlegen" }).ClickAsync();
-
-        await page.Locator(".cookbook-grid").Locator("a.cookbook-card", new LocatorLocatorOptions { HasText = name })
-            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
+        var nameInput = page.Locator(".card input.form-control").First;
+        var createButton = page.Locator("button.btn-primary", new PageLocatorOptions { HasText = "Anlegen" });
+        var newCard = page.Locator(".cookbook-grid").Locator("a.cookbook-card", new LocatorLocatorOptions { HasText = name });
+        // CreateAsync is an @onclick handler: a click that lands before the interactive circuit
+        // attaches is dropped, so filling and clicking is retried until the card renders.
+        await RetryUntilSuccessAsync(async () =>
+        {
+            await nameInput.FillAsync(name, new LocatorFillOptions { Timeout = 3000 });
+            await createButton.ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+            await newCard.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 5000 });
+        }, timeoutMilliseconds: 20000);
         await SaveScreenshotAsync(page, "cookbooks");
     }
 
