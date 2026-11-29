@@ -1,3 +1,10 @@
+## 2026-11-29 — Required Status Checks und sicheres Auto-Merge via ci-gate/release-gate (Issue #242)
+
+- Neuer aggregierender Gate-Job `ci-gate` (`name: ci gate`) in `.github/workflows/pr-staging-ci.yml` bündelt die blockierenden PR-Checks `static checks`, `build & test` und `no pending backmerge` zu einem einzigen Check-Kontext; dank `if: always()` meldet er auch bei fehlgeschlagenen oder per Backmerge-Erkennung übersprungenen Vorgängern einen Status und wird auf Backmerge-PRs `main -> staging` trivial grün.
+- Neuer aggregierender Gate-Job `release-gate` (`name: release gate`) in `.github/workflows/staging-ci.yml` bescheinigt auf dem `staging`-Push-SHA den Erfolg des Pre-Release-Laufs (`static checks`, `build & test`, `version`, bei `version.changed == 'true'` zusätzlich `prerelease`); da die automatische Promotion-PR `staging` als Kopf-Branch hat, erscheint der Check auf der Draft-PR gegen `main`.
+- Damit können required Checks bzw. Auto-Merge aktiviert werden (`staging`: nur `ci gate`; `main`: `verify-source` + `release gate`), ohne dass `if:`-übersprungene Einzeljobs den Merge dauerhaft auf „Expected" blockieren; `browser tests` bleibt bewusst best-effort und nicht Teil der Aggregation.
+- Dokumentation: `Docs/help/github-actions.md` (neuer Abschnitt „Required Status Checks und Auto-Merge" inkl. Fall-Tabellen und Maintainer-Hinweisen), neues Phasen-Diagramm `Docs/images/pr-pipeline-checks.svg`.
+
 ## 2026-11-27 — Robuste Arbeitsverzeichnisse für die Plugin-Aktualisierung (Issue #239)
 
 - Neue zentrale Abstraktion `IPluginWorkspaceProvider`/`PluginWorkspaceProvider` (Singleton, DI-registriert) stellt die temporären Arbeitsverzeichnisse des Plugin-Update-Pfads (Download `rezepte-plugin-download`, Paket-Extraktion `rezepte-plugin-package`, Install-Backup `rezepte-plugin-backup`) bereit und ersetzt die direkten `Path.GetTempPath()`-Aufrufe in `PluginUpdateService`, `PluginPackageValidator` und `PluginPackageInstaller` — damit entfällt die rohe `FileNotFoundException` („Could not find file '/tmp/rezepte-plugin-download'"), wenn das Temp-Basisverzeichnis fehlt oder nicht beschreibbar ist.
