@@ -284,7 +284,6 @@
         isBusy = true;
         currentAction = ActionKind.ImportFile;
         message = "Lade Datei...";
-        StateHasChanged();
         try
         {
             var max = 1024L * 1024L * 500;
@@ -391,7 +390,6 @@
         {
             isBusy = false;
             currentAction = ActionKind.None;
-            StateHasChanged();
         }
     }
 
@@ -424,7 +422,6 @@
         isBusy = true;
         currentAction = ActionKind.ImportUrl;
         message = "Starte Import...";
-        StateHasChanged();
         try
         {
             var endpoint = string.IsNullOrWhiteSpace(_cookbookId)
@@ -513,7 +510,6 @@
                         var err = resultEl.GetProperty("error").GetString() ?? "Unbekannter Importfehler";
                         // show error and keep dialog open so user can retry or inspect message
                         message = $"Import fehlgeschlagen: {err}";
-                        StateHasChanged();
                         return;
                     }
                 }
@@ -522,14 +518,12 @@
         catch (Exception ex)
         {
             message = "Import fehlgeschlagen: " + ex.Message;
-            StateHasChanged();
             return;
         }
         finally
         {
             isBusy = false;
             currentAction = ActionKind.None;
-            StateHasChanged();
         }
     }
 
@@ -745,14 +739,12 @@
         {
             var body = await res.Content.ReadAsStringAsync();
             message = $"Fehler beim Absenden der Auswahl: {res.StatusCode} - {body}";
-            StateHasChanged();
             return;
         }
 
         collectionReadOnly = true;
         collectionSelectionRequired = false;
         message = "Importiere ausgewählte Rezepte...";
-        StateHasChanged();
     }
 
     private static string CollectionStateSymbol(string? state)
@@ -771,7 +763,6 @@
         isBusy = true;
         currentAction = ActionKind.TestRun;
         message = "Starte Testlauf...";
-        StateHasChanged();
         var totalSuccess = false;
 
         try

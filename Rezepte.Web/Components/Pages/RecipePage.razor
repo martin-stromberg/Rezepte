@@ -282,7 +282,6 @@ else
             RecurrenceDays: Rezepte.Web.Entities.WeekDays.None);
 
         showCalendarDialog = true;
-        StateHasChanged();
     }
 
     private async Task OnCalendarSaved()
@@ -297,7 +296,6 @@ else
         {
             Logger.LogError(ex, "Reloading recipe {RecipeId} after saving a calendar entry failed", Id);
         }
-        StateHasChanged();
     }
 
     private Task OnCalendarCanceled()
@@ -324,7 +322,6 @@ else
         // Show cropper overlay immediately so user sees loading state
         cropDataUrl = null;
         showCropper = true;
-        StateHasChanged(); // force render so overlay + "Lade Vorschau…" erscheint
 
         try
         {
@@ -336,7 +333,6 @@ else
 
             // Assign the prepared data URL -> ImageCropper will initialize the cropper
             cropDataUrl = dataUrl;
-            StateHasChanged();
         }
         catch (Exception ex)
         {
@@ -376,9 +372,7 @@ else
     {
         showImagesOverlay = true;
         images = null;
-        StateHasChanged();
         images = await Api.Http.GetFromJsonAsync<List<RecipeImageDto>>($"api/recipes/{Id}/images");
-        StateHasChanged();
     }
 
     private void CloseOverlay()
@@ -467,7 +461,6 @@ else
             await CheckIfInAnyCookbook();
             // optional: recipe neu laden
             recipe = await Api.Http.GetFromJsonAsync<RecipeDto>($"api/recipes/{Id}");
-            StateHasChanged();
         }
     }
 
