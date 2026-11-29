@@ -425,3 +425,38 @@ jobs:
             --title "Pre-release $tag" \
             --prerelease \
             --generate-notes
+
+  release-gate:
+    name: release gate
+    needs: [detect-backmerge, static-checks, build-and-test, version, prerelease]
+    # Aggregating gate that serves as a required status check on the promotion PR
+    # staging -> main (branch-protection context = the job's name value). It runs on the
+    # staging push SHA, which is also the promotion PR's head SHA, so GitHub attaches the
+    # check to the PR. if: always() lifts the implicit success() gating of needs:, so the
+    # job always reports a status even when predecessors failed or were skipped - a skipped
+    # direct check would never report and would block the merge forever. version.result is
+    # checked explicitly: without it a failed version job would slip through the empty
+    # `changed` output (!= 'true') and be reported green as "nothing to release".
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate result
+        run: |
+          if [[ "${{ needs.detect-backmerge.outputs.is_backmerge }}" == "true" ]]; then
+            echo "Back-merge - nothing to gate on."
+            exit 0
+          fi
+          if [[ "${{ needs.static-checks.result }}" != "success" || "${{ needs.build-and-test.result }}" != "success" || "${{ needs.version.result }}" != "success" ]]; then
+            echo "::error::static checks, build & test or version did not succeed."
+            exit 1
+          fi
+          if [[ "${{ needs.version.outputs.changed }}" != "true" ]]; then
+            echo "No release-worthy changes in this push - nothing to gate on."
+            exit 0
+          fi
+          if [[ "${{ needs.prerelease.result }}" != "success" ]]; then
+            echo "::error::prerelease did not succeed."
+            exit 1
+          fi
+          echo "Pre-release succeeded."
