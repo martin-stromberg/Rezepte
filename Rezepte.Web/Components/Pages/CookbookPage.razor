@@ -265,23 +265,6 @@ else
         }
     }
 
-    private async Task TriggerImportFile()
-    {
-        // trigger hidden InputFile via JS; Input must not use display:none to allow click()
-        try
-        {
-            await JS.InvokeVoidAsync("eval", "document.getElementById('cookbookImportFile').click()");
-        }
-        catch (JSDisconnectedException)
-        {
-            // circuit is already gone; there is no client left to open the file picker on
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Could not trigger the hidden cookbook import file input");
-        }
-    }
-
     // OnChange handler for Blazor InputFile
     private async Task OnImportInputFile(InputFileChangeEventArgs e)
     {

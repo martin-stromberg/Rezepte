@@ -65,7 +65,7 @@ public class BlazorCleanupSmokeTests
         var saveButton = content.Locator("button.btn-primary");
         // The save button stays disabled until cropper.js has initialized on the loaded image.
         await Expect(saveButton).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = 30000 });
-        await AssertContentWithinDialogBoundsAsync(backdrop, content);
+        await AssertDialogContentInViewportAsync(page, content, content.Locator("img"));
         await SaveScreenshotAsync(page, "image-cropper");
 
         await saveButton.ClickAsync();
@@ -94,23 +94,23 @@ public class BlazorCleanupSmokeTests
 
         await page.Locator("button.btn-success", new PageLocatorOptions { HasText = "Termin planen" }).ClickAsync();
 
-        var backdrop = page.Locator(".calendar-dialog-backdrop");
         var container = page.Locator(".calendar-dialog-container");
         await container.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
-        await AssertContentWithinDialogBoundsAsync(backdrop, container);
+        await AssertDialogContentInViewportAsync(page, container, page.Locator(".calendar-dialog-container > .card"));
         await SaveScreenshotAsync(page, "schedule-dialog");
     }
 
     /// <summary>
-    /// Verifies that the cookbook page renders and that the hidden import file input can be triggered
-    /// by the same <c>eval</c> expression that <c>TriggerImportFile</c> executes (covers the BL0016
-    /// cleanup on <c>CookbookPage</c>). The method is currently not wired to a button in the markup, so
-    /// the test invokes the identical JavaScript expression directly and asserts that the browser
-    /// reports a file chooser request.
+    /// Verifies that the cookbook page renders the hidden import file input
+    /// (<c>#cookbookImportFile</c>) and that clicking it opens the browser file chooser. This asserts
+    /// DOM behavior of the <c>InputFile</c> element only: no C# method triggers the input (the former
+    /// <c>TriggerImportFile</c> was removed as dead code), so the test invokes the equivalent
+    /// JavaScript expression directly. Selecting a file would still run <c>OnImportInputFile</c>
+    /// through Blazor's <c>InputFile</c> change handling.
     /// </summary>
     /// <returns>A task that represents the asynchronous test operation.</returns>
     [Fact]
-    public async Task CookbookPage_ImportButton_TriggersFilePicker()
+    public async Task CookbookPage_HiddenImportFileInput_OpensFileChooser()
     {
         await using var pageObject = await LoadingBarBrowserSession.StartLoggedInSessionAsync(_browserFixture, _appFixture);
         var page = pageObject.Page;
@@ -184,10 +184,9 @@ public class BlazorCleanupSmokeTests
 
         await page.Locator("button[title='Rezept hinzufügen']").ClickAsync();
 
-        var overlay = page.Locator(".create-overlay");
         var menu = page.Locator(".create-menu");
         await menu.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20000 });
-        await AssertContentWithinDialogBoundsAsync(overlay, menu);
+        await AssertDialogContentInViewportAsync(page, menu, menu.Locator(".card-body"));
 
         await page.Locator("#fileInput").SetInputFilesAsync(new FilePayload
         {
@@ -293,7 +292,7 @@ public class BlazorCleanupSmokeTests
         await content.Locator(".alert-info", new LocatorLocatorOptions { HasText = "keine Zutaten" })
             .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 10000 });
 
-        await AssertContentWithinDialogBoundsAsync(dialog, content);
+        await AssertDialogContentInViewportAsync(page, content, content.Locator(".modal-header"));
         await SaveScreenshotAsync(page, "shopping-list-dialog");
     }
 
@@ -335,25 +334,38 @@ public class BlazorCleanupSmokeTests
     }
 
     /// <summary>
-    /// Asserts that the bounding box of <paramref name="content"/> lies fully inside the bounding box
-    /// of <paramref name="dialog"/> (with a small tolerance for borders and shadows).
+    /// Asserts that the bounding box of the inner dialog box lies fully inside the page viewport and
+    /// that the content element sits inside that box (with a small tolerance for borders and shadows).
+    /// The outer overlay/backdrop elements are intentionally not compared: they are
+    /// <c>position: fixed; inset: 0</c>, so their bounding box always equals the whole viewport and
+    /// any containment check against them would be vacuous.
     /// </summary>
-    /// <param name="dialog">The dialog container locator.</param>
-    /// <param name="content">The content locator expected inside the dialog.</param>
+    /// <param name="page">The page whose viewport bounds are asserted.</param>
+    /// <param name="dialogBox">The inner dialog box locator (not the fullscreen overlay).</param>
+    /// <param name="content">A content locator rendered inside the dialog box.</param>
     /// <returns>A task that represents the asynchronous assertion operation.</returns>
-    private static async Task AssertContentWithinDialogBoundsAsync(ILocator dialog, ILocator content)
+    private static async Task AssertDialogContentInViewportAsync(IPage page, ILocator dialogBox, ILocator content)
     {
         const float tolerance = 4f;
-        var dialogBox = await dialog.BoundingBoxAsync();
-        var contentBox = await content.BoundingBoxAsync();
+        var viewport = page.ViewportSize;
+        var dialogRect = await dialogBox.BoundingBoxAsync();
+        var contentRect = await content.BoundingBoxAsync();
 
-        dialogBox.Should().NotBeNull("the dialog element must be rendered");
-        contentBox.Should().NotBeNull("the content element must be rendered");
+        viewport.Should().NotBeNull("the browser context must run with a fixed viewport");
+        dialogRect.Should().NotBeNull("the dialog box element must be rendered");
+        contentRect.Should().NotBeNull("the content element must be rendered");
 
-        contentBox!.X.Should().BeGreaterThanOrEqualTo(dialogBox!.X - tolerance);
-        contentBox.Y.Should().BeGreaterThanOrEqualTo(dialogBox.Y - tolerance);
-        (contentBox.X + contentBox.Width).Should().BeLessThanOrEqualTo(dialogBox.X + dialogBox.Width + tolerance);
-        (contentBox.Y + contentBox.Height).Should().BeLessThanOrEqualTo(dialogBox.Y + dialogBox.Height + tolerance);
+        dialogRect!.X.Should().BeGreaterThanOrEqualTo(0 - tolerance, "the dialog box must not extend past the left viewport edge");
+        dialogRect.Y.Should().BeGreaterThanOrEqualTo(0 - tolerance, "the dialog box must not extend past the top viewport edge");
+        (dialogRect.X + dialogRect.Width).Should().BeLessThanOrEqualTo(viewport!.Width + tolerance, "the dialog box must not extend past the right viewport edge");
+        (dialogRect.Y + dialogRect.Height).Should().BeLessThanOrEqualTo(viewport.Height + tolerance, "the dialog box must not extend past the bottom viewport edge");
+
+        // Horizontally the content must stay inside the dialog box. Vertically it must overlap the
+        // box - scrollable content may legitimately be taller than the visible dialog box.
+        contentRect!.X.Should().BeGreaterThanOrEqualTo(dialogRect.X - tolerance, "the content must not extend past the dialog box's left edge");
+        (contentRect.X + contentRect.Width).Should().BeLessThanOrEqualTo(dialogRect.X + dialogRect.Width + tolerance, "the content must not extend past the dialog box's right edge");
+        (contentRect.Y + contentRect.Height).Should().BeGreaterThan(dialogRect.Y - tolerance, "the content must overlap the dialog box");
+        contentRect.Y.Should().BeLessThan(dialogRect.Y + dialogRect.Height + tolerance, "the content must overlap the dialog box");
     }
 
     /// <summary>
