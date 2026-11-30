@@ -38,7 +38,12 @@ public class CircuitAuthHandler : DelegatingHandler
         var user = _httpContextAccessor.HttpContext?.User;
         if (user?.Identity?.IsAuthenticated != true)
         {
+            // BL0013 justified (issue #234): a DelegatingHandler lives outside the component
+            // hierarchy and cannot receive a cascading AuthenticationState — the provider call
+            // is the intended circuit fallback when HttpContext.User is not authenticated.
+#pragma warning disable BL0013
             var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+#pragma warning restore BL0013
             user = authState.User;
         }
 

@@ -11,7 +11,6 @@
 @inject IShoppingListService ShoppingListService
 @inject ISettingsService SettingsService
 @inject IStringLocalizer<UiStrings> Localizer
-@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Einkaufsliste</PageTitle>
 
@@ -160,6 +159,9 @@ else
 }
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private readonly Dictionary<string, ItemDraft> drafts = new();
     private List<ShoppingListGroup> groups = new();
     private string? userId;
@@ -171,8 +173,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var authState = AuthStateTask is null ? null : await AuthStateTask;
+        userId = authState?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!string.IsNullOrWhiteSpace(userId))
         {
             isEditMode = await SettingsService.GetUserShoppingListEditModeAsync(userId, CancellationToken.None);

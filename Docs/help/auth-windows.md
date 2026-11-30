@@ -11,10 +11,20 @@ Die Blazor-Server-Anwendung läuft im interaktiven Server-Modus. Jede Seite wird
 
 Das Setzen des `Authorization`-Headers für interne API-Aufrufe erfolgt zentral im `CircuitAuthHandler`. Der Handler setzt den JWT-Token aus dem `HttpContext` (Prerendering) oder, falls dieser nicht vorhanden ist, aus dem `AuthenticationStateProvider` (Circuit).
 
+## Authentifizierungszustand in Komponenten
+
+Komponenten beziehen den `AuthenticationState` über `[CascadingParameter] Task<AuthenticationState>` statt über direkte Aufrufe von `AuthenticationStateProvider.GetAuthenticationStateAsync()`. Die Belieferung erfolgt zweistufig:
+
+- `<CascadingAuthenticationState>` in `Rezepte.Web/Components/App.razor` deckt den statischen SSR-Baum ab.
+- `services.AddCascadingAuthenticationState()` in `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs` stellt `Task<AuthenticationState>` zusätzlich als DI-Cascading-Value bereit, damit interaktive Server-Circuits ihn über die Render-Mode-Grenze hinweg empfangen.
+
+Zwei Aufrufer ohne Cascading-Zugriff nutzen `GetAuthenticationStateAsync()` weiterhin direkt — mit punktuell begründeter `#pragma`-Unterdrückung der Analyseregel BL0013: `CircuitAuthHandler` (`DelegatingHandler` außerhalb der Komponentenhierarchie; der Provider-Aufruf ist der gewollte Circuit-Fallback) und `SettingsViewModel` (ViewModels können keinen `[CascadingParameter]` empfangen).
+
 ## Relevante Dateien
 
 - `Rezepte.Web/Services/CircuitAuthHandler.cs` — `DelegatingHandler`, der `Authorization: Bearer <token>` an jede API-Anfrage anhängt
-- `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs` — Registrierung des scoped `ApiClient` mit `CircuitAuthHandler`
+- `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs` — Registrierung des scoped `ApiClient` mit `CircuitAuthHandler` sowie `AddCascadingAuthenticationState()`
+- `Rezepte.Web/Components/App.razor` — `<CascadingAuthenticationState>`-Wrapper um den Routing-Baum
 - `Rezepte.Web/Services/ApiClient.cs` — typed `HttpClient`, der den Handler nutzt
 
 ## Hinweise für Betrieb

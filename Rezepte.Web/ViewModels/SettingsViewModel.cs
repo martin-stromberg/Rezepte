@@ -71,7 +71,12 @@ public class SettingsViewModel
     /// <returns>A task that completes when the state has been loaded.</returns>
     public async Task InitializeAsync()
     {
+        // BL0013 justified (issue #234): a view model is not a component and cannot receive a
+        // cascading AuthenticationState — the provider call is the one-time initialization
+        // path when the settings page loads.
+#pragma warning disable BL0013
         var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+#pragma warning restore BL0013
         IsAdmin = authState.User?.IsInRole("Admin") ?? false;
     }
 }

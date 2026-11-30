@@ -159,7 +159,7 @@ else
         {
             isError = true; message = "Name zu kurz."; return;
         }
-        isBusy = true; StateHasChanged();
+        isBusy = true;
         try
         {
             var payload = new { name = newName.Trim(), description = string.IsNullOrWhiteSpace(newDescription) ? null : newDescription?.Trim() };
@@ -182,7 +182,7 @@ else
             Logger.LogError(ex, "Creating a cookbook failed");
             isError = true; message = "Anlegen fehlgeschlagen.";
         }
-        finally { isBusy = false; StateHasChanged(); }
+        finally { isBusy = false; }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -216,7 +216,6 @@ else
         draggingId = null;
         dragOverId = null;
         isDragging = false;
-        StateHasChanged();
     }
 
     private void OnDragEnter(string id)

@@ -140,6 +140,11 @@ public static class ServiceCollectionExtensions
             });
 
         services.AddAuthorization();
+        // Supply Task<AuthenticationState> as a DI cascading value so interactive
+        // Server circuits receive it across the render-mode boundary; the
+        // <CascadingAuthenticationState> wrapper in App.razor only covers the
+        // static SSR tree.
+        services.AddCascadingAuthenticationState();
 
         // Infrastructure
         services.AddMemoryCache();
