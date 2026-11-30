@@ -352,6 +352,27 @@ sudo systemctl start rezepte.service
 
 Datenbank-Migrationen laufen beim Start automatisch. Verifiziere den Erfolg wie in Schritt A.3 bzw. B.7 (`systemctl status`, `curl`).
 
+## JWT-Signierschlüssel rotieren
+
+Der JWT-Signierschlüssel (`Jwt:Key`, bereitgestellt über die Umgebungsvariable `Jwt__Key`) sollte regelmäßig und bei jedem Verdacht auf Kompromittierung rotiert werden. Die Rotation ist eine reine Betriebshandlung: neues Secret erzeugen, in der Konfiguration austauschen, Dienst neu starten.
+
+Erzeuge ein neues Secret auf dem Server:
+
+```bash
+openssl rand -base64 48
+```
+
+Ersetze den bisherigen Wert in der systemd-Unit (`Environment=Jwt__Key=<neuer Schlüssel>`) bzw. in der referenzierten `EnvironmentFile=`-Datei oder dem verwendeten Secret Store (Optionen siehe `Docs/deployment-guide.md`). Der Schlüssel muss mindestens 32 Zeichen lang sein. Achte weiterhin auf den Dateischutz: Enthält die Unit-Datei das Secret direkt, gilt `sudo chown root:rezepte` + `sudo chmod 640` wie in Schritt A.1.
+
+Aktiviere die Änderung und starte den Dienst neu:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart rezepte.service
+```
+
+**Wirkung:** Alle zuvor ausgestellten JWTs werden sofort ungültig — die Validierung kennt nur den aktuell konfigurierten Schlüssel, es gibt keine Übergangsphase mit dem alten Schlüssel. Laufende API-Aufrufe mit Alt-Tokens schlagen mit HTTP 401 fehl; Browser-Clients und Blazor-Circuits beziehen neue Tokens automatisch über den bestehenden `GET /api/session/token`-Pfad. Da der Prozess neu startet, enden ohnehin auch alle im Arbeitsspeicher gehaltenen Token-Kopien.
+
 ## Nicht abgedeckt
 
 - **Gleichzeitiger Betrieb beider Pfade** auf einem Server — die Betriebsarten sind Alternativen.

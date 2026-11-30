@@ -23,6 +23,7 @@ Zwei Aufrufer ohne Cascading-Zugriff nutzen `GetAuthenticationStateAsync()` weit
 ## Relevante Dateien
 
 - `Rezepte.Web/Services/CircuitAuthHandler.cs` — `DelegatingHandler`, der `Authorization: Bearer <token>` an jede API-Anfrage anhängt
+- `Rezepte.Web/Security/JwtSigningKeyProvider.cs` — löst `Jwt:Key`/`Jwt:Issuer`/`Jwt:Audience` auf und leitet den Signaturschlüssel für die API-Tokens ab
 - `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs` — Registrierung des scoped `ApiClient` mit `CircuitAuthHandler` sowie `AddCascadingAuthenticationState()`
 - `Rezepte.Web/Components/App.razor` — `<CascadingAuthenticationState>`-Wrapper um den Routing-Baum
 - `Rezepte.Web/Services/ApiClient.cs` — typed `HttpClient`, der den Handler nutzt
@@ -31,3 +32,4 @@ Zwei Aufrufer ohne Cascading-Zugriff nutzen `GetAuthenticationStateAsync()` weit
 
 - Der `ApiClient` ist ein scoped Service und folgt dem Circuit-/Request-Lebenszyklus.
 - `Rezepte.Web/Services/ApiAuthHandler.cs` ist nicht mehr in Verwendung; stattdessen wird `CircuitAuthHandler` eingesetzt.
+- Der JWT-Signierschlüssel wird ausschließlich über die Konfiguration (`Jwt:Key` bzw. Umgebungsvariable `Jwt__Key`) bereitgestellt; es gibt keinen im Code hinterlegten Ersatzschlüssel, und außerhalb der Entwicklungsumgebung startet die Anwendung ohne gültigen Wert nicht. Erzeugung und Rotation (Austausch des Werts + Neustart, sofortige Invalidierung aller Alt-Tokens) sind in `Docs/install.md` im Abschnitt „JWT-Signierschlüssel rotieren" beschrieben.
