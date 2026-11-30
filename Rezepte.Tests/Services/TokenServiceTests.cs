@@ -26,12 +26,17 @@ public class TokenServiceTests
 
     private static JwtSecurityToken ReadValidatedToken(string jwt, string signingKey)
     {
+        return ReadValidatedToken(jwt, new StubJwtSigningKeyProvider(signingKey));
+    }
+
+    private static JwtSecurityToken ReadValidatedToken(string jwt, IJwtSigningKeyProvider signingKeyProvider)
+    {
         var handler = new JwtSecurityTokenHandler();
         var parameters = new TokenValidationParameters
         {
-            ValidIssuer = "rezepte",
-            ValidAudience = "rezepte.api",
-            IssuerSigningKey = new SymmetricSecurityKey(SHA256.HashData(Encoding.UTF8.GetBytes(signingKey))),
+            ValidIssuer = signingKeyProvider.Issuer,
+            ValidAudience = signingKeyProvider.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(signingKeyProvider.Key),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero
         };
@@ -136,6 +141,21 @@ public class TokenServiceTests
         var jwt = sut.CreateToken("user-1", "alice");
 
         var act = () => ReadValidatedToken(jwt, "another-secret");
+        act.Should().Throw<SecurityTokenException>();
+    }
+
+    /// <summary>
+    /// Create token signed with rotated out key should be rejected.
+    /// </summary>
+    [Fact]
+    public void CreateToken_TokenSignedWithRotatedOutKey_ShouldBeRejected()
+    {
+        var rotatedProvider = new StubJwtSigningKeyProvider("rotated-signing-secret-0123456789");
+        var sut = CreateSut(out _, "previous-signing-secret-0123456789");
+
+        var jwt = sut.CreateToken("user-1", "alice");
+
+        var act = () => ReadValidatedToken(jwt, rotatedProvider);
         act.Should().Throw<SecurityTokenException>();
     }
 

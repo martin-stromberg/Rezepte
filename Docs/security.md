@@ -7,7 +7,7 @@
 - Website-Zugriffe verwenden ein HTTP-only Auth-Cookie.
 - Login und Registrierung sind pro Client-IP auf 10 Anfragen pro Minute begrenzt (HTTP 429 bei Überschreitung).
 - Das Passwort bei der Registrierung muss mindestens 6 Zeichen lang sein.
-- API-Controller sind über JWT abgesichert; Admin-Endpunkte verlangen die Rolle `Admin`.
+- API-Controller sind über JWT abgesichert; Admin-Endpunkte verlangen die Rolle `Admin`. Der Signierschlüssel wird ausschließlich über die Konfiguration (`Jwt:Key`/`Jwt__Key`) bereitgestellt — ohne gültigen Wert startet die Anwendung außerhalb der Entwicklungsumgebung nicht. Die Rotationsprozedur ist in [Docs/install.md](install.md#jwt-signierschlüssel-rotieren) beschrieben.
 - Die Registrierung ist nur offen, solange noch kein Benutzer existiert.
 
 ## Daten und Medien

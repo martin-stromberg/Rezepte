@@ -6,7 +6,7 @@
 
 ## What's New
 
-- There are no user-facing changes.
+- Documented procedure for rotating the JWT signing key (`Jwt:Key`/`Jwt__Key`) in the installation guide — replacing the key and restarting the service immediately invalidates all previously issued tokens.
 
 ## Wichtige Hinweise vor dem Update
 
@@ -14,4 +14,4 @@
 
 ## Neuerungen
 
-- Es gibt keine anwenderbezogenen Änderungen.
+- Dokumentierte Prozedur zum Rotieren des JWT-Signierschlüssels (`Jwt:Key`/`Jwt__Key`) in der Installationsanleitung — Schlüsseltausch und Dienstneustart machen alle zuvor ausgestellten Tokens sofort ungültig.

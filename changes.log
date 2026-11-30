@@ -1,3 +1,10 @@
+## 2026-11-30 — JWT-Signierschlüssel: dokumentierte Rotation und Testnachweis für alte Schlüssel (Issue #57)
+
+- Die Rotationsprozedur für den JWT-Signierschlüssel ist als Betriebshandlung in `Docs/install.md` dokumentiert (neuer Abschnitt „JWT-Signierschlüssel rotieren": Erzeugung per `openssl rand -base64 48`, Austausch in systemd-Unit/`EnvironmentFile`/Secret Store, `daemon-reload` + Dienstneustart, Wirkung: sofortige Invalidierung aller Alt-Tokens ohne Übergangsphase). Kurzverweise wurden in `Docs/configuration.md` (Eintrag `Jwt:Key`) und `Docs/security.md` ergänzt.
+- Verifiziert: Es existiert kein bekannter Fallback-Schlüssel für produktive Tokens — `dev-super-secret-key-change` kommt weder im Repository noch im frischen `dotnet publish`-Output vor, und die ausgelieferte `Rezepte.Web/appsettings.json` enthält `"Key": ""`. `JwtSigningKeyProvider` erzwingt außerhalb der Entwicklungsumgebung unverändert ein konfiguriertes Secret mit mindestens 32 Zeichen und lehnt den Platzhalter `JWT_KEY` ab.
+- Tests: Der neue Rotationstest `CreateToken_TokenSignedWithRotatedOutKey_ShouldBeRejected` in `TokenServiceTests` weist nach, dass ein unter dem vorherigen Secret signiertes Token bei der Single-Key-Validierung abgelehnt wird; die neue Testklasse `JwtSecretHygieneTests` sichert dauerhaft ab, dass die eingecheckte `appsettings.json` kein verwendbares `Jwt:Key`-Secret und keinen früheren Fallback-Wert enthält.
+- Keine Produktivcode-Änderungen — die Aufgabe bestand aus Betreiberdokumentation und Testabsicherung; kein anwendersichtbares Verhalten hat sich geändert.
+
 ## 2026-11-29 — Bereinigung der Blazor-Analyseregeln BL0010/BL0012/BL0013/BL0016 und NoWarn-Entfernung (Issue #234)
 
 - Die mit der .NET-11-Migration eingeführte projektweite `<NoWarn>`-Unterdrückung (`BL0010;BL0012;BL0013;BL0016` in `Rezepte.Web/Rezepte.Web.csproj`) ist entfernt; der Altbestand wurde regelweise bereinigt, sodass `dotnet build` ohne diese Warnungen durchläuft. Verbleibende Unterdrückungen liegen nur punktuell und begründet an zwei Fundstellen vor.
