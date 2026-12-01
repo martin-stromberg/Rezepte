@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services.Import.Plugins;
@@ -66,22 +68,29 @@ public abstract class PluginUpdateServiceTestsBase
     /// <param name="installer">The installer parameter.</param>
     /// <param name="secretStore">The secret store parameter.</param>
     /// <param name="workspaceProvider">The workspace provider parameter.</param>
+    /// <param name="integrityVerifier">The integrity verifier parameter.</param>
+    /// <param name="validator">The package validator parameter.</param>
+    /// <param name="logger">The logger parameter.</param>
     /// <returns>The result.</returns>
     protected static PluginUpdateService CreateSut(
         RezepteDbContext db,
         IGitHubReleaseClient gitHubReleaseClient,
         IPluginPackageInstaller? installer = null,
         ISystemSecretStore? secretStore = null,
-        IPluginWorkspaceProvider? workspaceProvider = null)
+        IPluginWorkspaceProvider? workspaceProvider = null,
+        IPluginIntegrityVerifier? integrityVerifier = null,
+        IPluginPackageValidator? validator = null,
+        ILogger<PluginUpdateService>? logger = null)
     {
         return new PluginUpdateService(
             db,
             gitHubReleaseClient,
             secretStore ?? new FakeSecretStore(),
-            new FakePackageValidator(),
+            validator ?? new FakePackageValidator(),
             installer ?? new FakePackageInstaller(),
             workspaceProvider ?? new StubWorkspaceProvider(Path.GetTempPath()),
-            NullLogger<PluginUpdateService>.Instance);
+            integrityVerifier ?? IntegrityTestHelpers.CreateVerifier(Path.GetTempPath()),
+            logger ?? NullLogger<PluginUpdateService>.Instance);
     }
 
     /// <summary>
@@ -207,15 +216,20 @@ public abstract class PluginUpdateServiceTestsBase
     }
 
     /// <summary>
-    /// Package validator that always succeeds.
+    /// Package validator that always succeeds, optionally returning a caller-provided
+    /// extraction root and plugin directory list.
     /// </summary>
-    protected sealed class FakePackageValidator : IPluginPackageValidator
+    /// <param name="extractRoot">The extract root parameter.</param>
+    /// <param name="pluginDirectories">The plugin directories parameter.</param>
+    /// <returns>The result.</returns>
+    protected sealed class FakePackageValidator(string? extractRoot = null, IReadOnlyList<string>? pluginDirectories = null) : IPluginPackageValidator
     {
         /// <inheritdoc />
         public Task<PluginPackageValidationResult> ValidateAsync(string zipPath, CancellationToken ct = default)
         {
-            var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rezepte-update-tests", Guid.NewGuid().ToString("N"))).FullName;
-            return Task.FromResult(new PluginPackageValidationResult(true, null, root, [root], []));
+            var root = extractRoot
+                ?? Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rezepte-update-tests", Guid.NewGuid().ToString("N"))).FullName;
+            return Task.FromResult(new PluginPackageValidationResult(true, null, root, pluginDirectories ?? [root], []));
         }
     }
 

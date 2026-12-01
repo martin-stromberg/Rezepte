@@ -7,9 +7,10 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// <param name="pluginManager">The plugin manager parameter.</param>
 /// <param name="directoryRegistry">The directory registry parameter.</param>
 /// <param name="workspaceProvider">The workspace provider parameter.</param>
+/// <param name="integrityVerifier">The integrity verifier parameter.</param>
 /// <param name="logger">The logger parameter.</param>
 /// <returns>The result.</returns>
-public sealed class PluginPackageInstaller(IHostEnvironment environment, IPluginManager pluginManager, IPluginDirectoryRegistry directoryRegistry, IPluginWorkspaceProvider workspaceProvider, ILogger<PluginPackageInstaller> logger) : IPluginPackageInstaller
+public sealed class PluginPackageInstaller(IHostEnvironment environment, IPluginManager pluginManager, IPluginDirectoryRegistry directoryRegistry, IPluginWorkspaceProvider workspaceProvider, IPluginIntegrityVerifier integrityVerifier, ILogger<PluginPackageInstaller> logger) : IPluginPackageInstaller
 {
     private static readonly SemaphoreSlim InstallLock = new(1, 1);
 
@@ -41,7 +42,7 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
         var installs = pluginDirectories.Select(sourceDirectory =>
         {
             var baseName = Path.GetFileName(sourceDirectory);
-            if (string.IsNullOrEmpty(baseName) || baseName.Contains('@', StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(baseName) || baseName.Contains('@', StringComparison.Ordinal) || baseName.StartsWith('.'))
             {
                 throw new InvalidOperationException($"The plugin directory name '{baseName}' cannot be used for a versioned installation.");
             }
@@ -57,6 +58,12 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
         try
         {
             Directory.CreateDirectory(pluginRoot);
+            // The state loaded here is only a decision snapshot for the directory
+            // replacement (registered installs, pending deletions). Mutations are
+            // committed through UpdateState on a freshly loaded state instead of saving
+            // this snapshot back at the end of the copy — that would silently drop
+            // concurrent updates (e.g. an integrity approval recorded while the
+            // directories were copied).
             var state = directoryRegistry.LoadState();
             stateSnapshot = directoryRegistry.LoadState();
             var activeOperation = new InstallOperation(state, installs, pluginRoot);
@@ -65,9 +72,11 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
             await pluginManager.CoordinateReloadAsync(token =>
             {
                 ReplaceDirectories(activeOperation, token);
-                UpdateInstallState(activeOperation, options);
-                MarkDroppedSourceEntries(activeOperation, options);
-                directoryRegistry.SaveState(activeOperation.State);
+                directoryRegistry.UpdateState(current =>
+                {
+                    UpdateInstallState(current, activeOperation, options);
+                    MarkDroppedSourceEntries(current, activeOperation, options);
+                });
                 replacementCompleted = true;
                 return beforeReload?.Invoke(token) ?? Task.CompletedTask;
             }, ct).ConfigureAwait(false);
@@ -123,8 +132,7 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
                     // as pending would persist the active installation as deletion candidate until then.
                     if (!isRegisteredInstall)
                     {
-                        directoryRegistry.MarkPendingDeletion(operation.State, install.TargetName);
-                        directoryRegistry.SaveState(operation.State);
+                        directoryRegistry.UpdateState(current => directoryRegistry.MarkPendingDeletion(current, install.TargetName));
                     }
 
                     throw;
@@ -132,10 +140,14 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
             }
 
             CopyDirectory(install.SourceDirectory, target);
+            var manifestPath = Path.Combine(target, PluginIntegrityVerifier.ManifestFileName);
+            install.ManifestSha256 = File.Exists(manifestPath)
+                ? integrityVerifier.ComputeFileSha256(manifestPath)
+                : integrityVerifier.WriteManifest(target);
         }
     }
 
-    private void UpdateInstallState(InstallOperation operation, PluginPackageInstallOptions options)
+    private void UpdateInstallState(PluginInstallState state, InstallOperation operation, PluginPackageInstallOptions options)
     {
         var managedNames = Directory.EnumerateDirectories(operation.PluginRoot)
             .Select(Path.GetFileName)
@@ -152,32 +164,33 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
                     && directoryRegistry.TryParseVersionedDirectoryName(directoryName, out var baseName, out _)
                     && string.Equals(baseName, install.BaseName, StringComparison.OrdinalIgnoreCase))
                 {
-                    directoryRegistry.MarkPendingDeletion(operation.State, directoryName);
+                    directoryRegistry.MarkPendingDeletion(state, directoryName);
                 }
             }
 
-            var replaced = operation.State.Installs.FirstOrDefault(e => string.Equals(e.BaseName, install.BaseName, StringComparison.OrdinalIgnoreCase));
+            var replaced = state.Installs.FirstOrDefault(e => string.Equals(e.BaseName, install.BaseName, StringComparison.OrdinalIgnoreCase));
             if (replaced is not null)
             {
                 if (!newTargets.Contains(replaced.DirectoryName))
                 {
-                    directoryRegistry.MarkPendingDeletion(operation.State, replaced.DirectoryName);
+                    directoryRegistry.MarkPendingDeletion(state, replaced.DirectoryName);
                 }
 
-                operation.State.Installs.Remove(replaced);
+                state.Installs.Remove(replaced);
             }
 
-            operation.State.Installs.Add(new PluginInstallEntry
+            state.Installs.Add(new PluginInstallEntry
             {
                 BaseName = install.BaseName,
                 DirectoryName = install.TargetName,
                 ReleaseTag = options.ReleaseTag,
-                SourceKey = options.SourceKey
+                SourceKey = options.SourceKey,
+                ManifestSha256 = install.ManifestSha256
             });
         }
     }
 
-    private void MarkDroppedSourceEntries(InstallOperation operation, PluginPackageInstallOptions options)
+    private void MarkDroppedSourceEntries(PluginInstallState state, InstallOperation operation, PluginPackageInstallOptions options)
     {
         if (options.SourceKey is null)
         {
@@ -185,14 +198,14 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
         }
 
         var incomingBaseNames = new HashSet<string>(operation.Installs.Select(i => i.BaseName), StringComparer.OrdinalIgnoreCase);
-        var dropped = operation.State.Installs
+        var dropped = state.Installs
             .Where(e => string.Equals(e.SourceKey, options.SourceKey, StringComparison.Ordinal)
                      && !incomingBaseNames.Contains(e.BaseName))
             .ToList();
         foreach (var entry in dropped)
         {
-            directoryRegistry.MarkPendingDeletion(operation.State, entry.DirectoryName);
-            operation.State.Installs.Remove(entry);
+            directoryRegistry.MarkPendingDeletion(state, entry.DirectoryName);
+            state.Installs.Remove(entry);
         }
     }
 
@@ -204,24 +217,34 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
         {
             await pluginManager.CoordinateReloadAsync(_ =>
             {
-                var rollbackState = snapshot ?? directoryRegistry.LoadState();
+                var registeredNames = (snapshot ?? directoryRegistry.LoadState()).Installs
+                    .Select(e => e.DirectoryName)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var backup in backups)
                 {
                     RestoreBackup(backup);
                 }
 
-                var registeredNames = rollbackState.Installs
-                    .Select(e => e.DirectoryName)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var targetName in targetNames)
+                // Restore the install-tracking fields the failed installation changed on
+                // a freshly loaded state instead of saving the pre-install snapshot back
+                // wholesale — that would revert concurrent changes to other fields (e.g.
+                // an integrity approval) committed during the install.
+                directoryRegistry.UpdateState(rollbackState =>
                 {
-                    if (!registeredNames.Contains(targetName))
+                    if (snapshot is not null)
                     {
-                        directoryRegistry.MarkPendingDeletion(rollbackState, targetName);
+                        rollbackState.Installs = snapshot.Installs;
+                        rollbackState.PendingDeletes = snapshot.PendingDeletes;
                     }
-                }
 
-                directoryRegistry.SaveState(rollbackState);
+                    foreach (var targetName in targetNames)
+                    {
+                        if (!registeredNames.Contains(targetName))
+                        {
+                            directoryRegistry.MarkPendingDeletion(rollbackState, targetName);
+                        }
+                    }
+                });
                 foreach (var targetName in targetNames)
                 {
                     if (registeredNames.Contains(targetName))
@@ -300,7 +323,16 @@ public sealed class PluginPackageInstaller(IHostEnvironment environment, IPlugin
         }
     }
 
-    private sealed record PendingInstall(string SourceDirectory, string BaseName, string TargetName);
+    private sealed class PendingInstall(string sourceDirectory, string baseName, string targetName)
+    {
+        public string SourceDirectory { get; } = sourceDirectory;
+
+        public string BaseName { get; } = baseName;
+
+        public string TargetName { get; } = targetName;
+
+        public string? ManifestSha256 { get; set; }
+    }
 
     private sealed record InstallBackup(string TargetPath, string BackupPath);
 

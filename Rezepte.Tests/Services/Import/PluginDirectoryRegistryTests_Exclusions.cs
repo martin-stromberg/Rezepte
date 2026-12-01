@@ -70,4 +70,23 @@ public sealed class PluginDirectoryRegistryTests_Exclusions : PluginDirectoryReg
         excluded.Should().Contain("Flat");
         excluded.Should().NotContain(["Flat@v2", "Publish"]);
     }
+
+    /// <summary>
+    /// Get excluded directory names should exclude dot directories.
+    /// </summary>
+    [Fact]
+    public void GetExcludedDirectoryNames_ShouldExcludeDotDirectories()
+    {
+        using var workspace = new TempWorkspace();
+        Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, ".work"));
+        Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, ".hidden"));
+        Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Normal"));
+        var sut = CreateRegistry(workspace);
+        var state = new PluginInstallState();
+
+        var excluded = sut.GetExcludedDirectoryNames(workspace.PluginRoot, state);
+
+        excluded.Should().Contain([".work", ".hidden"], "dot-prefixed directories are internal locations, not plugin directories");
+        excluded.Should().NotContain("Normal");
+    }
 }

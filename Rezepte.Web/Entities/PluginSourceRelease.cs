@@ -72,4 +72,12 @@ public class PluginSourceRelease
     /// Represents the public class.
     /// </summary>
     public string? ReloadError { get; set; }
+    /// <summary>
+    /// Gets or sets the SHA-256 of the downloaded release asset, or <c>null</c>.
+    /// </summary>
+    public string? AssetSha256 { get; set; }
+    /// <summary>
+    /// Gets or sets the SHA-256 of the canonically combined package manifest, or <c>null</c>.
+    /// </summary>
+    public string? ManifestSha256 { get; set; }
 }

@@ -1,5 +1,9 @@
+using System.Security.Cryptography;
+using System.Text;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services.Import.Plugins;
 using Xunit;
@@ -248,5 +252,85 @@ public sealed class PluginUpdateServiceTests_CheckSource : PluginUpdateServiceTe
         updated!.LastError.Should().Be(PluginUpdateCheckErrors.WorkDirectoryUnavailable);
         updated.LastErrorAt.Should().NotBeNull();
         github.DownloadCalls.Should().Be(0);
+    }
+
+    /// <summary>
+    /// Check source for updates async should persist asset and manifest sha256.
+    /// </summary>
+    [Fact]
+    public async Task CheckSourceForUpdatesAsync_ShouldPersistAssetAndManifestSha256()
+    {
+        var contentRoot = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rezepte-update-sha", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            using var db = CreateDb();
+            var source = AddSource(db);
+
+            // Build a real two-plugin extraction tree the fake validator returns.
+            var extractRoot = Directory.CreateDirectory(Path.Combine(contentRoot, "extracted")).FullName;
+            var verifier = IntegrityTestHelpers.CreateVerifier(contentRoot);
+            var pluginA = CreatePackagePlugin(extractRoot, "PluginA", verifier);
+            var pluginB = CreatePackagePlugin(extractRoot, "PluginB", verifier);
+
+            // FakeGitHubReleaseClient.DownloadAssetAsync writes the text "zip" to the target.
+            var zipSha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("zip")));
+            var github = new FakeGitHubReleaseClient(new GitHubReleaseInfo(1, "v1",
+                [new GitHubReleaseAsset(2, "plugin.zip", "https://example.invalid/plugin.zip", Digest: $"sha256:{zipSha256}")]));
+
+            var environment = new IntegrityTestHelpers.TestHostEnvironment(contentRoot);
+            var registry = IntegrityTestHelpers.CreateRegistry(contentRoot);
+            var installer = new PluginPackageInstaller(
+                environment,
+                new FakePluginManager(),
+                registry,
+                new StubWorkspaceProvider(Path.Combine(contentRoot, "installer-work")),
+                verifier,
+                NullLogger<PluginPackageInstaller>.Instance);
+            var sut = CreateSut(
+                db,
+                github,
+                installer,
+                workspaceProvider: new StubWorkspaceProvider(Path.Combine(contentRoot, "download-work")),
+                integrityVerifier: verifier,
+                validator: new FakePackageValidator(extractRoot, [pluginA, pluginB]));
+
+            var result = await sut.CheckSourceForUpdatesAsync(source.Id);
+
+            result.Outcome.Should().Be(PluginUpdateCheckOutcome.Installed);
+            var record = await db.PluginSourceReleases.SingleAsync();
+            record.Status.Should().Be(PluginSourceReleaseStatus.Installed);
+            record.AssetSha256.Should().Be(zipSha256);
+
+            var state = registry.LoadState();
+            state.Installs.Should().HaveCount(2);
+            var entries = state.Installs;
+            var expectedCombined = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+                string.Join('\n', entries.Select(e => $"{e.BaseName}:{e.ManifestSha256}").Order(StringComparer.Ordinal)))));
+            record.ManifestSha256.Should().Be(expectedCombined,
+                "the persisted package manifest hash is the canonical combination of the installed manifests");
+            Directory.Exists(Path.Combine(contentRoot, "plugins", "PluginA@v1", ".")).Should().BeTrue();
+            File.Exists(Path.Combine(contentRoot, "plugins", "PluginA@v1", PluginIntegrityVerifier.ManifestFileName)).Should().BeTrue();
+            File.Exists(Path.Combine(contentRoot, "plugins", "PluginB@v1", PluginIntegrityVerifier.ManifestFileName)).Should().BeTrue();
+        }
+        finally
+        {
+            TempDirectoryCleanup.DeleteBestEffort(contentRoot);
+        }
+    }
+
+    private static string CreatePackagePlugin(string extractRoot, string name, PluginIntegrityVerifier verifier)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(extractRoot, name)).FullName;
+        File.WriteAllText(Path.Combine(directory, $"{name}.dll"), $"{name}-assembly");
+        verifier.WriteManifest(directory);
+        return directory;
+    }
+
+    private sealed class FakePluginManager : IPluginManager
+    {
+        public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<PluginImportHandler>> GetActiveHandlersAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<PluginImportHandler>>([]);
     }
 }

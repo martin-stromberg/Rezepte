@@ -19,6 +19,9 @@ public sealed class PluginSettingsPageObject : IAsyncDisposable
     private const string SuccessAlertSelector = ".alert-success";
     private const string DangerAlertSelector = ".alert-danger";
     private const string PluginTableSelector = "h3:has-text('Lokale Import-Plugins') + .table-responsive";
+    private const string ApproveButtonText = "Freigeben";
+    private const string ApproveOverlaySelector = ".plugin-approve-overlay";
+    private const string ApproveConfirmText = "Endgültig freigeben";
 
     private readonly IBrowserContext _context;
     private readonly string _baseAddress;
@@ -259,6 +262,93 @@ public sealed class PluginSettingsPageObject : IAsyncDisposable
     public async Task<bool> IsSourcesInfoTextVisibleAsync()
     {
         return await Page.Locator("text=Jede Quelle kann zusätzlich manuell geprüft werden").CountAsync() > 0;
+    }
+
+    /// <summary>
+    /// Gets the text content of the status cell of the plugin row (column index 2).
+    /// </summary>
+    /// <param name="displayName">The display name rendered in the plugin row.</param>
+    /// <returns>A task that resolves to the status cell text.</returns>
+    public async Task<string> GetPluginStatusTextAsync(string displayName)
+    {
+        var statusCell = PluginRow(displayName).Locator("td").Nth(2);
+        return await statusCell.TextContentAsync() ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Gets the text content of the name cell of the plugin row (column index 1).
+    /// </summary>
+    /// <param name="displayName">The display name rendered in the plugin row.</param>
+    /// <returns>A task that resolves to the name cell text.</returns>
+    public async Task<string> GetPluginNameCellTextAsync(string displayName)
+    {
+        var nameCell = PluginRow(displayName).Locator("td").Nth(1);
+        return await nameCell.TextContentAsync() ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Counts the elements that carry a <c>title</c> attribute inside the name cell of the
+    /// plugin row. Integrity hints must not expose raw verifier text through a tooltip.
+    /// </summary>
+    /// <param name="displayName">The display name rendered in the plugin row.</param>
+    /// <returns>A task that resolves to the number of title-carrying elements.</returns>
+    public async Task<int> CountPluginNameCellTitlesAsync(string displayName)
+    {
+        var nameCell = PluginRow(displayName).Locator("td").Nth(1);
+        return await nameCell.Locator("[title]").CountAsync();
+    }
+
+    /// <summary>
+    /// Determines whether the approve button is rendered inside the plugin row. It only exists
+    /// for plugins that failed integrity verification with a missing manifest.
+    /// </summary>
+    /// <param name="displayName">The display name rendered in the plugin row.</param>
+    /// <returns>A task that resolves to <c>true</c> when the approve button is visible.</returns>
+    public async Task<bool> IsPluginApproveButtonVisibleAsync(string displayName)
+    {
+        return await PluginRow(displayName).Locator($"button:has-text('{ApproveButtonText}')").CountAsync() > 0;
+    }
+
+    /// <summary>
+    /// Clicks the approve button of the plugin row and waits for the approval overlay dialog
+    /// to appear.
+    /// </summary>
+    /// <param name="displayName">The display name rendered in the plugin row.</param>
+    /// <returns>A task that represents the asynchronous click operation.</returns>
+    public async Task ClickPluginApproveButtonAsync(string displayName)
+    {
+        await PluginRow(displayName).Locator($"button:has-text('{ApproveButtonText}')").ClickAsync();
+        await Page.WaitForSelectorAsync(ApproveOverlaySelector, new PageWaitForSelectorOptions { Timeout = 15000 });
+    }
+
+    /// <summary>
+    /// Determines whether the approval overlay dialog is currently visible on the page.
+    /// </summary>
+    /// <returns>A task that resolves to <c>true</c> when the overlay is rendered.</returns>
+    public async Task<bool> IsApproveOverlayVisibleAsync()
+    {
+        return await Page.Locator(ApproveOverlaySelector).IsVisibleAsync();
+    }
+
+    /// <summary>
+    /// Gets the displayed SHA-256 fingerprint shown inside the approval overlay dialog.
+    /// </summary>
+    /// <returns>A task that resolves to the fingerprint text.</returns>
+    public async Task<string?> GetApproveOverlayFingerprintAsync()
+    {
+        return await Page.Locator($"{ApproveOverlaySelector} code").TextContentAsync();
+    }
+
+    /// <summary>
+    /// Confirms the approval in the overlay dialog and waits for a result alert to appear.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous confirm operation.</returns>
+    public async Task ConfirmApproveOverlayAsync()
+    {
+        await Page.Locator($"{ApproveOverlaySelector} button:has-text('{ApproveConfirmText}')").ClickAsync();
+        await Page.WaitForSelectorAsync(
+            $"{SuccessAlertSelector}, {DangerAlertSelector}",
+            new PageWaitForSelectorOptions { Timeout = 15000 });
     }
 
     /// <summary>

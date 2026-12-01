@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Rezepte.Import.Abstractions;
+using Rezepte.Web.Entities;
 using Rezepte.Web.Services.Import.Plugins;
 using Xunit;
 
@@ -190,5 +191,148 @@ public sealed class PluginSettingsServiceTests : PluginSettingsServiceTestsBase
         var item = items.Single(p => p.PluginId == "ai-url");
         item.Usability!.IsUsable.Should().BeTrue();
         item.Usability.Issues.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Approve plugin integrity async should approve and reload.
+    /// </summary>
+    [Fact]
+    public async Task ApprovePluginIntegrityAsync_ShouldApproveAndReload()
+    {
+        var contentRoot = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rezepte-settings-integrity", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            using var db = CreateDb();
+            var pluginDir = Directory.CreateDirectory(Path.Combine(contentRoot, "plugins", "Foo")).FullName;
+            File.WriteAllText(Path.Combine(pluginDir, "Foo.dll"), "assembly");
+            var verifier = Rezepte.Tests.TestHelpers.IntegrityTestHelpers.CreateVerifier(contentRoot);
+            var computedHash = verifier.ComputeArtifactManifestHash(pluginDir);
+            db.PluginSettings.Add(CreateIntegrityFailedSetting("integrityfailed:Foo", pluginDir, PluginIntegrityKind.MissingManifest, computedHash));
+            await db.SaveChangesAsync();
+            var manager = new FakePluginManager();
+            var sut = new PluginSettingsService(db, manager, CreateServiceProvider(), new FakePluginUpdateService(), CreateHttpContextAccessor(isAdmin: true), null, verifier);
+
+            await sut.ApprovePluginIntegrityAsync("integrityfailed:Foo", computedHash!);
+
+            var state = Rezepte.Tests.TestHelpers.IntegrityTestHelpers.CreateRegistry(contentRoot).LoadState();
+            state.IntegrityApprovals.Should().ContainSingle(e =>
+                e.Name == "Foo" && e.ManifestSha256 == computedHash);
+            manager.ReloadCalls.Should().Be(1, "an approval must trigger a plugin reload");
+        }
+        finally
+        {
+            Rezepte.Tests.TestHelpers.TempDirectoryCleanup.DeleteBestEffort(contentRoot);
+        }
+    }
+
+    /// <summary>
+    /// Approve plugin integrity async should throw when the artifact changed since display.
+    /// </summary>
+    [Fact]
+    public async Task ApprovePluginIntegrityAsync_ShouldThrow_WhenFingerprintChangedSinceDisplay()
+    {
+        var contentRoot = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rezepte-settings-integrity", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            using var db = CreateDb();
+            var pluginDir = Directory.CreateDirectory(Path.Combine(contentRoot, "plugins", "Foo")).FullName;
+            var dllPath = Path.Combine(pluginDir, "Foo.dll");
+            File.WriteAllText(dllPath, "assembly");
+            var verifier = Rezepte.Tests.TestHelpers.IntegrityTestHelpers.CreateVerifier(contentRoot);
+            var displayedHash = verifier.ComputeArtifactManifestHash(pluginDir);
+            db.PluginSettings.Add(CreateIntegrityFailedSetting("integrityfailed:Foo", pluginDir, PluginIntegrityKind.MissingManifest, displayedHash));
+            await db.SaveChangesAsync();
+            var manager = new FakePluginManager();
+            var sut = new PluginSettingsService(db, manager, CreateServiceProvider(), new FakePluginUpdateService(), CreateHttpContextAccessor(isAdmin: true), null, verifier);
+            File.WriteAllText(dllPath, "tampered after display");
+
+            var act = () => sut.ApprovePluginIntegrityAsync("integrityfailed:Foo", displayedHash!);
+
+            await act.Should().ThrowAsync<InvalidOperationException>(
+                "the fingerprint shown to the administrator must match the artifact at approval time");
+            Rezepte.Tests.TestHelpers.IntegrityTestHelpers.CreateRegistry(contentRoot).LoadState().IntegrityApprovals.Should().BeEmpty(
+                "a changed artifact must not be approved blindly");
+            manager.ReloadCalls.Should().Be(0);
+        }
+        finally
+        {
+            Rezepte.Tests.TestHelpers.TempDirectoryCleanup.DeleteBestEffort(contentRoot);
+        }
+    }
+
+    /// <summary>
+    /// Approve plugin integrity async should throw when not admin.
+    /// </summary>
+    [Fact]
+    public async Task ApprovePluginIntegrityAsync_ShouldThrow_WhenNotAdmin()
+    {
+        using var db = CreateDb();
+        var sut = new PluginSettingsService(db, new FakePluginManager(), CreateServiceProvider(), new FakePluginUpdateService(), CreateHttpContextAccessor(isAdmin: false));
+
+        var act = () => sut.ApprovePluginIntegrityAsync("integrityfailed:Foo", "hash");
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    /// <summary>
+    /// Approve plugin integrity async should throw when not missing manifest.
+    /// </summary>
+    [Fact]
+    public async Task ApprovePluginIntegrityAsync_ShouldThrow_WhenNotMissingManifest()
+    {
+        using var db = CreateDb();
+        db.PluginSettings.Add(CreateIntegrityFailedSetting("integrityfailed:Hash", "artifact", PluginIntegrityKind.HashMismatch, null));
+        db.PluginSettings.Add(CreateIntegrityFailedSetting("loaded-plugin", "artifact", PluginIntegrityKind.Verified, null, PluginStatus.Loaded));
+        await db.SaveChangesAsync();
+        var sut = new PluginSettingsService(db, new FakePluginManager(), CreateServiceProvider(), new FakePluginUpdateService(), CreateHttpContextAccessor(isAdmin: true));
+
+        var act = () => sut.ApprovePluginIntegrityAsync("integrityfailed:Hash", "hash");
+        var other = () => sut.ApprovePluginIntegrityAsync("loaded-plugin", "hash");
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await other.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    /// <summary>
+    /// Get plugins async should expose pending approval hash.
+    /// </summary>
+    [Fact]
+    public async Task GetPluginsAsync_ShouldExposePendingApprovalHash()
+    {
+        var contentRoot = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rezepte-settings-integrity", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            using var db = CreateDb();
+            var pluginDir = Directory.CreateDirectory(Path.Combine(contentRoot, "plugins", "Foo")).FullName;
+            File.WriteAllText(Path.Combine(pluginDir, "Foo.dll"), "assembly");
+            var verifier = Rezepte.Tests.TestHelpers.IntegrityTestHelpers.CreateVerifier(contentRoot);
+            var computedHash = verifier.ComputeArtifactManifestHash(pluginDir);
+            db.PluginSettings.Add(CreateIntegrityFailedSetting("integrityfailed:Foo", pluginDir, PluginIntegrityKind.MissingManifest, computedHash));
+            db.PluginSettings.Add(CreateIntegrityFailedSetting("integrityfailed:Hash", "artifact", PluginIntegrityKind.HashMismatch, null));
+            db.PluginSettings.Add(CreateSetting("plugin-a", 2, true));
+            await db.SaveChangesAsync();
+            var sut = new PluginSettingsService(db, new FakePluginManager(), CreateServiceProvider(), new FakePluginUpdateService(), integrityVerifier: verifier);
+
+            var items = await sut.GetPluginsAsync();
+
+            items.Single(p => p.PluginId == "integrityfailed:Foo").PendingApprovalSha256.Should().Be(computedHash);
+            items.Single(p => p.PluginId == "integrityfailed:Hash").PendingApprovalSha256.Should().BeNull(
+                "only missing-manifest failures may be approved");
+            items.Single(p => p.PluginId == "plugin-a").PendingApprovalSha256.Should().BeNull();
+        }
+        finally
+        {
+            Rezepte.Tests.TestHelpers.TempDirectoryCleanup.DeleteBestEffort(contentRoot);
+        }
+    }
+
+    private static PluginSetting CreateIntegrityFailedSetting(string pluginId, string artifactPath, string failure, string? manifestSha256, string status = PluginStatus.IntegrityFailed)
+    {
+        var setting = CreateSetting(pluginId, 0, false);
+        setting.Status = status;
+        setting.IntegrityFailure = failure;
+        setting.IntegrityArtifactPath = artifactPath;
+        setting.IntegrityManifestSha256 = manifestSha256;
+        return setting;
     }
 }

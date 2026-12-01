@@ -142,4 +142,62 @@ public sealed class PluginDirectoryRegistryTests_PendingDeletes : PluginDirector
         state.PendingDeletes.Should().BeEmpty("the inconsistent pending entry is resolved by dropping it");
         sut.LoadState().PendingDeletes.Should().BeEmpty();
     }
+
+    /// <summary>
+    /// Cleanup marked directories should not overwrite state changes that were committed
+    /// after the caller's snapshot was taken — the commit merges the pending-delete delta
+    /// into a freshly loaded state instead of saving the stale snapshot back wholesale.
+    /// </summary>
+    [Fact]
+    public void CleanupMarkedDirectories_ShouldNotLoseConcurrentStateChanges()
+    {
+        using var workspace = new TempWorkspace();
+        var deletable = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Old@v0.9")).FullName;
+        var sut = CreateRegistry(workspace);
+        var stale = new PluginInstallState
+        {
+            PendingDeletes = ["Old@v0.9"]
+        };
+        sut.UpdateState(current => current.IntegrityApprovals.Add(new PluginIntegrityApprovalEntry
+        {
+            Root = workspace.PluginRoot,
+            Name = "Flat.dll",
+            ManifestSha256 = new string('a', 64),
+            ApprovedAtUtc = DateTime.UtcNow,
+            ApprovedBy = "admin"
+        }));
+
+        sut.CleanupMarkedDirectories(stale);
+
+        var persisted = sut.LoadState();
+        persisted.PendingDeletes.Should().BeEmpty();
+        persisted.IntegrityApprovals.Should().ContainSingle(
+            "a state update committed after the snapshot must survive the cleanup commit");
+        Directory.Exists(deletable).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Cleanup marked directories should keep pending deletions that were marked after the
+    /// caller's snapshot was taken — the merge only drops the entries it actually processed.
+    /// </summary>
+    [Fact]
+    public void CleanupMarkedDirectories_ShouldKeepConcurrentlyMarkedPendingDeletions()
+    {
+        using var workspace = new TempWorkspace();
+        var deletable = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Old@v0.9")).FullName;
+        Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "New@v1.0"));
+        var sut = CreateRegistry(workspace);
+        var stale = new PluginInstallState
+        {
+            PendingDeletes = ["Old@v0.9"]
+        };
+        sut.UpdateState(current => current.PendingDeletes.Add("New@v1.0"));
+
+        sut.CleanupMarkedDirectories(stale);
+
+        var persisted = sut.LoadState();
+        persisted.PendingDeletes.Should().Equal(new[] { "New@v1.0" },
+            "a pending deletion marked after the snapshot must not be dropped by the cleanup commit");
+        Directory.Exists(deletable).Should().BeFalse();
+    }
 }

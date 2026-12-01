@@ -68,4 +68,23 @@ public sealed class PluginDirectoryRegistryTests_State : PluginDirectoryRegistry
             e.SourceKey == "source-1");
         reloaded.PendingDeletes.Should().ContainSingle().Which.Should().Be("PluginA@v0.9");
     }
+
+    /// <summary>
+    /// Update state should apply the mutation to the loaded state and persist it.
+    /// </summary>
+    [Fact]
+    public void UpdateState_ShouldMutateAndPersist()
+    {
+        using var workspace = new TempWorkspace();
+        var sut = CreateRegistry(workspace);
+        var state = new PluginInstallState { PendingDeletes = ["Kept@v0.9"] };
+        sut.SaveState(state);
+
+        sut.UpdateState(mutated => mutated.PendingDeletes.Add("Added@v1.0"));
+
+        var reloaded = CreateRegistry(workspace).LoadState();
+        reloaded.PendingDeletes.Should().BeEquivalentTo(
+            new[] { "Kept@v0.9", "Added@v1.0" },
+            "the mutation must see the persisted state and persist its change");
+    }
 }

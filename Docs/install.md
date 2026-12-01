@@ -98,6 +98,24 @@ sudo chown -R rezepte:rezepte /var/www/rezepte
 
 Der Account braucht Schreibrechte auf das Deployment-Verzeichnis: Die SQLite-Datenbank `rezepte.db`, das Log-Verzeichnis `logs/` sowie die Verzeichnisse `update-backups/`, `exports/` und `plugins/` liegen unterhalb von `/var/www/rezepte` (Daten und Logs relativ zum `WorkingDirectory`, Logs am Assembly-Verzeichnis — beides ist bei dieser Struktur identisch). Rezeptbilder werden in der SQLite-Datenbank abgelegt; es gibt kein separates Upload-Verzeichnis.
 
+#### Plugin-Verzeichnis absichern
+
+Unter `plugins/` liegen ausführbare Plugin-Assemblies. Die Anwendung verifiziert deren Integrität zwar per SHA-256-Manifest (siehe `Docs/security.md`), die wichtigste Schutzgrenze bleiben aber restriktive Dateirechte: Wer `plugins/` beschreiben kann, kann Artefakte platzieren oder austauschen. Beschränke den Zugriff daher auf den Service-Account:
+
+```bash
+sudo chown -R rezepte:rezepte /var/www/rezepte/plugins
+sudo find /var/www/rezepte/plugins -type d -exec chmod 750 {} +
+sudo find /var/www/rezepte/plugins -type f -exec chmod 640 {} +
+```
+
+Der Service-Account bleibt damit alleiniger Schreiber (die Anwendung verwaltet `plugins/` selbst: Zustandsdatei `.install-state.json`, Versionsverzeichnisse quelleninstallierter Plugins, Arbeitsverzeichnis `.work`), Gruppe und andere erhalten keine Schreibrechte. `ReadWritePaths=/var/www/rezepte` in der systemd-Unit bleibt unverändert — die Restriktion greift über die Dateirechte, nicht über die Unit.
+
+Unter Windows gilt entsprechend: Dem Dienstkonto Vollzugriff auf `plugins\` gewähren und allen anderen Konten — insbesondere interaktiven Benutzern und dem Web-/Proxy-Konto, sofern abweichend — Schreibrechte entziehen (ACL auf dem Verzeichnis, vererbt auf Unterverzeichnisse und Dateien).
+
+Zusätzlich kann die Anwendung beim ersten Verifikationslauf einen best-effort Unix-Modus-Check auf die Plugin-Roots ausführen und gruppen-/fremd-beschreibbare Verzeichnisse als Warnung ins Log schreiben. Der Check ist standardmäßig aus und wird über `PluginIntegrity:VerifyPermissionsOnStartup = true` aktiviert; er ist rein warnend, unter Windows wirkungslos und verändert den Ladevorgang nicht.
+
+Das ausgerollte Publish enthält in jedem Plugin-Verzeichnis bereits ein `plugin-manifest.json` (SHA-256-Manifest — Format und Verifikation siehe `Docs/security.md` und `Docs/help/import-plugins.md`). Diese Manifeste sind Teil des verifizierten Stands: Weder sie noch andere Dateien unter `plugins/` dürfen nach dem Auspacken verändert oder gelöscht werden — Abweichungen führen beim nächsten Start zum Status `IntegrityFailed`, und das betroffene Plugin wird nicht geladen. Manuell abgelegte Plugins ohne Manifest lassen sich in der Pluginverwaltung durch einen Administrator freigeben (siehe `Docs/help/import-plugins.md`).
+
 ### 5. JWT-Signierschlüssel erzeugen
 
 Die Anwendung benötigt in Production einen JWT-Signierschlüssel; ohne ihn schlägt der Start mit einer `InvalidOperationException` fehl. Erzeuge einen zufälligen Schlüssel auf dem Server:

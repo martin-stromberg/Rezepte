@@ -67,7 +67,9 @@ public sealed class GitHubStubServer : IDisposable
     /// <param name="tagName">The release tag name to report.</param>
     /// <param name="assetId">The asset id to report.</param>
     /// <param name="assetName">The asset file name; must end in <c>.zip</c> to be picked up.</param>
-    public void RespondWithRelease(long releaseId, string tagName, long assetId, string assetName)
+    /// <param name="digest">An optional asset digest (e.g. <c>sha256:&lt;hex&gt;</c>) emitted on
+    /// the asset so tests can drive real digest matches and mismatches through the download path.</param>
+    public void RespondWithRelease(long releaseId, string tagName, long assetId, string assetName, string? digest = null)
     {
         _latestReleaseBody = JsonSerializer.Serialize(new
         {
@@ -79,7 +81,8 @@ public sealed class GitHubStubServer : IDisposable
                 {
                     id = assetId,
                     name = assetName,
-                    url = $"{BaseAddress}/assets/{assetId}/download"
+                    url = $"{BaseAddress}/assets/{assetId}/download",
+                    digest
                 }
             }
         });

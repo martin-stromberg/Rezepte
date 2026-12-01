@@ -74,9 +74,10 @@ public class RezepteAppFixture : IAsyncLifetime
 
     /// <summary>
     /// Starts the published web application, waits until it is reachable, and registers the test user.
+    /// Fixtures that must prepare the publish directory before startup override this method.
     /// </summary>
     /// <returns>A task that represents the asynchronous initialization operation.</returns>
-    public async ValueTask InitializeAsync()
+    public virtual async ValueTask InitializeAsync()
     {
         var applicationDllPath = ResolveApplicationDllPath();
         if (applicationDllPath is null)

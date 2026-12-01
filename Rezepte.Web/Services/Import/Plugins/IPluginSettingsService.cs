@@ -63,4 +63,14 @@ public interface IPluginSettingsService
     /// <param name="pluginId">The plugin id parameter.</param>
     /// <param name="ct">The ct parameter.</param>
     Task RemovePluginAsync(string pluginId, CancellationToken ct = default);
+    /// <summary>
+    /// Approves the manifest hash of a manifest-less plugin artifact rejected with
+    /// <see cref="PluginStatus.IntegrityFailed"/>/<see cref="PluginIntegrityKind.MissingManifest"/>
+    /// and reloads the plugins. The artifact's fingerprint is recomputed at approval time and
+    /// must match the value the administrator was shown.
+    /// </summary>
+    /// <param name="pluginId">The plugin id parameter.</param>
+    /// <param name="expectedManifestSha256">The fingerprint that was displayed to the administrator.</param>
+    /// <param name="ct">The ct parameter.</param>
+    Task ApprovePluginIntegrityAsync(string pluginId, string expectedManifestSha256, CancellationToken ct = default);
 }
