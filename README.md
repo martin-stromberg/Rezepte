@@ -18,6 +18,7 @@ Einen Überblick mit Screenshots und Download-Links bietet die GitHub Page des P
 - Einkaufsliste, Kalenderansicht und Rezeptsuche.
 - Import aus Backups, Dateien, URLs und unterstützten Webseiten.
 - Plugin-Framework für Rezeptimporte und optionale KI-gestützte Imports.
+- Integritätsprüfung externer Import-Plugins per SHA-256-Manifest oder Admin-Freigabe; nicht verifizierbare oder abweichende Artefakte werden nicht geladen und erscheinen mit Fehlerstatus in der Pluginverwaltung.
 - Export- und Sicherungsfunktionen inklusive Programmupdates.
 
 Den vollständigen Funktionsumfang findest du in der [Dokumentation](Docs/features.md).

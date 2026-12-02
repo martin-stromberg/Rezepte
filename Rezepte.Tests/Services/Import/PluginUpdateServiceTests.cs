@@ -1,5 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services.Import.Plugins;
 using Xunit;
@@ -132,5 +134,58 @@ public sealed class PluginUpdateServiceTests : PluginUpdateServiceTestsBase
         installer.LastOptions.Should().NotBeNull();
         installer.LastOptions!.ReleaseTag.Should().Be("v9.9");
         installer.LastOptions.SourceKey.Should().Be("source-1");
+    }
+
+    /// <summary>
+    /// Check source for updates async should fail download when digest mismatches.
+    /// </summary>
+    [Fact]
+    public async Task CheckSourceForUpdatesAsync_ShouldFailDownload_WhenDigestMismatches()
+    {
+        using var db = CreateDb();
+        var source = AddSource(db);
+        var github = new FakeGitHubReleaseClient(new GitHubReleaseInfo(1, "v1",
+            [new GitHubReleaseAsset(2, "plugin.zip", "https://example.invalid/plugin.zip", Digest: "sha256:" + new string('0', 64))]));
+        var installer = new FakePackageInstaller();
+        var sut = CreateSut(db, github, installer);
+
+        var result = await sut.CheckSourceForUpdatesAsync(source.Id);
+
+        result.Outcome.Should().Be(PluginUpdateCheckOutcome.Failed);
+        result.Error.Should().Be(PluginUpdateCheckErrors.DigestMismatch);
+
+        var record = await db.PluginSourceReleases.SingleAsync();
+        record.Status.Should().Be(PluginSourceReleaseStatus.DownloadFailed);
+        record.Error.Should().Be(PluginUpdateCheckErrors.DigestMismatch);
+        record.AssetSha256.Should().BeNull("a mismatched download is rejected before its hash is persisted");
+        installer.LastOptions.Should().BeNull("the mismatched package must not reach the installer");
+
+        var updated = await db.PluginSources.FindAsync(source.Id);
+        updated!.LastError.Should().Be(PluginUpdateCheckErrors.DigestMismatch);
+        updated.LastErrorAt.Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// Check source for updates async should warn and continue when the asset digest uses an
+    /// unsupported algorithm, because the digest check is skipped without verification.
+    /// </summary>
+    [Fact]
+    public async Task CheckSourceForUpdatesAsync_ShouldWarnAndInstall_WhenDigestAlgorithmUnsupported()
+    {
+        using var db = CreateDb();
+        var source = AddSource(db);
+        var github = new FakeGitHubReleaseClient(new GitHubReleaseInfo(1, "v1",
+            [new GitHubReleaseAsset(2, "plugin.zip", "https://example.invalid/plugin.zip", Digest: "sha512:abcd")]));
+        var logger = new RecordingLogger<PluginUpdateService>();
+        var sut = CreateSut(db, github, logger: logger);
+
+        var result = await sut.CheckSourceForUpdatesAsync(source.Id);
+
+        result.Outcome.Should().Be(PluginUpdateCheckOutcome.Installed,
+            "an unsupported digest algorithm does not block the install");
+        logger.Contains(LogLevel.Warning, "unsupported digest").Should().BeTrue(
+            "the suspended digest verification must be visible in the log");
+        var record = await db.PluginSourceReleases.SingleAsync();
+        record.AssetSha256.Should().BeNull("no sha256 digest was verified");
     }
 }

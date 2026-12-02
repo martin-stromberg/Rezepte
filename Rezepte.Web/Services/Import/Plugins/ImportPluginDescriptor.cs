@@ -14,6 +14,7 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// <param name="Status">The status parameter.</param>
 /// <param name="Error">The error parameter.</param>
 /// <param name="PluginType">The plugin type parameter.</param>
+/// <param name="Integrity">The integrity parameter.</param>
 /// <returns>The result.</returns>
 public sealed record ImportPluginDescriptor(
     string Id,
@@ -26,4 +27,5 @@ public sealed record ImportPluginDescriptor(
     int DefaultPriority,
     string Status,
     string? Error,
-    Type? PluginType);
+    Type? PluginType,
+    PluginIntegrityInfo? Integrity = null);

@@ -346,6 +346,9 @@ public class RezepteDbContext(DbContextOptions<RezepteDbContext> options) : DbCo
             b.Property(p => p.Error).HasColumnType("TEXT");
             b.Property(p => p.DiscoveredAt).IsRequired();
             b.Property(p => p.LastSeenAt).IsRequired();
+            b.Property(p => p.IntegrityFailure).HasMaxLength(32);
+            b.Property(p => p.IntegrityArtifactPath).HasColumnType("TEXT");
+            b.Property(p => p.IntegrityManifestSha256).HasMaxLength(64);
             b.HasIndex(p => p.OrderIndex);
         });
 
@@ -376,6 +379,8 @@ public class RezepteDbContext(DbContextOptions<RezepteDbContext> options) : DbCo
             b.Property(p => p.Error).HasColumnType("TEXT");
             b.Property(p => p.ReloadStatus).HasMaxLength(32);
             b.Property(p => p.ReloadError).HasColumnType("TEXT");
+            b.Property(p => p.AssetSha256).HasMaxLength(64);
+            b.Property(p => p.ManifestSha256).HasMaxLength(64);
             b.Property(p => p.CreatedAt).IsRequired();
             b.HasIndex(p => new { p.PluginSourceId, p.ReleaseTag, p.AssetId }).IsUnique();
             b.HasIndex(p => new { p.PluginSourceId, p.Status });

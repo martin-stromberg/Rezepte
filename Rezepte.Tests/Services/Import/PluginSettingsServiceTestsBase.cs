@@ -112,8 +112,21 @@ public abstract class PluginSettingsServiceTestsBase
     /// <returns>The result.</returns>
     protected class FakePluginManager(IReadOnlyDictionary<string, PluginUsabilityResult>? usability = null) : IPluginManager
     {
+        /// <summary>
+        /// Gets the number of reload calls.
+        /// </summary>
+        /// <returns>The result.</returns>
+        public int ReloadCalls { get; private set; }
+
         /// <inheritdoc />
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+        /// <inheritdoc />
+        public Task ReloadAsync(CancellationToken ct = default)
+        {
+            ReloadCalls++;
+            return InitializeAsync(ct);
+        }
 
         /// <inheritdoc />
         public Task<IReadOnlyList<PluginImportHandler>> GetActiveHandlersAsync(IServiceProvider serviceProvider, CancellationToken ct = default)

@@ -13,6 +13,7 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// <param name="pluginUpdateService">The plugin update service parameter.</param>
 /// <param name="httpContextAccessor">The http context accessor parameter.</param>
 /// <param name="secretStore">The secret store parameter.</param>
+/// <param name="integrityVerifier">The integrity verifier parameter.</param>
 /// <returns>The result.</returns>
 public sealed class PluginSettingsService(
     RezepteDbContext db,
@@ -20,7 +21,8 @@ public sealed class PluginSettingsService(
     IServiceProvider serviceProvider,
     IPluginUpdateService pluginUpdateService,
     IHttpContextAccessor? httpContextAccessor = null,
-    ISystemSecretStore? secretStore = null) : IPluginSettingsService
+    ISystemSecretStore? secretStore = null,
+    IPluginIntegrityVerifier? integrityVerifier = null) : IPluginSettingsService
 {
     /// <summary>
     /// Gets the plugins async.
@@ -29,10 +31,14 @@ public sealed class PluginSettingsService(
     /// <returns>The result.</returns>
     public async Task<IReadOnlyList<PluginSettingsItem>> GetPluginsAsync(CancellationToken ct = default)
     {
-        var items = await db.PluginSettings
+        var entities = await db.PluginSettings
             .AsNoTracking()
             .OrderBy(p => p.OrderIndex)
             .ThenBy(p => p.DisplayName)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        var items = entities
             .Select(p => new PluginSettingsItem(
                 p.PluginId,
                 p.DisplayName,
@@ -44,9 +50,15 @@ public sealed class PluginSettingsService(
                 p.Status,
                 p.Error,
                 p.DiscoveredAt,
-                p.LastSeenAt))
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+                p.LastSeenAt,
+                Usability: null,
+                IntegrityFailure: p.IntegrityFailure,
+                PendingApprovalSha256: p.Status == PluginStatus.IntegrityFailed
+                    && p.IntegrityFailure == PluginIntegrityKind.MissingManifest
+                    && !string.IsNullOrWhiteSpace(p.IntegrityArtifactPath)
+                        ? integrityVerifier?.ComputeArtifactManifestHash(p.IntegrityArtifactPath)
+                        : null))
+            .ToList();
 
         var usability = await pluginManager.GetPluginsUsabilityAsync(serviceProvider, ct).ConfigureAwait(false);
         return items
@@ -269,6 +281,40 @@ public sealed class PluginSettingsService(
 
         db.PluginSettings.Remove(plugin);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Approves the plugin integrity async.
+    /// </summary>
+    /// <param name="pluginId">The plugin id parameter.</param>
+    /// <param name="expectedManifestSha256">The expected manifest sha256 parameter.</param>
+    /// <param name="ct">The ct parameter.</param>
+    public async Task ApprovePluginIntegrityAsync(string pluginId, string expectedManifestSha256, CancellationToken ct = default)
+    {
+        EnsureAdmin();
+        var plugin = await db.PluginSettings.FindAsync([pluginId], ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Plugin '{pluginId}' was not found.");
+        if (plugin.Status != PluginStatus.IntegrityFailed
+            || plugin.IntegrityFailure != PluginIntegrityKind.MissingManifest
+            || string.IsNullOrWhiteSpace(plugin.IntegrityArtifactPath))
+        {
+            throw new InvalidOperationException($"Plugin '{pluginId}' cannot be approved because it has no missing-manifest integrity failure.");
+        }
+
+        var verifier = integrityVerifier ?? throw new InvalidOperationException("Plugin integrity verification is not available.");
+
+        // The fingerprint the administrator was shown must still be the artifact's current
+        // fingerprint; a changed artifact must be displayed and re-confirmed instead of
+        // being approved blindly.
+        var currentSha256 = verifier.ComputeArtifactManifestHash(plugin.IntegrityArtifactPath);
+        if (currentSha256 is null || !string.Equals(currentSha256, expectedManifestSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Plugin '{pluginId}' cannot be approved because its integrity fingerprint changed since it was displayed.");
+        }
+
+        var userName = httpContextAccessor?.HttpContext?.User?.Identity?.Name;
+        verifier.ApproveArtifact(plugin.IntegrityArtifactPath, userName, expectedManifestSha256);
+        await pluginManager.ReloadAsync(ct).ConfigureAwait(false);
     }
 
     private void EnsureAdmin()

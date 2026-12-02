@@ -11,7 +11,7 @@
 - [Exporte und Wiederherstellung](exports.md) — Export von Rezepten und Daten, Sicherungen und validierte Wiederherstellung
 - [Git-Hooks](git-hooks/index.md) — Automatisierte Qualitätsprüfungen vor Commit und Push
 - [GitHub Actions](github-actions.md) — Automatisierung über GitHub Actions
-- [Import-Plugins](import-plugins.md) — Plugin-Framework für Rezeptimporte, Pluginverwaltung und Nutzbarkeitsprüfung
+- [Import-Plugins](import-plugins.md) — Plugin-Framework für Rezeptimporte, Pluginverwaltung, Nutzbarkeitsprüfung und Integritätsverifikation geladener Plugins
 - [Ladeanimation — Konfiguration](loading-bar-configuration.md) — Einrichtung und Konfiguration der Navigations-Ladeanimation
 - [Navigation](navigation.md) — Struktur und Navigation der Anwendung
 - [Öffentliche Links](public-links.md) — Zeitlich begrenzte öffentliche Links zum Teilen einzelner Rezepte

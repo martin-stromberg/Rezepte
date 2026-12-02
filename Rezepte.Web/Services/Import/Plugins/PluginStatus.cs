@@ -25,4 +25,8 @@ public static class PluginStatus
     /// Represents the public class.
     /// </summary>
     public const string RuntimeFailed = "RuntimeFailed";
+    /// <summary>
+    /// Integrity verification failed or no verifiable integrity reference exists.
+    /// </summary>
+    public const string IntegrityFailed = "IntegrityFailed";
 }

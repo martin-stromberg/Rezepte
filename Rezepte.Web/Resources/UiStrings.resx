@@ -295,4 +295,30 @@
   <data name="ShareLinkSettingsSaveTimeout" xml:space="preserve"><value>Speichern dauert zu lange. Bitte erneut versuchen.</value></data>
   <data name="UnexpectedError" xml:space="preserve"><value>Ein unerwarteter Fehler ist aufgetreten.</value></data>
   <data name="SharedRecipeStepUntitled" xml:space="preserve"><value>(ohne Titel)</value></data>
+  <data name="PluginIntegrityFingerprint" xml:space="preserve"><value>SHA-256-Fingerprint:</value></data>
+  <data name="PluginIntegrityFingerprintUnavailable" xml:space="preserve"><value>Der Fingerprint des Artefakts konnte nicht berechnet werden.</value></data>
+  <data name="ApprovePlugin" xml:space="preserve"><value>Freigeben</value></data>
+  <data name="ApprovePluginTooltip" xml:space="preserve"><value>Plugin „{0}“ mit dem angezeigten Hash freigeben</value></data>
+  <data name="ApprovePluginUnavailableTooltip" xml:space="preserve"><value>Der Fingerprint konnte nicht berechnet werden; eine Freigabe ist nicht möglich.</value></data>
+  <data name="ApprovePluginTitle" xml:space="preserve"><value>Plugin-Integrität freigeben</value></data>
+  <data name="ApprovePluginWarning" xml:space="preserve"><value>Geben Sie das Plugin nur frei, wenn Sie seine Herkunft kennen und ihm vertrauen. Der angezeigte Hash wird als freigegebene Referenz gespeichert; jede spätere Änderung des Artefakts erfordert eine erneute Freigabe.</value></data>
+  <data name="ApprovePluginConfirm" xml:space="preserve"><value>Endgültig freigeben</value></data>
+  <data name="PluginApproved" xml:space="preserve"><value>Das Plugin wurde freigegeben.</value></data>
+  <data name="PluginApproveFailed" xml:space="preserve"><value>Die Freigabe ist fehlgeschlagen ({0})</value></data>
+  <data name="PluginCheckDigestMismatch" xml:space="preserve"><value>Der Hash des heruntergeladenen Pakets stimmt nicht mit dem Release-Digest überein.</value></data>
+  <data name="PluginStatusLoaded" xml:space="preserve"><value>Geladen</value></data>
+  <data name="PluginStatusMissing" xml:space="preserve"><value>Fehlt</value></data>
+  <data name="PluginStatusIncompatible" xml:space="preserve"><value>Inkompatibel</value></data>
+  <data name="PluginStatusLoadFailed" xml:space="preserve"><value>Laden fehlgeschlagen</value></data>
+  <data name="PluginStatusRuntimeFailed" xml:space="preserve"><value>Laufzeitfehler</value></data>
+  <data name="PluginStatusIntegrityFailed" xml:space="preserve"><value>Integritätsprüfung fehlgeschlagen</value></data>
+  <data name="PluginIntegrityReasonMissingManifest" xml:space="preserve"><value>Für das Plugin liegt kein Integritätsmanifest vor.</value></data>
+  <data name="PluginIntegrityReasonHashMismatch" xml:space="preserve"><value>Der Inhalt des Plugins wurde verändert und stimmt nicht mit dem hinterlegten Manifest überein.</value></data>
+  <data name="PluginIntegrityReasonUnexpectedFiles" xml:space="preserve"><value>Das Plugin enthält Dateien, die nicht im Manifest aufgeführt sind.</value></data>
+  <data name="PluginIntegrityReasonInvalidManifest" xml:space="preserve"><value>Das Integritätsmanifest des Plugins ist ungültig oder beschädigt.</value></data>
+  <data name="PluginIntegrityReasonUnknown" xml:space="preserve"><value>Das Plugin konnte nicht verifiziert werden.</value></data>
+  <data name="PluginIntegrityHintApprove" xml:space="preserve"><value>Prüfen Sie den Fingerprint und geben Sie das Plugin nur frei, wenn Sie seiner Herkunft vertrauen.</value></data>
+  <data name="PluginIntegrityHintReinstall" xml:space="preserve"><value>Installieren Sie das Plugin aus einer vertrauenswürdigen Quelle neu oder wenden Sie sich an den Betreiber.</value></data>
+  <data name="PluginIntegrityAuditBadge" xml:space="preserve"><value>Nicht verifiziert</value></data>
+  <data name="PluginIntegrityAuditHint" xml:space="preserve"><value>Das Plugin wurde im Audit-Modus geladen, obwohl seine Integrität nicht verifiziert werden konnte. Installieren Sie es aus einer vertrauenswürdigen Quelle neu oder wenden Sie sich an den Betreiber.</value></data>
 </root>

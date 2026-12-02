@@ -13,6 +13,7 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// <param name="packageValidator">The package validator parameter.</param>
 /// <param name="packageInstaller">The package installer parameter.</param>
 /// <param name="workspaceProvider">The workspace provider parameter.</param>
+/// <param name="integrityVerifier">The integrity verifier parameter.</param>
 /// <param name="logger">The logger parameter.</param>
 /// <returns>The result.</returns>
 public sealed class PluginUpdateService(
@@ -22,6 +23,7 @@ public sealed class PluginUpdateService(
     IPluginPackageValidator packageValidator,
     IPluginPackageInstaller packageInstaller,
     IPluginWorkspaceProvider workspaceProvider,
+    IPluginIntegrityVerifier integrityVerifier,
     ILogger<PluginUpdateService> logger) : IPluginUpdateService
 {
     private static readonly SemaphoreSlim CheckGate = new(1, 1);
@@ -181,6 +183,30 @@ public sealed class PluginUpdateService(
             await gitHubReleaseClient.DownloadAssetAsync(asset, zipPath, token, ct).ConfigureAwait(false);
             record.DownloadedAt = DateTime.UtcNow;
 
+            if (!TryGetSha256Digest(asset.Digest, out var expectedSha256))
+            {
+                if (!string.IsNullOrWhiteSpace(asset.Digest))
+                {
+                    logger.LogWarning(
+                        "Release asset {AssetName} declares the unsupported digest '{Digest}'; the downloaded package cannot be verified against it.",
+                        asset.Name,
+                        asset.Digest);
+                }
+            }
+            else
+            {
+                var actualSha256 = integrityVerifier.ComputeFileSha256(zipPath);
+                if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    record.Status = PluginSourceReleaseStatus.DownloadFailed;
+                    record.Error = PluginUpdateCheckErrors.DigestMismatch;
+                    await MarkSourceFailureAsync(source, PluginUpdateCheckErrors.DigestMismatch, ct).ConfigureAwait(false);
+                    return PluginUpdateCheckResult.Failed(PluginUpdateCheckErrors.DigestMismatch, record.ReleaseTag);
+                }
+
+                record.AssetSha256 = actualSha256;
+            }
+
             record.Status = PluginSourceReleaseStatus.Validating;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             validation = await packageValidator.ValidateAsync(zipPath, ct).ConfigureAwait(false);
@@ -205,6 +231,7 @@ public sealed class PluginUpdateService(
 
             record.Status = PluginSourceReleaseStatus.Installed;
             record.Error = null;
+            record.ManifestSha256 = ComputePackageManifestHash(validation.PluginDirectories);
             record.InstalledAt = DateTime.UtcNow;
             record.ReloadStatus = PluginSourceReleaseStatus.Installed;
             record.ReloadedAt = DateTime.UtcNow;
@@ -256,6 +283,58 @@ public sealed class PluginUpdateService(
                 TryDeleteDirectory(workRoot);
             }
         }
+    }
+
+    /// <summary>
+    /// Computes the SHA-256 of the canonically combined package manifest: the UTF-8 text of
+    /// ordinal sorted <c>&lt;directoryName&gt;:&lt;manifestSha256&gt;</c> lines — one per plugin
+    /// directory, where each hash is the hash of that directory's installed
+    /// <c>plugin-manifest.json</c> (adopted package manifest file bytes, or the canonical
+    /// manifest the installer will write).
+    /// </summary>
+    /// <param name="pluginDirectories">The plugin directories parameter.</param>
+    /// <returns>The result.</returns>
+    private string? ComputePackageManifestHash(IReadOnlyList<string> pluginDirectories)
+    {
+        var lines = new List<string>();
+        foreach (var directory in pluginDirectories)
+        {
+            var name = Path.GetFileName(directory);
+            var manifestPath = Path.Combine(directory, PluginIntegrityVerifier.ManifestFileName);
+            var hash = File.Exists(manifestPath)
+                ? integrityVerifier.ComputeFileSha256(manifestPath)
+                : integrityVerifier.ComputeArtifactManifestHash(directory);
+            if (string.IsNullOrWhiteSpace(name) || hash is null)
+            {
+                return null;
+            }
+
+            lines.Add($"{name}:{hash}");
+        }
+
+        lines.Sort(StringComparer.Ordinal);
+        return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', lines))));
+    }
+
+    /// <summary>
+    /// Extracts the expected SHA-256 hex from an asset <c>digest</c> field
+    /// (<c>sha256:&lt;hex&gt;</c>). Other digest algorithms are skipped without verification;
+    /// the caller logs a warning so the suspended check is visible.
+    /// </summary>
+    /// <param name="digest">The digest parameter.</param>
+    /// <param name="expectedSha256">The expected sha256 parameter.</param>
+    /// <returns>The result.</returns>
+    private static bool TryGetSha256Digest(string? digest, out string expectedSha256)
+    {
+        expectedSha256 = string.Empty;
+        const string prefix = "sha256:";
+        if (string.IsNullOrWhiteSpace(digest) || !digest.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        expectedSha256 = digest[prefix.Length..];
+        return true;
     }
 
     private async Task UpsertReleaseFailureAsync(PluginSource source, GitHubReleaseInfo release, long assetId, string assetName, string status, string error, CancellationToken ct)

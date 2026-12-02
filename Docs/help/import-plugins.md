@@ -94,6 +94,64 @@ Neu erkannte Plugins werden automatisch in der Datenbank gespeichert. Bei der al
 
 Fehlerhafte oder inkompatible Plugin-DLLs werden nicht für Imports genutzt. Sie werden mit Fehlerstatus und Fehlermeldung in der Pluginliste angezeigt.
 
+## Integritätsprüfung
+
+Vor dem Laden verifiziert die Anwendung die Integrität externer Plugin-Artefakte per SHA-256. Nur Artefakte mit erfolgreicher Verifikation erhalten den Status `Loaded` und erzeugen Import-Handler. Abweichende oder nicht verifizierbare Artefakte erscheinen in der Pluginverwaltung mit dem Badge `IntegrityFailed` (Anzeigetext „Integritätsprüfung fehlgeschlagen") samt Grundtext und bleiben beim Import unberücksichtigt.
+
+### Manifestformat
+
+Die Referenz ist ein kanonisches JSON-Manifest `plugin-manifest.json` direkt im Plugin-Verzeichnis (UTF-8 ohne BOM, Zeilenumbrüche `LF`, Einträge ordinal sortiert):
+
+```json
+{
+  "formatVersion": 1,
+  "files": [
+    { "path": "MeinPlugin.dll", "sha256": "<64-stelliger-kleinbuchstabiger-hex-hash>" }
+  ]
+}
+```
+
+Jeder Eintrag benennt einen Pfad relativ zum Plugin-Verzeichnis (Trenner `/`) und den SHA-256 der Datei. Die Verifikation prüft, dass jede gelistete Datei existiert und ihr Hash stimmt; zusätzlich wird jede Datei im Verzeichnis abgewiesen, die nicht im Manifest steht (`UnexpectedFiles`). Die Abdeckung ist vollständig: Eine nachträglich abgelegte Datei — etwa `Foo.deps.json`, `Foo.runtimeconfig.json` oder eine native Bibliothek, die den Assembly-Dependency-Resolver umlenken könnte — löst einen Integritätsfehler aus. Damit sind auch alle Dateien verifiziert, die der Resolver beim Laden eines Verzeichnis-Plugins nachzieht.
+
+Für flache DLLs direkt unter `plugins/` gilt eine Sidecar-Namenskonvention: Zu `plugins/Foo.dll` gehört die Sidecar-Datei `plugins/Foo.dll.manifest.json` — der volle Dateiname einschließlich `.dll`-Erweiterung ist der Namensstamm. Der Inhalt entspricht dem Manifestformat oben und muss mindestens die DLL selbst auflisten; die Resolver-Steuerdateien `Foo.deps.json` und `Foo.runtimeconfig.json` müssen — sofern vorhanden — ebenfalls gelistet sein. Der Freigabe-Fingerprint einer flachen DLL deckt diese Steuerdateien ebenfalls ab. Listet das Sidecar eines flachen Artefakts eine weitere DLL desselben Verzeichnisses (z. B. eine Dependency), gilt diese Datei als über dieses Manifest verifiziert — sie erzeugt keinen eigenen Fehleintrag; für eine so gedeckte DLL gilt die Steuerdatei-Bindung entsprechend: Vorhandene `Foo.deps.json`/`Foo.runtimeconfig.json` müssen dann ebenfalls in einem Sibling-Manifest mit passendem Hash gelistet sein.
+
+Im `Enforce`-Modus prüft der Load-Callback des Plugin-Kontexts jede vom `AssemblyDependencyResolver` aufgelöste Dependency erneut: Bei Verzeichnis-Plugins muss der aufgelöste Pfad innerhalb des verifizierten Verzeichnisses liegen (dessen Manifest deckt alle Dateien darunter ab); bei flachen DLLs muss die aufgelöste Datei selbst manifest- oder freigabegebunden sein — eine in `deps.json` referenzierte, nicht gelistete `Dep.dll` wird deshalb nicht geladen, sondern führt zu `LoadFailed`. Verbleibende Grenzen: eine nach erfolgter Verifikation neu in ein Plugin-Verzeichnis gelegte Datei kann im Fenster zwischen Prüfung und Laden noch aufgelöst werden, und Artefakte, die nicht über den `Load`-Callback aufgelöst werden (z. B. native Bibliotheken über `LoadUnmanagedDll`), sind von der Scope-Prüfung nicht erfasst.
+
+Die mit der Anwendung gebauten Plugins (`Rezepte.Import.Plugins.*`) erhalten ihr Manifest automatisch beim Build und Publish. Beim Koordinieren externer Ablagen kann ein Manifest mit den Hash-Werten des jeweiligen Dateiinhalts selbst erzeugt werden (z. B. `sha256sum <datei>` bzw. PowerShell `Get-FileHash -Algorithm SHA256`), sofern das Format exakt eingehalten wird.
+
+### Admin-Freigabe für manuelle Ablagen
+
+Ein Plugin-Verzeichnis oder eine flache DLL ohne Manifest/Sidecar schlägt die Verifikation mit dem Grund `MissingManifest` fehl. In der Pluginverwaltung zeigt der Eintrag dann unter dem Namen den berechneten SHA-256-Fingerprint des gesamten Artefakts und die Schaltfläche `Freigeben` an. Klickt ein Administrator darauf, öffnet sich der Bestätigungsdialog `Plugin-Integrität freigeben` mit Plugin-Name, dem vollständigen Fingerprint und einem Warnhinweis; `Endgültig freigeben` bestätigt, `Abbrechen` verwirft. Beim Bestätigen wird der angezeigte Fingerprint erneut gegen das Artefakt geprüft — hat sich der Inhalt zwischen Anzeige und Klick geändert, schlägt die Freigabe fehl und der Dialog zeigt den Fehler.
+
+Die bestätigte Freigabe wird als Eintrag (Plugin-Root, Name, Manifest-Hash, Zeitpunkt, Freigebender) in `plugins/.install-state.json` hinterlegt und gilt für genau diesen Inhalt: Das Plugin lädt anschließend unter seiner echten Plugin-ID als `Loaded`, während der bisherige `integrityfailed:`-Verwaltungseintrag den Status `Missing` erhält und über die Entfernen-Aktion gelöscht werden kann. Jede spätere Änderung am Artefakt führt zu einem anderen Hash und erneut zu `IntegrityFailed` mit neuem Fingerprint; verwaiste Freigabe-Einträge für nicht mehr vorhandene Namen sind unschädlich. Wird ein freigegebenes Artefakt erneut mit identischem Inhalt abgelegt, greift die gespeicherte Freigabe ohne erneuten Klick — sie gilt dem Inhalt, nicht der Zeile in der Verwaltung.
+
+Freigebbar ist nur der Grund `MissingManifest`: Bei `HashMismatch`, `UnexpectedFiles` oder `InvalidManifest` — vorhandene, widersprochene Referenzen gelten als Manipulationshinweis — zeigt die Zeile nur Grundtext und Neuinstallationshinweis, keine Freigabe-Aktion. Der Freigabefluss ist ausschließlich Administratoren vorbehalten und ersetzt kein Manifest: Er dokumentiert eine geprüfte, bewusst vorgenommene manuelle Ablage. Artefakte aus dem verwalteten Paketpfad benötigen keine Freigabe — sie erhalten bei der Installation ein Manifest.
+
+### Provenance
+
+Die Herkunft der geladenen Plugins ist je Installationsweg nachvollziehbar dokumentiert.
+
+Die mit der Anwendung ausgelieferten Plugins (`Rezepte.Import.Plugins.*`) stammen aus demselben Release-Build und Commit wie das Release-ZIP der Anwendung: Der Release-Workflow erzeugt ihre `plugin-manifest.json`-Dateien beim Publish und legt im Publish-Verzeichnis eine `release-metadata.json` mit `version`, `commitSha`, `repository` und `runtimeIdentifier` ab; den SHA-256 je Release-ZIP veröffentlicht das separate Release-Asset `update.json`. Darüber ist der exakte Inhalt der mitgelieferten Plugin-Verzeichnisse einem Release-Commit zuzuordnen.
+
+Installationen aus GitHub-Pluginquellen verifizieren vor der Übernahme mehrere Provenance-Anker:
+
+- der von GitHub pro Asset gelieferte Digest (`sha256:`) wird — sofern vorhanden — gegen die heruntergeladene ZIP-Datei geprüft; bei Abweichung schlägt die Installation mit `DigestMismatch` fehl,
+- im Paket mitgelieferte `plugin-manifest.json`-Dateien werden vor der Installation strikt geprüft (Format, Vollständigkeit, `UnexpectedFiles`-Regel für alle Dateien des Plugin-Verzeichnisses); fehlt ein Manifest, erzeugt der Installer es kanonisch im installierten Zielverzeichnis,
+- installierte Artefakte persistieren ihre Herkunft in der Releasehistorie (`PluginSourceRelease` in der Datenbank): Release-Tag, GitHub-Release-ID, Asset-ID und Asset-Name sowie `AssetSha256` (SHA-256 des heruntergeladenen ZIP) und `ManifestSha256` (Hash des installierten Manifests; bei Paketen mit mehreren Plugin-Verzeichnissen der SHA-256 des kanonisch kombinierten Paket-Manifests — ordinal sortierte `<Verzeichnisname>:<ManifestSha256>`-Zeilen). Zusätzlich trägt jeder `PluginInstallEntry` in `plugins/.install-state.json` den `ManifestSha256` seines Verzeichnisses,
+- vom Administrator erteilte Freigaben stehen als Liste `IntegrityApprovals` in `plugins/.install-state.json` und überdauern Paketaktualisierungen nicht — eine neue Version erhält ein eigenes, vom Installer geschriebenes Manifest.
+
+### Punkt-Verzeichnisse unter `plugins`
+
+Verzeichnisse mit führendem Punkt (`plugins/.<name>/`) sind interne Verwaltungsorte (`plugins/.work`, Zustandsdatei `.install-state.json`), keine Plugin-Ablageorte. Sie werden bei der Erkennung nicht enumeriert — eine Verhaltensänderung gegenüber früheren Ständen, in denen ein Punkt-Verzeichnis als Plugin-Verzeichnis auftauchen konnte. Pakete, die ein punkt-benanntes Plugin-Verzeichnis enthalten, werden bereits bei der Paketvalidierung abgelehnt.
+
+### Modi der Verifikation
+
+Die Sektion `PluginIntegrity` steuert das Verhalten: `Mode` = `Enforce` (Default; fehlgeschlagene Verifikation blockiert das Laden), `Audit` (Verifikation läuft und wird protokolliert, blockiert aber nicht — der dokumentierte Migrationspfad für Bestände ohne Manifeste) oder `Disabled` (keine Verifikation). Unbekannte `Mode`-Werte fallen auf `Enforce` zurück.
+
+Im `Audit`-Modus lädt ein nicht verifiziertes Plugin regulär: Es erscheint mit Status `Loaded`, zeigt aber den Grundtext der fehlgeschlagenen Verifikation als Warnung und das Badge `Nicht verifiziert`; der Fehlschlag wird zusätzlich im Anwendungslog protokolliert. Damit lässt sich vor dem Wechsel auf `Enforce` sichtbar machen, welche Bestände eine Freigabe oder ein Manifest benötigen.
+
+`VerifyPermissionsOnStartup` aktiviert einen best-effort Unix-Rechte-Check mit Log-Warnung (siehe `Docs/install.md`).
+
 ## Importablauf
 
 Für jeden Import werden frische Handlerinstanzen aus den aktivierten Plugins erzeugt. Die Anwendung prüft die Plugins der Reihe nach:
