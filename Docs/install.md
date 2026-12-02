@@ -128,6 +128,8 @@ Trage den erzeugten Wert als `Environment=Jwt__Key=<Wert>` in die systemd-Unit e
 
 Alternativ können Secrets aus einer separaten, nicht eingecheckten Datei bezogen werden (`EnvironmentFile=` in der Unit, siehe auch `Docs/deployment-guide.md`).
 
+Optional lässt sich die Gültigkeitsdauer ausgestellter API-Tokens über `Jwt:LifetimeMinutes` anpassen — z. B. `Environment=Jwt__LifetimeMinutes=<Minuten>` in der Unit. Der Standard ist 480 Minuten (8 Stunden); der Wert muss eine positive ganze Zahl sein, ein ungültiger Wert verhindert den Anwendungsstart. Die Einstellung wirkt nur auf neu ausgestellte Tokens.
+
 ## Pfad A: Eigenständiger Betrieb (ohne Reverse-Proxy)
 
 ### A.1 systemd-Service einrichten

@@ -8,7 +8,8 @@ Die wichtigsten Einstellungen liegen in `Rezepte.Web/appsettings.json` und könn
 |-------------|-----------|
 | `ConnectionStrings:Default` | SQLite-Connection-String. Fallback: `Data Source=rezepte.db`. |
 | `Jwt:Key` | Signaturschlüssel für API-Tokens. Außerhalb der Entwicklungsumgebung zwingend erforderlich (mindestens 32 Zeichen); ohne gültigen Wert startet die Anwendung nicht. In der Entwicklungsumgebung wird ohne Konfiguration ein Zufallsschlüssel pro Prozess erzeugt. Die Rotation erfolgt als Betriebshandlung über Austausch des Werts und Neustart und macht alle zuvor ausgestellten Tokens sofort ungültig — Prozedur siehe [Docs/install.md](install.md#jwt-signierschlüssel-rotieren). |
-| `Jwt:Issuer`, `Jwt:Audience`, `Jwt:LifetimeMinutes` | JWT-Basiskonfiguration. Issuer und Audience werden zum Ausstellen und Validieren der Tokens verwendet (Standard: `rezepte` bzw. `rezepte.api`). |
+| `Jwt:Issuer`, `Jwt:Audience` | JWT-Basiskonfiguration. Issuer und Audience werden zum Ausstellen und Validieren der Tokens verwendet (Standard: `rezepte` bzw. `rezepte.api`). |
+| `Jwt:LifetimeMinutes` | Gültigkeitsdauer neu ausgestellter API-Tokens in Minuten; steuert sowohl den `exp`-Claim des JWT als auch die Lebensdauer des serverseitig gecachten Tokens (beide Werte identisch). Standard: `480` (8 Stunden). Überschreibbar per Umgebungsvariable `Jwt__LifetimeMinutes`. Fehlende oder leere Werte fallen auf den Standard zurück; ein ungültiger Wert (keine positive ganze Zahl) verhindert den Anwendungsstart. Wirkt nur auf neu ausgestellte Tokens. |
 | `RateLimiting:Authentication:PermitLimit`, `RateLimiting:Authentication:WindowSeconds` | Grenzwerte der Ratenbegrenzung für Login und Registrierung pro Client-IP (Standard: 10 Anfragen pro 60 Sekunden). |
 | `Images:MaxSizeBytes` | Maximale Upload-Grösse für Bilder. |
 | `Images:AllowedContentTypes` | Erlaubte Bildformate. |
