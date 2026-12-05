@@ -48,6 +48,43 @@
   <data name="DevelopmentMode" xml:space="preserve"><value>Entwicklungsmodus</value></data>
   <data name="DevEnvironmentWarning" xml:space="preserve"><value>Die Entwicklungsumgebung sollte für bereitgestellte Anwendungen nicht aktiviert sein.</value></data>
   <data name="CreateNewRecipe" xml:space="preserve"><value>Neues Rezept anlegen</value></data>
+  <data name="ImportLoginMissing" xml:space="preserve"><value>Der Import kann nicht gestartet werden, weil die Anmeldung fehlt oder abgelaufen ist. Bitte melde dich erneut an.</value></data>
+  <data name="ImportSessionStartNoFile" xml:space="preserve"><value>Fehler beim Starten der Import-Session: Es wurde keine Datei übertragen.</value></data>
+  <data name="ImportSessionStartCookbookNotFound" xml:space="preserve"><value>Fehler beim Starten der Import-Session: Das Zielkochbuch wurde nicht gefunden.</value></data>
+  <data name="ImportSessionStartFailed" xml:space="preserve"><value>Fehler beim Starten der Import-Session: {0}</value></data>
+  <data name="ImportSessionMissing" xml:space="preserve"><value>Fehler: Keine Import-Session vom Server erhalten.</value></data>
+  <data name="ImportFileLoading" xml:space="preserve"><value>Lade Datei...</value></data>
+  <data name="ImportSessionStarting" xml:space="preserve"><value>Starte Import-Session...</value></data>
+  <data name="ImportFailed" xml:space="preserve"><value>Import fehlgeschlagen: {0}</value></data>
+  <data name="ImportUnknownError" xml:space="preserve"><value>Unbekannter Importfehler</value></data>
+  <data name="ImportUnsupportedFileOrUrl" xml:space="preserve"><value>Diese Datei oder URL kann nicht importiert werden. Bitte wähle ein unterstütztes Rezeptfoto, eine unterstützte Importdatei oder eine unterstützte Rezeptseite.</value></data>
+  <data name="ImportStatusQueryFailed" xml:space="preserve"><value>Fehler beim Abfragen des Import-Status: {0}</value></data>
+  <data name="ImportSessionStatus" xml:space="preserve"><value>Import-Status: {0}</value></data>
+  <data name="ImportSessionStatusWithPrefix" xml:space="preserve"><value>{0}: Import-Status: {1}</value></data>
+  <data name="ImportConfirmationFailed" xml:space="preserve"><value>Fehler beim Bestätigen des Imports: {0}</value></data>
+  <data name="ImportUrlMissing" xml:space="preserve"><value>Bitte eine gültige URL eingeben.</value></data>
+  <data name="ImportStarting" xml:space="preserve"><value>Starte Import...</value></data>
+  <data name="ImportStartFailed" xml:space="preserve"><value>Fehler beim Starten des Imports: {0}</value></data>
+  <data name="ImportTestRunFailed" xml:space="preserve"><value>Testlauf fehlgeschlagen: {0}</value></data>
+  <data name="Import" xml:space="preserve"><value>Importieren</value></data>
+  <data name="TestRun" xml:space="preserve"><value>Testlauf</value></data>
+  <data name="Confirm" xml:space="preserve"><value>Bestätigen</value></data>
+  <data name="CreateRecipeFailed" xml:space="preserve"><value>Fehler beim Anlegen: {0}</value></data>
+  <data name="RecipeCount" xml:space="preserve"><value>{0} Rezept(e)</value></data>
+  <data name="ImportConfirmationFallback" xml:space="preserve"><value>Bestätigen?</value></data>
+  <data name="ImportSelectionSubmitFailed" xml:space="preserve"><value>Fehler beim Absenden der Auswahl: {0}</value></data>
+  <data name="ImportSelectionImporting" xml:space="preserve"><value>Importiere ausgewählte Rezepte...</value></data>
+  <data name="ImportCollectionItemFailed" xml:space="preserve"><value>Fehler beim Import dieses Rezepts: {0}</value></data>
+  <data name="ImportCollectionItemStateImporting" xml:space="preserve"><value>...</value></data>
+  <data name="ImportCollectionItemStateSucceeded" xml:space="preserve"><value>OK</value></data>
+  <data name="ImportCollectionItemStateFailed" xml:space="preserve"><value>!</value></data>
+  <data name="ImportTestRunStarting" xml:space="preserve"><value>Starte Testlauf...</value></data>
+  <data name="ImportTestUrlsLoadFailed" xml:space="preserve"><value>Fehler beim Laden der Test-URLs: {0}</value></data>
+  <data name="ImportTestUrlsMissing" xml:space="preserve"><value>Keine Test-URLs gefunden.</value></data>
+  <data name="ImportTestRunDeleteFailed" xml:space="preserve"><value>Fehler beim Löschen vorhandener Rezepte für {0}: {1}</value></data>
+  <data name="ImportTestRunDeleteSucceeded" xml:space="preserve"><value>Vorhandene Rezepte für {0} wurden entfernt (falls vorhanden).</value></data>
+  <data name="ImportSucceeded" xml:space="preserve"><value>Import erfolgreich.</value></data>
+  <data name="ImportTestRunEntryMessage" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="New" xml:space="preserve"><value>+ Neu</value></data>
   <data name="ScheduleEvent" xml:space="preserve"><value>Termin planen</value></data>
   <data name="AddIngredientsToShoppingList" xml:space="preserve"><value>Zutaten zur Einkaufsliste</value></data>

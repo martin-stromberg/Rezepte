@@ -16,6 +16,7 @@
 - [Navigation](navigation.md) — Struktur und Navigation der Anwendung
 - [Öffentliche Links](public-links.md) — Zeitlich begrenzte öffentliche Links zum Teilen einzelner Rezepte
 - [Programmupdates](application-updates.md) — Konfiguration automatischer Updates und Pre-Install-Backups
+- [Rezeptimport](recipe-import.md) — Dateibasierter Rezeptimport mit In-Process-Import-Session-Start, unveränderten API-Endpunkten und Diagnose-Logging
 - [Rezeptsuche](recipe-search.md) — Funktionen zur Suche und Filterung von Rezepten
 - [security.txt](security-txt/index.md) — Öffentliche RFC-9116-Auslieferung mit Admin-Konfiguration und serverseitiger Canonical-Ableitung je Format
 - [Umgebungssensitive Tests](os-interface-tests.md) — Test-Lanes, OsInterface-/Flaky-Traits, Einmal-Retry und Flake-Statistik

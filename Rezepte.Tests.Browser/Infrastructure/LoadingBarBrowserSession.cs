@@ -10,12 +10,13 @@ internal static class LoadingBarBrowserSession
 {
     public static async Task<LoadingBarPageObject> StartLoggedInSessionAsync(
         PlaywrightBrowserFixture browserFixture,
-        RezepteAppFixture appFixture)
+        RezepteAppFixture appFixture,
+        string? publicBaseAddress = null)
     {
         Assert.SkipUnless(browserFixture.BrowsersAvailable, browserFixture.UnavailableReason ?? "Playwright Chromium browser is not installed.");
         Assert.SkipUnless(appFixture.ApplicationAvailable, appFixture.ApplicationUnavailableSkipReason);
 
-        var pageObject = await LoadingBarPageObject.CreateAsync(browserFixture.Browser!, appFixture.BaseAddress);
+        var pageObject = await LoadingBarPageObject.CreateAsync(browserFixture.Browser!, publicBaseAddress ?? appFixture.BaseAddress);
         try
         {
             await pageObject.LoginAsync(RezepteAppFixture.TestUsername, RezepteAppFixture.TestPassword);

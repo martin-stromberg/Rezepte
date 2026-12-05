@@ -7,6 +7,8 @@
 
 ## What's New
 
+- Fixed file/photo upload when importing new recipes behind a reverse proxy with a path prefix (e.g. `https://example.com/rezepte`) — uploads no longer fail with "Error while copying content to a stream"; the import is now processed in-process instead of via an HTTP self-call through the public proxy URL.
+- Extended request diagnostics in the application log (host, scheme, `PathBase`, content type and length per request) to simplify troubleshooting reverse-proxy setups.
 - Configurable API token lifetime via `Jwt:LifetimeMinutes` (minutes; default 480 = 8 hours, effective behavior unchanged) — the value controls both the JWT `exp` claim and the server-side token cache.
 - Integrity verification for import plugins: only SHA-256-verified plugin artifacts are loaded; unverifiable or tampered plugins show an error status in the plugin management.
 - Admin approval flow for manually deployed plugins — fingerprint display and confirmation dialog in the plugin management; integrity status and approval persist across restarts.
@@ -21,6 +23,8 @@
 
 ## Neuerungen
 
+- Datei-/Foto-Upload beim Import neuer Rezepte hinter einem Reverse-Proxy mit Pfad-Präfix (z. B. `https://example.com/rezepte`) behoben — Uploads scheitern nicht mehr mit „Error while copying content to a stream"; der Import wird nun in-process verarbeitet statt über einen HTTP-Selbstaufruf durch die öffentliche Proxy-URL.
+- Erweiterte Request-Diagnose im Anwendungsprotokoll (Host, Scheme, `PathBase`, Content-Type und -Länge je Request) zur vereinfachten Fehlersuche bei Reverse-Proxy-Setups.
 - Konfigurierbare API-Token-Lebensdauer über `Jwt:LifetimeMinutes` (Minuten; Standard 480 = 8 Stunden, effektives Verhalten unverändert) — der Wert steuert sowohl den `exp`-Claim des JWT als auch die serverseitige Token-Ablage.
 - Integritätsprüfung für Import-Plugins: nur per SHA-256 verifizierte Plugin-Artefakte werden geladen; nicht verifizierbare oder manipulierte Plugins erscheinen mit Fehlerstatus in der Pluginverwaltung.
 - Admin-Freigabefluss für manuell abgelegte Plugins — Fingerprint-Anzeige und Bestätigungsdialog in der Pluginverwaltung; Integritätsstatus und Freigabe bleiben über Neustarts erhalten.

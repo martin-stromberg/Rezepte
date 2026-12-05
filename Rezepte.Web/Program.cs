@@ -106,6 +106,12 @@ forwardedHeadersOptions.KnownProxies.Add(System.Net.IPAddress.Loopback);
 forwardedHeadersOptions.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
 app.UseForwardedHeaders(forwardedHeadersOptions);
 
+// Explicit UseRouting after UsePathBase, as required by the ASP.NET Core documentation
+// for path-base deployments: with the implicit routing insertion the endpoint matcher can
+// observe the not-yet-stripped path, which rejects API POST requests under a PathBase with
+// HTTP 405 on hosts whose pipeline ordering differs (observed deterministically on TestServer).
+app.UseRouting();
+
 // Error handling
 if (app.Environment.IsDevelopment())
 {
