@@ -1,0 +1,18 @@
+### fetch/xhr
+Rezepte.Web/wwwroot/js/auth.js:3:    const res = await fetch('/api/session/login', {
+Rezepte.Web/wwwroot/js/backupRestore.js:11:            const tokenResp = await fetch('/api/session/token', { credentials: 'same-origin' });
+Rezepte.Web/wwwroot/js/backupRestore.js:35:            const resp = await fetch(resolvedUrl, {
+Rezepte.Web/wwwroot/js/imageCropper.js:157:                          const resp = await fetch(uploadUrl, {
+### NavigateTo
+Rezepte.Web/Components/Layout/MainLayout.razor:116:        Nav.NavigateTo($"recipes/search?q={q}");
+Rezepte.Web/Components/Pages/CookbookDetails.razor:96:            Nav.NavigateTo("cookbooks");
+Rezepte.Web/Components/Pages/CookbookPage.razor:238:        Nav.NavigateTo($"recipes/new?cookbookId={Id}");
+Rezepte.Web/Components/Pages/CookbookPage.razor:368:            Nav.NavigateTo($"recipes/{recipeId}");
+Rezepte.Web/Components/Pages/RecipeEdit.razor:313:                        Nav.NavigateTo($"recipes/{id}", forceLoad: true);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:358:                    Nav.NavigateTo($"recipes/{Id}", forceLoad: true);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:377:            Nav.NavigateTo("");
+Rezepte.Web/Components/Pages/RecipeEdit.razor:407:            Nav.NavigateTo("");
+Rezepte.Web/Components/Pages/RecipeSearch.razor:232:        Nav.NavigateTo($"recipes/search?q={Uri.EscapeDataString(q ?? string.Empty)}&page={newPage}&pageSize={CurrentPageSize}");
+Rezepte.Web/Components/RedirectToLogin.razor:6:        Navigation.NavigateTo("login", forceLoad: false);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:264:            Navigation.NavigateTo(target);
+### hrefs absolute root

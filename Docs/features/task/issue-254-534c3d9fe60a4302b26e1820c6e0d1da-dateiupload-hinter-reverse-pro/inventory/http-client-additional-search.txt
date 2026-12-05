@@ -1,0 +1,12 @@
+### direct HttpClient usages
+Rezepte.Web/Services/ApiClient.cs:16:    public HttpClient Http { get; }
+Rezepte.Web/Services/ApiClient.cs:24:    public ApiClient(HttpClient http, NavigationManager nav)
+Rezepte.Web/Services/ApiClient.cs:39:    public Task<HttpResponseMessage> GetAsync(string uri, CancellationToken ct = default) => Http.GetAsync(uri, ct);
+Rezepte.Web/Services/ApiClient.cs:49:        var response = await Http.GetAsync(uri, ct);
+Rezepte.Web/Services/ApiClient.cs:62:    public Task<HttpResponseMessage> PostAsJsonAsync<T>(string uri, T value, CancellationToken ct = default) => Http.PostAsJsonAsync(uri, value, ct);
+Rezepte.Web/Services/ApiClient.cs:71:    public Task<HttpResponseMessage> PutAsJsonAsync<T>(string uri, T value, CancellationToken ct = default) => Http.PutAsJsonAsync(uri, value, ct);
+Rezepte.Web/Services/Import/GeminiClient.cs:18:    private readonly HttpClient _apiClient;
+Rezepte.Web/Services/Import/GoogleQuotaClient.cs:16:    private readonly HttpClient _httpClient;
+Rezepte.Web/Services/Import/Plugins/GitHubReleaseClient.cs:14:public sealed class GitHubReleaseClient(HttpClient httpClient, IOptions<PluginUpdateOptions> options) : IGitHubReleaseClient
+Rezepte.Web/ViewModels/UserProfileViewModel.cs:14:    private readonly HttpClient _http;
+### ApiClient wrapper usages

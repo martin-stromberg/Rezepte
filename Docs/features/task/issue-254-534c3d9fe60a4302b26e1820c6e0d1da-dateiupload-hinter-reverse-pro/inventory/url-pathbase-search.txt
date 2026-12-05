@@ -1,0 +1,113 @@
+### PathBase
+Rezepte.Tests/Components/RecipeSearchComponentTests.cs:23:    private readonly PathBaseNavigationManager _navigationManager;
+Rezepte.Tests/Components/RecipeSearchComponentTests.cs:30:        _navigationManager = new PathBaseNavigationManager("http://localhost/sub/", _context);
+Rezepte.Tests/Components/RecipeSearchComponentTests.cs:324:    private sealed class PathBaseNavigationManager : NavigationManager
+Rezepte.Tests/Components/RecipeSearchComponentTests.cs:328:        public PathBaseNavigationManager(string baseUri, BunitContext testContext)
+Rezepte.Web/Components/App.razor:9:    <base href="@((HttpContext?.Request.PathBase.Value ?? string.Empty) + "/")" />
+Rezepte.Web/Components/Pages/RecipeSearch.razor:23:       PathBase intact.
+Rezepte.Web/Controllers/AuthController.cs:108:        return LocalRedirect($"{Request.PathBase}/register?error={Uri.EscapeDataString(message)}");
+Rezepte.Web/Controllers/AuthController.cs:92:            return LocalRedirect(Request.PathBase + "/login");
+Rezepte.Web/Controllers/SecurityTxtController.cs:66:            : $"{Request.Scheme}://{Request.Host}{Request.PathBase}{canonicalPath}";
+Rezepte.Web/Controllers/SessionController.cs:35:            return LocalRedirect(Request.PathBase + "/login?error=1");
+Rezepte.Web/Controllers/SessionController.cs:59:        return LocalRedirect(Request.PathBase + (string.IsNullOrWhiteSpace(returnUrl) ? "/" : returnUrl));
+Rezepte.Web/Controllers/SessionController.cs:73:        return LocalRedirect(Request.PathBase + (string.IsNullOrWhiteSpace(returnUrl) ? "/login" : returnUrl));
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:54:                context.Response.Redirect(context.Request.PathBase + "/register");
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:71:            context.Response.Redirect(context.Request.PathBase + "/login");
+Rezepte.Web/Program.cs:84:// Optional PathBase support for deployments that put this application behind a reverse
+Rezepte.Web/Program.cs:86:// domain/subdomain root. Configured via the "PathBase" configuration key; defaults to
+Rezepte.Web/Program.cs:90:var pathBase = app.Configuration["PathBase"];
+Rezepte.Web/Program.cs:93:    app.UsePathBase(pathBase);
+### BaseUri
+Rezepte.Web/Components/Shared/ShareRecipeDialog.razor:98:                    shareUrl = Nav.ToAbsoluteUri($"share/{result.Token}").ToString();
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:173:                BaseAddress = new Uri(nav.BaseUri)
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:187:            { BaseAddress = new Uri(nav.BaseUri) };
+Rezepte.Web/Services/ApiClient.cs:29:            Http.BaseAddress = new Uri(nav.BaseUri);
+### root absolute urls
+Rezepte.Web/Components/Pages/Error.razor:1:@page "/Error"
+Rezepte.Web/Components/Pages/Login.razor:1:@page "/login"
+Rezepte.Web/Components/Pages/Register.razor:1:@page "/register"
+Rezepte.Web/Components/Pages/SharedRecipePage.razor:1:@page "/share/{Token}"
+Rezepte.Web/Components/Pages/SharedRecipePage.razor:2:@page "/share/{Token}/sidedish/{RecipeId}"
+Rezepte.Web/Controllers/AuthController.cs:92:            return LocalRedirect(Request.PathBase + "/login");
+Rezepte.Web/Controllers/SecurityTxtController.cs:32:    [HttpGet("/security.txt")]
+Rezepte.Web/Controllers/SecurityTxtController.cs:35:        RenderIfEnabledAsync(ct, _renderer.RenderPlainText, "text/plain; charset=utf-8", "/security.txt");
+Rezepte.Web/Controllers/SessionController.cs:35:            return LocalRedirect(Request.PathBase + "/login?error=1");
+Rezepte.Web/Controllers/SessionController.cs:73:        return LocalRedirect(Request.PathBase + (string.IsNullOrWhiteSpace(returnUrl) ? "/login" : returnUrl));
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:110:                        if (ctx.Request.Path.StartsWithSegments("/api"))
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:120:                        if (ctx.Request.Path.StartsWithSegments("/api"))
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:97:                options.LoginPath = "/login";
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:98:                options.LogoutPath = "/logout";
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:99:                options.AccessDeniedPath = "/login";
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:52:            if (!path.Equals("/register", StringComparison.OrdinalIgnoreCase))
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:54:                context.Response.Redirect(context.Request.PathBase + "/register");
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:68:        if (!isAuthenticated && !path.Equals("/login", StringComparison.OrdinalIgnoreCase))
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:71:            context.Response.Redirect(context.Request.PathBase + "/login");
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:82:        if (path.Equals("/login", StringComparison.OrdinalIgnoreCase))
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:86:        if (path.Equals("/security.txt", StringComparison.OrdinalIgnoreCase) ||
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:94:            path.StartsWith("/share/", StringComparison.OrdinalIgnoreCase))
+Rezepte.Web/Middleware/RedirectToRegisterMiddleware.cs:98:        if (path.StartsWith("/api", StringComparison.OrdinalIgnoreCase) ||
+Rezepte.Web/Program.cs:116:    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+Rezepte.Web/Program.cs:134:app.UseWhen(ctx => !ctx.Request.Path.StartsWithSegments("/api"), branch =>
+### client http creations
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:160:        services.AddHttpClient("ApiClient")
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:168:            var inner = handlerFactory.CreateHandler("ApiClient");
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:171:            var http = new HttpClient(authHandler, disposeHandler: true)
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:182:            return new HttpClient(new HttpClientHandler()
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:219:        services.AddHttpClient<IGitHubReleaseClient, GitHubReleaseClient>((sp, client) =>
+Rezepte.Web/Services/Import/GeminiClient.cs:308:                using var httpClient = new HttpClient();
+Rezepte.Web/Services/Import/GoogleQuotaClient.cs:25:        _httpClient = new HttpClient();
+### Http direct
+Rezepte.Web/Components/Pages/Calendar.razor:299:        await Client.Http.DeleteAsync($"api/calendar/{eventId}");
+Rezepte.Web/Components/Pages/CookbookDetails.razor:80:            var res = await Api.Http.PutAsJsonAsync($"api/cookbooks/{book.Id}", payload);
+Rezepte.Web/Components/Pages/CookbookDetails.razor:94:            var res = await Api.Http.DeleteAsync($"api/cookbooks/{book.Id}");
+Rezepte.Web/Components/Pages/CookbookPage.razor:255:        var res = await Api.Http.PostAsJsonAsync($"api/recipes/add-existing/{Id}", new { recipeIds = ids });
+Rezepte.Web/Components/Pages/CookbookPage.razor:287:            var res = await Api.Http.PostAsJsonAsync($"api/cookbooks/{Id}/import-url", payload);
+Rezepte.Web/Components/Pages/Cookbooks.razor:166:            var res = await Api.Http.PostAsJsonAsync("api/cookbooks", payload);
+Rezepte.Web/Components/Pages/Cookbooks.razor:311:                var res = await Api.Http.PostAsJsonAsync("api/cookbooks/reorder", orderedIds);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:306:                var res = await Api.Http.PostAsJsonAsync("api/recipes", createPayload);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:354:                var res = await Api.Http.PutAsJsonAsync($"api/recipes/{Id}", updatePayload);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:400:            var res = await Api.Http.DeleteAsync($"api/recipes/{Id}");
+Rezepte.Web/Components/Pages/ScheduledRecipes.razor:103:            var res = await Api.Http.GetAsync(url);
+Rezepte.Web/Components/Pages/ScheduledRecipes.razor:154:                    var rRes = await Api.Http.GetAsync($"api/recipes/{Uri.EscapeDataString(id)}");
+Rezepte.Web/Components/Settings/AiSettings.razor:250:            var resp = await Client.Http.GetAsync("api/settings/me");
+Rezepte.Web/Components/Settings/AiSettings.razor:376:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleUserAi", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:401:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleUserGoogleVision", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:426:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleUserGemini", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:452:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleRequireAiConfirmation", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:481:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleGlobalAi", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:508:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleGlobalGoogleVision", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:535:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleGlobalGemini", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:556:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "SetGlobalMaxPerHour", Value = globalMaxRequestsPerHour, Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:576:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "SetGlobalMaxPerDay", Value = globalMaxRequestsPerDay, Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:595:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "SetGlobalDisableOnLimit", Value = globalDisableOnLimitReached, Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/BackupRestore.razor:130:            var response = await Api.Http.PutAsJsonAsync("api/admin/exports/cleanup", new { cleanupTime = cleanupTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) });
+Rezepte.Web/Components/Settings/BackupRestore.razor:161:            var response = await Api.Http.PostAsync("api/admin/exports/cleanup/run", null);
+Rezepte.Web/Components/Settings/BackupRestore.razor:196:            var response = await Api.Http.PostAsJsonAsync("api/jobs/exports/all", new
+Rezepte.Web/Components/Settings/BackupRestore.razor:323:            var response = await Api.Http.PostAsync("api/admin/exports/restore", content);
+Rezepte.Web/Components/Settings/ExportData.razor:71:                var response = await Api.Http.PostAsJsonAsync("api/jobs/exports/me", new
+Rezepte.Web/Components/Settings/ExportFilesList.razor:120:            var response = await Api.Http.DeleteAsync($"api/exports/{f.Id}").ConfigureAwait(false);
+Rezepte.Web/Components/Shared/AssignToCookbooksOverlay.razor:115:                var resp = await Api.Http.PostAsync($"api/cookbooks/{cbId}/recipes", body);
+Rezepte.Web/Components/Shared/AssignToCookbooksOverlay.razor:125:                var resp = await Api.Http.DeleteAsync($"api/cookbooks/{cbId}/recipes/{RecipeId}");
+Rezepte.Web/Components/Shared/CalendarEventDialog.razor:388:                    var resp = await Client.Http.PostAsJsonAsync("api/calendar", dto);
+Rezepte.Web/Components/Shared/CalendarEventDialog.razor:396:                    var sideDishResp = await Client.Http.PostAsJsonAsync("api/calendar", sideDishDto);
+Rezepte.Web/Components/Shared/CalendarEventDialog.razor:404:                var resp = await Client.Http.PutAsJsonAsync($"api/calendar/{EditingId}", dto);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:307:            var startRes = await Api.Http.PostAsync(endpoint, content);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:337:                var statusRes = await Api.Http.GetAsync(statusEndpoint);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:358:                    var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:432:            var startRes = await Api.Http.PostAsJsonAsync(endpoint, payload);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:464:                var statusRes = await Api.Http.GetAsync(statusEndpoint);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:488:                    var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:600:            var res = await Api.Http.GetAsync("api/import/test-urls");
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:737:        var res = await Api.Http.PostAsJsonAsync(endpoint, new CollectionSelectionDto(selected));
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:770:            var urlsRes = await Api.Http.GetAsync("api/import/test-urls");
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:790:                var delRes = await Api.Http.PostAsJsonAsync("api/import/test-delete", new { Url = url });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:807:                var startRes = await Api.Http.PostAsJsonAsync(endpoint, new { Url = url });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:839:                    var statusRes = await Api.Http.GetAsync(statusEndpoint);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:860:                        var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
+Rezepte.Web/Components/Shared/MultiAssignToCookbooksOverlay.razor:144:                var resp = await Api.Http.PostAsync($"api/cookbooks/{cbId}/recipes", body);
+Rezepte.Web/Components/Shared/MultiAssignToCookbooksOverlay.razor:156:                    var resp = await Api.Http.DeleteAsync($"api/cookbooks/{cbId}/recipes/{rid}");
+Rezepte.Web/Components/Shared/PhotoOverlay.razor:92:        var response = await Client.Http.DeleteAsync($"api/recipes/{RezeptId}/image/{imageId}");
+Rezepte.Web/Components/Shared/ShareRecipeDialog.razor:91:            var response = await Api.Http.PostAsJsonAsync($"api/recipes/{RecipeId}/share", new { includeSideDishes });
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:118:            var res = await _api.Http.PostAsJsonAsync("api/admin/users", payload, ct);
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:155:            var res = await _api.Http.PutAsJsonAsync($"api/admin/users/{user.Id}", user, ct);
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:178:            var res = await _api.Http.DeleteAsync($"api/admin/users/{user.Id}", ct);

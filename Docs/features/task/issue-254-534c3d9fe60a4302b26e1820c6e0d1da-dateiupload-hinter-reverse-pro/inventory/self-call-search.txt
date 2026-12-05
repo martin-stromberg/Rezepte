@@ -1,0 +1,105 @@
+### ApiClient variable self-call wrapper usages (Api/Client/_api/Client.Http)
+Rezepte.Web/Components/Pages/Calendar.razor:299:        await Client.Http.DeleteAsync($"api/calendar/{eventId}");
+Rezepte.Web/Components/Pages/CookbookDetails.razor:80:            var res = await Api.Http.PutAsJsonAsync($"api/cookbooks/{book.Id}", payload);
+Rezepte.Web/Components/Pages/CookbookDetails.razor:94:            var res = await Api.Http.DeleteAsync($"api/cookbooks/{book.Id}");
+Rezepte.Web/Components/Pages/CookbookPage.razor:255:        var res = await Api.Http.PostAsJsonAsync($"api/recipes/add-existing/{Id}", new { recipeIds = ids });
+Rezepte.Web/Components/Pages/CookbookPage.razor:287:            var res = await Api.Http.PostAsJsonAsync($"api/cookbooks/{Id}/import-url", payload);
+Rezepte.Web/Components/Pages/Cookbooks.razor:166:            var res = await Api.Http.PostAsJsonAsync("api/cookbooks", payload);
+Rezepte.Web/Components/Pages/Cookbooks.razor:311:                var res = await Api.Http.PostAsJsonAsync("api/cookbooks/reorder", orderedIds);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:306:                var res = await Api.Http.PostAsJsonAsync("api/recipes", createPayload);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:354:                var res = await Api.Http.PutAsJsonAsync($"api/recipes/{Id}", updatePayload);
+Rezepte.Web/Components/Pages/RecipeEdit.razor:400:            var res = await Api.Http.DeleteAsync($"api/recipes/{Id}");
+Rezepte.Web/Components/Pages/ScheduledRecipes.razor:103:            var res = await Api.Http.GetAsync(url);
+Rezepte.Web/Components/Pages/ScheduledRecipes.razor:154:                    var rRes = await Api.Http.GetAsync($"api/recipes/{Uri.EscapeDataString(id)}");
+Rezepte.Web/Components/Settings/AiSettings.razor:250:            var resp = await Client.Http.GetAsync("api/settings/me");
+Rezepte.Web/Components/Settings/AiSettings.razor:373:            var ok = await Client.PutAsJsonAsync("api/settings/me/ai", userAiEnabled);
+Rezepte.Web/Components/Settings/AiSettings.razor:376:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleUserAi", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:398:            var ok = await Client.PutAsJsonAsync("api/settings/me/ai/googlevision", userGoogleVisionEnabled);
+Rezepte.Web/Components/Settings/AiSettings.razor:401:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleUserGoogleVision", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:423:            var ok = await Client.PutAsJsonAsync("api/settings/me/ai/gemini", userGeminiEnabled);
+Rezepte.Web/Components/Settings/AiSettings.razor:426:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleUserGemini", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:449:            var ok = await Client.PutAsJsonAsync("api/settings/me/ai/confirm", requireAiConfirmation);
+Rezepte.Web/Components/Settings/AiSettings.razor:452:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleRequireAiConfirmation", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:468:            var ok = await Client.PutAsJsonAsync("api/settings/global/ai", globalAiEnabled);
+Rezepte.Web/Components/Settings/AiSettings.razor:481:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleGlobalAi", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:497:            var ok = await Client.PutAsJsonAsync("api/settings/global/ai/googlevision", globalGoogleVisionEnabled);
+Rezepte.Web/Components/Settings/AiSettings.razor:508:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleGlobalGoogleVision", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:524:            var ok = await Client.PutAsJsonAsync("api/settings/global/ai/gemini", globalGeminiEnabled);
+Rezepte.Web/Components/Settings/AiSettings.razor:535:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "ToggleGlobalGemini", Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:553:            var ok = await Client.PutAsJsonAsync("api/settings/global/ai/maxrequestsperhour", globalMaxRequestsPerHour);
+Rezepte.Web/Components/Settings/AiSettings.razor:556:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "SetGlobalMaxPerHour", Value = globalMaxRequestsPerHour, Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:573:            var ok = await Client.PutAsJsonAsync("api/settings/global/ai/maxrequestsperday", globalMaxRequestsPerDay);
+Rezepte.Web/Components/Settings/AiSettings.razor:576:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "SetGlobalMaxPerDay", Value = globalMaxRequestsPerDay, Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/AiSettings.razor:592:            var ok = await Client.PutAsJsonAsync("api/settings/global/ai/disableonlimit", globalDisableOnLimitReached);
+Rezepte.Web/Components/Settings/AiSettings.razor:595:            await Client.Http.PostAsJsonAsync("api/logs", new { Action = "SetGlobalDisableOnLimit", Value = globalDisableOnLimitReached, Success = ok.IsSuccessStatusCode, Time = DateTime.UtcNow });
+Rezepte.Web/Components/Settings/BackupRestore.razor:130:            var response = await Api.Http.PutAsJsonAsync("api/admin/exports/cleanup", new { cleanupTime = cleanupTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) });
+Rezepte.Web/Components/Settings/BackupRestore.razor:161:            var response = await Api.Http.PostAsync("api/admin/exports/cleanup/run", null);
+Rezepte.Web/Components/Settings/BackupRestore.razor:196:            var response = await Api.Http.PostAsJsonAsync("api/jobs/exports/all", new
+Rezepte.Web/Components/Settings/BackupRestore.razor:323:            var response = await Api.Http.PostAsync("api/admin/exports/restore", content);
+Rezepte.Web/Components/Settings/ExportData.razor:71:                var response = await Api.Http.PostAsJsonAsync("api/jobs/exports/me", new
+Rezepte.Web/Components/Settings/ExportFilesList.razor:120:            var response = await Api.Http.DeleteAsync($"api/exports/{f.Id}").ConfigureAwait(false);
+Rezepte.Web/Components/Settings/SecurityTxtSettings.razor:156:            var settings = await Client.GetAsync<Rezepte.Web.Dtos.SecurityTxtSettings>("api/settings/global/securitytxt");
+Rezepte.Web/Components/Settings/SecurityTxtSettings.razor:188:            var response = await Client.PutAsJsonAsync("api/settings/global/securitytxt", form);
+Rezepte.Web/Components/Settings/ShareLinkSettings.razor:60:            validityDays = await Client.GetAsync<int>("api/settings/global/sharelinkvalidity");
+Rezepte.Web/Components/Settings/ShareLinkSettings.razor:88:            var response = await Client.PutAsJsonAsync("api/settings/global/sharelinkvalidity", validityDays);
+Rezepte.Web/Components/Settings/UsageStats.razor:8:        stats = await Client.GetAsync<UserStatsDto>("api/userstats/me");
+Rezepte.Web/Components/Shared/AssignToCookbooksOverlay.razor:115:                var resp = await Api.Http.PostAsync($"api/cookbooks/{cbId}/recipes", body);
+Rezepte.Web/Components/Shared/AssignToCookbooksOverlay.razor:125:                var resp = await Api.Http.DeleteAsync($"api/cookbooks/{cbId}/recipes/{RecipeId}");
+Rezepte.Web/Components/Shared/CalendarEventDialog.razor:388:                    var resp = await Client.Http.PostAsJsonAsync("api/calendar", dto);
+Rezepte.Web/Components/Shared/CalendarEventDialog.razor:396:                    var sideDishResp = await Client.Http.PostAsJsonAsync("api/calendar", sideDishDto);
+Rezepte.Web/Components/Shared/CalendarEventDialog.razor:404:                var resp = await Client.Http.PutAsJsonAsync($"api/calendar/{EditingId}", dto);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:307:            var startRes = await Api.Http.PostAsync(endpoint, content);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:337:                var statusRes = await Api.Http.GetAsync(statusEndpoint);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:358:                    var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:432:            var startRes = await Api.Http.PostAsJsonAsync(endpoint, payload);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:464:                var statusRes = await Api.Http.GetAsync(statusEndpoint);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:488:                    var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:600:            var res = await Api.Http.GetAsync("api/import/test-urls");
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:737:        var res = await Api.Http.PostAsJsonAsync(endpoint, new CollectionSelectionDto(selected));
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:770:            var urlsRes = await Api.Http.GetAsync("api/import/test-urls");
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:790:                var delRes = await Api.Http.PostAsJsonAsync("api/import/test-delete", new { Url = url });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:807:                var startRes = await Api.Http.PostAsJsonAsync(endpoint, new { Url = url });
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:839:                    var statusRes = await Api.Http.GetAsync(statusEndpoint);
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:860:                        var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
+Rezepte.Web/Components/Shared/MultiAssignToCookbooksOverlay.razor:144:                var resp = await Api.Http.PostAsync($"api/cookbooks/{cbId}/recipes", body);
+Rezepte.Web/Components/Shared/MultiAssignToCookbooksOverlay.razor:156:                    var resp = await Api.Http.DeleteAsync($"api/cookbooks/{cbId}/recipes/{rid}");
+Rezepte.Web/Components/Shared/PhotoOverlay.razor:92:        var response = await Client.Http.DeleteAsync($"api/recipes/{RezeptId}/image/{imageId}");
+Rezepte.Web/Components/Shared/ShareRecipeDialog.razor:91:            var response = await Api.Http.PostAsJsonAsync($"api/recipes/{RecipeId}/share", new { includeSideDishes });
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:118:            var res = await _api.Http.PostAsJsonAsync("api/admin/users", payload, ct);
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:155:            var res = await _api.Http.PutAsJsonAsync($"api/admin/users/{user.Id}", user, ct);
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:178:            var res = await _api.Http.DeleteAsync($"api/admin/users/{user.Id}", ct);
+### HttpClient injections
+Rezepte.Web/Components/Pages/Calendar.razor:7:@inject ApiClient Client
+Rezepte.Web/Components/Pages/CookbookDetails.razor:5:@inject ApiClient Api
+Rezepte.Web/Components/Pages/CookbookPage.razor:5:@inject ApiClient Api
+Rezepte.Web/Components/Pages/Cookbooks.razor:5:@inject ApiClient Api
+Rezepte.Web/Components/Pages/Home.razor:4:@inject ApiClient Api
+Rezepte.Web/Components/Pages/RecipeEdit.razor:11:@inject ApiClient Api
+Rezepte.Web/Components/Pages/RecipePage.razor:12:@inject ApiClient Api
+Rezepte.Web/Components/Pages/ScheduledRecipes.razor:4:@inject ApiClient Api
+Rezepte.Web/Components/Settings/AiSettings.razor:3:@inject ApiClient Client
+Rezepte.Web/Components/Settings/BackupRestore.razor:3:@inject ApiClient Api
+Rezepte.Web/Components/Settings/ExportData.razor:2:@inject ApiClient Api
+Rezepte.Web/Components/Settings/ExportFilesList.razor:2:@inject ApiClient Api
+Rezepte.Web/Components/Settings/SecurityTxtSettings.razor:1:@inject ApiClient Client
+Rezepte.Web/Components/Settings/ShareLinkSettings.razor:2:@inject ApiClient Client
+Rezepte.Web/Components/Settings/UsageStats.razor:2:@inject ApiClient Client
+Rezepte.Web/Components/Shared/AssignToCookbooksOverlay.razor:2:@inject ApiClient Api
+Rezepte.Web/Components/Shared/CalendarEventDialog.razor:7:@inject ApiClient Client
+Rezepte.Web/Components/Shared/CreateRecipeDialog.razor:4:@inject ApiClient Api
+Rezepte.Web/Components/Shared/LatestRecipes.razor:2:@inject ApiClient Api
+Rezepte.Web/Components/Shared/MultiAssignToCookbooksOverlay.razor:1:@inject ApiClient Api
+Rezepte.Web/Components/Shared/PhotoOverlay.razor:1:@inject ApiClient Client
+Rezepte.Web/Components/Shared/RandomFromCookbooks.razor:2:@inject ApiClient Api
+Rezepte.Web/Components/Shared/RecipeSelectDialog.razor:3:@inject ApiClient Api
+Rezepte.Web/Components/Shared/ShareRecipeDialog.razor:2:@inject ApiClient Api
+Rezepte.Web/Extensions/ServiceCollectionExtensions.cs:163:        // Scoped ApiClient with a per-circuit/request auth handler
+Rezepte.Web/Services/ApiClient.cs:16:    public HttpClient Http { get; }
+Rezepte.Web/Services/ApiClient.cs:24:    public ApiClient(HttpClient http, NavigationManager nav)
+Rezepte.Web/Services/Import/GeminiClient.cs:18:    private readonly HttpClient _apiClient;
+Rezepte.Web/Services/Import/GoogleQuotaClient.cs:16:    private readonly HttpClient _httpClient;
+Rezepte.Web/Services/Import/Plugins/GitHubReleaseClient.cs:14:public sealed class GitHubReleaseClient(HttpClient httpClient, IOptions<PluginUpdateOptions> options) : IGitHubReleaseClient
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:12:    private readonly ApiClient _api;
+Rezepte.Web/ViewModels/UserAdminViewModel.cs:65:    public UserAdminViewModel(ApiClient api, ILogger<UserAdminViewModel> logger)
+Rezepte.Web/ViewModels/UserProfileViewModel.cs:14:    private readonly HttpClient _http;
+Rezepte.Web/ViewModels/UserProfileViewModel.cs:54:    public UserProfileViewModel(ApiClient apiClient, ILogger<UserProfileViewModel> logger)
