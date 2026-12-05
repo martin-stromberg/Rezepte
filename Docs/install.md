@@ -354,6 +354,26 @@ curl -I https://rezepte.example.com/rezepte
 
 Erwartet wird auf Loopback HTTP 200 oder 302 sowie über die Domain eine Antwort mit gültigem TLS (von Caddy automatisch ausgestellt) und HTTP 200 oder 302; bei einem Redirect ist der `Location`-Header relativ (`/rezepte/...`) und löst sich auf `https://rezepte.example.com/rezepte/...` auf. Im Browser sollte `https://rezepte.example.com/rezepte` die Registrierungs-/Login-Seite laden und die Anmeldung funktionieren (die interaktive Blazor-Verbindung per WebSocket steht). Zur Fehlersuche gelten `sudo journalctl -u rezepte.service` und `sudo tail /var/www/rezepte/logs/app-*.log` wie in Pfad A.
 
+### B.8 Verifikation des Foto-Imports hinter dem Reverse-Proxy
+
+Der dateibasierte Rezept-Import (Foto-Upload über den Dialog „Neues Rezept anlegen") läuft bewusst **nicht** über einen HTTP-Selbstaufruf durch den öffentlichen Proxy-Pfad, sondern in-process über den Import-Session-Service — große mehrteilige Uploads scheitern sonst transportseitig am Proxy-Rückweg (Issue #254). Die folgende Checkliste verifiziert die Funktion manuell hinter einem echten Reverse-Proxy. Sie beschreibt ausdrücklich eine **nichtproduktive Verifikationsinstallation**, weil CI-Tests keinen echten Caddy abbilden und keine externen KI-Credentials vorausgesetzt werden.
+
+Vorbereitung der Verifikationsinstallation:
+
+- [ ] Test-only-Plugin `Rezepte.Tests.PhotoImportPlugin` (aus dem gleichnamigen Testprojekt des Repositories gebaut, **nicht** Teil des Produktiv-Publishes) samt `Rezepte.Import.Abstractions.dll` in das Plugin-Verzeichnis `plugins/Rezepte.Tests.PhotoImportPlugin/` der Verifikationsinstallation legen.
+- [ ] `Environment=PluginIntegrity__Mode=Disabled` in der systemd-Unit der Verifikationsinstallation setzen (das Test-only-Plugin trägt kein signiertes Manifest) und den Dienst neu starten.
+
+Durchführung (je einmal für Pfad A ohne Pfad-Präfix und für Pfad B mit `PathBase=/rezepte`):
+
+- [ ] Über die öffentliche URL (bei Pfad B: `https://<domain>/rezepte`) anmelden und auf der Startseite „Neues Rezept anlegen" öffnen.
+- [ ] Eine reale PNG-/JPEG-Fotodatei von mehreren MB (oder die Testdatei `photo-import-test.png`, 1280×960, ca. 3–4 MiB, erzeugbar über `ImportPhotoTestFiles.CreatePhotoPng()` im Browser-Testprojekt) über „Rezept aus Datei importieren" hochladen.
+- [ ] Die Bestätigungsabfrage des Plugins erscheint („Import recipe from photo?") — sie beweist, dass die Upload-Bytes das Plugin erreicht haben; mit „Bestätigen" bestätigen.
+- [ ] Der Dialog schließt sich und das Rezept „E2E photo import recipe" erscheint in der Übersicht; beim Öffnen ist das Foto am Rezept sichtbar.
+- [ ] Denselben Ablauf einmal aus dem Kontext eines Kochbuchs wiederholen und prüfen, dass das Rezept im Zielkochbuch landet.
+- [ ] Ergebnis mit Dateiname/Dateigröße, Setup, Commit-Stand und einem Ausschnitt der Diagnose-Logs dokumentieren. Die Request-Logs enthalten seit Issue #254 je Request Host, Scheme, `PathBase`, Content-Type und Content-Length (`sudo tail /var/www/rezepte/logs/app-*.log`); der Import-Start ist an der Log-Zeile des Endpunkts `start-file` bzw. — beim Dialog-Import — an der In-process-Meldung des `ImportSessionService` erkennbar.
+
+Nach der Verifikation das Test-only-Plugin und die `PluginIntegrity__Mode`-Einstellung wieder entfernen.
+
 ## Update und Backup
 
 Bei einem Update der Anwendung sicherst du zuerst die Datenbank bei gestopptem Dienst, spielst dann das neue Publish ein und startest neu:

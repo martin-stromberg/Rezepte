@@ -17,15 +17,17 @@ namespace Rezepte.Web.Controllers;
 /// <param name="cookbooks">The cookbooks parameter.</param>
 /// <param name="recipes">The recipes parameter.</param>
 /// <param name="remoteContent">The remote content parameter.</param>
+/// <param name="logger">The logger parameter.</param>
 [ApiController]
 [Route("api/[controller]")]
 // allow either Bearer *or* cookie auth for browser uploads (so fetch with cookies or short-lived JWT works)
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme + "," + Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)]
-public class CookbooksController(ICookbookService cookbooks, IRecipeService recipes, IRemoteContentFetcher remoteContent) : ApiControllerBase
+public class CookbooksController(ICookbookService cookbooks, IRecipeService recipes, IRemoteContentFetcher remoteContent, ILogger<CookbooksController> logger) : ApiControllerBase
 {
     private readonly ICookbookService _cookbooks = cookbooks;
     private readonly IRecipeService _recipes = recipes;
     private readonly IRemoteContentFetcher _remoteContent = remoteContent;
+    private readonly ILogger<CookbooksController> _logger = logger;
 
     /// <summary>
     /// Gets the all.
@@ -502,28 +504,60 @@ public class CookbooksController(ICookbookService cookbooks, IRecipeService reci
     /// <param>...</param>
     /// <param>...</param>
     /// <param name="cookbookId">The cookbook id parameter.</param>
-    /// <param name="orchestrator">The orchestrator parameter.</param>
+    /// <param name="importSessions">The import sessions parameter.</param>
     /// <param name="ct">The ct parameter.</param>
     /// <returns>The result.</returns>
     /// <response code="500">The 500 response.</response>
     [HttpPost("{cookbookId}/import-session/start-file")]
     [RequestSizeLimit(524288000)] // 500 MB
     [RequestFormLimits(MultipartBodyLengthLimit = 524288000)]
-    public async Task<IActionResult> StartImportSessionFromFile(string cookbookId, [FromForm(Name = "file")] IFormFile? file, [FromServices] ImportOrchestrator orchestrator, CancellationToken ct)
+    public async Task<IActionResult> StartImportSessionFromFile(string cookbookId, [FromForm(Name = "file")] IFormFile? file, [FromServices] IImportSessionService importSessions, CancellationToken ct)
+    {
+        return await StartImportSessionFromFileCore(file, cookbookId, importSessions, ct);
+    }
+
+    // POST api/cookbooks/import-session/start-file
+    /// <summary>
+    /// starts the import session from file no cookbook.
+    /// </summary>
+    /// <param name="file">The file parameter.</param>
+    /// <param>...</param>
+    /// <param>...</param>
+    /// <param>...</param>
+    /// <param name="importSessions">The import sessions parameter.</param>
+    /// <param name="ct">The ct parameter.</param>
+    /// <returns>The result.</returns>
+    [HttpPost("import-session/start-file")]
+    [RequestSizeLimit(524288000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 524288000)]
+    public async Task<IActionResult> StartImportSessionFromFileNoCookbook([FromForm(Name = "file")] IFormFile? file, [FromServices] IImportSessionService importSessions, CancellationToken ct)
+    {
+        return await StartImportSessionFromFileCore(file, null, importSessions, ct);
+    }
+
+    // private helper that centralizes the start-file flow shared by the cookbook-scoped and
+    // the cookbook-less route: entry logging, no-file rejection, stream opening, service
+    // delegation and exception mapping. Only the optional cookbook id differs.
+    private async Task<IActionResult> StartImportSessionFromFileCore(IFormFile? file, string? cookbookId, IImportSessionService importSessions, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (file == null || file.Length == 0) return BadRequest(new { message = "No file uploaded." });
-
-        // Prüfe Besitz / Existenz des Kochbuchs
-        var cookbook = await _cookbooks.GetByIdAsync(userId, cookbookId, ct);
-        if (cookbook is null) return NotFound(new { message = "Cookbook not found." });
+        _logger.LogInformation(
+            "Import session file upload entered (cookbook: {CookbookId}): fileName: {FileName}, length: {Length}, contentType: {ContentType}",
+            cookbookId ?? "(none)", file?.FileName, file?.Length, file?.ContentType);
+        if (file == null || file.Length == 0)
+        {
+            _logger.LogWarning(
+                "Import session file upload rejected: no file uploaded (fileNull: {FileNull}, length: {Length})",
+                file == null, file?.Length);
+            return BadRequest(new { message = "No file uploaded." });
+        }
 
         try
         {
-            await using var ms = await file.ReadToMemoryStreamAsync(ct);
-
-            return await StartImportSessionFromStreamAsync(ms, file.FileName, null, cookbookId, orchestrator, userId, ct);
+            await using var stream = file.OpenReadStream();
+            var result = await importSessions.StartFromStreamAsync(stream, file.FileName, cookbookId, userId, ct);
+            return MapStartResult(result);
         }
         catch (OperationCanceledException)
         {
@@ -535,40 +569,19 @@ public class CookbooksController(ICookbookService cookbooks, IRecipeService reci
         }
     }
 
-    // POST api/cookbooks/import-session/start-file
-    /// <summary>
-    /// starts the import session from file no cookbook.
-    /// </summary>
-    /// <param name="file">The file parameter.</param>
-    /// <param>...</param>
-    /// <param>...</param>
-    /// <param>...</param>
-    /// <param name="orchestrator">The orchestrator parameter.</param>
-    /// <param name="ct">The ct parameter.</param>
-    /// <returns>The result.</returns>
-    [HttpPost("import-session/start-file")]
-    [RequestSizeLimit(524288000)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 524288000)]
-    public async Task<IActionResult> StartImportSessionFromFileNoCookbook([FromForm(Name = "file")] IFormFile? file, [FromServices] ImportOrchestrator orchestrator, CancellationToken ct)
+    private IActionResult MapStartResult(ImportSessionStartResult result)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (file == null || file.Length == 0) return BadRequest(new { message = "No file uploaded." });
+        if (result.Success)
+        {
+            return Ok(new { sessionId = result.SessionId });
+        }
 
-        try
+        return result.Error switch
         {
-            await using var ms = await file.ReadToMemoryStreamAsync(ct);
-
-            return await StartImportSessionFromStreamAsync(ms, file.FileName, null, null, orchestrator, userId, ct);
-        }
-        catch (OperationCanceledException)
-        {
-            return StatusCode(499);
-        }
-        catch (Exception ex)
-        {
-            return Problem(title: "Start import session failed", detail: ex.Message, statusCode: 500);
-        }
+            ImportSessionStartError.NoFile => BadRequest(new { message = "No file uploaded." }),
+            ImportSessionStartError.CookbookNotFound => NotFound(new { message = "Cookbook not found." }),
+            _ => Problem(title: "Start import session failed", detail: result.ErrorMessage, statusCode: 500)
+        };
     }
 
     // private helper that centralizes importing the content behind a remote URL

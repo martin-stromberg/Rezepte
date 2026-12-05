@@ -31,6 +31,9 @@
          Rezepte.Tests.PluginFixture is not usable for that: it contains InvalidHandlerPlugin,
          which the package validator correctly rejects as incompatible. -->
     <ProjectReference Include="..\Rezepte.Import.Plugins.Backup\Rezepte.Import.Plugins.Backup.csproj" />
+    <!-- The import file upload tests copy this test-only plugin assembly into the publish
+         plugins/ directory; Rezepte.Web itself does not reference it. -->
+    <ProjectReference Include="..\Rezepte.Tests.PhotoImportPlugin\Rezepte.Tests.PhotoImportPlugin.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Rezepte.Tests\TestHelpers\RepositoryPaths.cs" Link="TestHelpers\RepositoryPaths.cs" />

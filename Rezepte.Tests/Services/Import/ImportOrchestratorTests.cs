@@ -17,6 +17,15 @@ public sealed class ImportOrchestratorTests
     private const string OtherUserId = "user-2";
 
     /// <summary>
+    /// The no-suitable-plugin text is the agreed technical contract consumed by the UI mapping.
+    /// </summary>
+    [Fact]
+    public void NoSuitableImportPluginError_ShouldRemainTheAgreedContract()
+    {
+        ImportOrchestrator.NoSuitableImportPluginError.Should().Be("No suitable import plugin found for this file or URL.");
+    }
+
+    /// <summary>
     /// Start import async should use active plugins in configured order.
     /// </summary>
     [Fact]
@@ -366,7 +375,7 @@ public sealed class ImportOrchestratorTests
         var result = await sut.ImportAndWaitAsync(new MemoryStream([1]), "recipe.fixture", null, "cookbook-1", OwnerUserId);
 
         result.Success.Should().BeFalse();
-        result.Error.Should().Be("No suitable import plugin found for this file or URL.");
+        result.Error.Should().Be(ImportOrchestrator.NoSuitableImportPluginError);
     }
 
     /// <summary>
