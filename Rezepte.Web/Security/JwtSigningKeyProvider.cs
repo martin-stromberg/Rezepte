@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -16,6 +17,12 @@ public interface IJwtSigningKeyProvider
 
     /// <summary>Token audience.</summary>
     string Audience { get; }
+
+    /// <summary>
+    /// Lifetime of issued API tokens; controls both the JWT exp claim and the IMemoryCache entry TTL.
+    /// Resolved once at startup from <c>Jwt:LifetimeMinutes</c> (unit: minutes).
+    /// </summary>
+    TimeSpan TokenLifetime { get; }
 }
 
 /// <summary>
@@ -29,6 +36,9 @@ public sealed class JwtSigningKeyProvider : IJwtSigningKeyProvider
 
     /// <summary>Minimum number of characters required for a configured secret.</summary>
     public const int MinimumKeyLength = 32;
+
+    /// <summary>Token lifetime in minutes used when <c>Jwt:LifetimeMinutes</c> is not configured (8 hours).</summary>
+    public const int DefaultTokenLifetimeMinutes = 480;
 
     private const string DefaultIssuer = "rezepte";
     private const string DefaultAudience = "rezepte.api";
@@ -47,6 +57,22 @@ public sealed class JwtSigningKeyProvider : IJwtSigningKeyProvider
         var audience = configuration["Jwt:Audience"];
         Issuer = string.IsNullOrWhiteSpace(issuer) ? DefaultIssuer : issuer;
         Audience = string.IsNullOrWhiteSpace(audience) ? DefaultAudience : audience;
+
+        var lifetimeMinutes = configuration["Jwt:LifetimeMinutes"];
+        if (string.IsNullOrWhiteSpace(lifetimeMinutes))
+        {
+            TokenLifetime = TimeSpan.FromMinutes(DefaultTokenLifetimeMinutes);
+        }
+        else if (!int.TryParse(lifetimeMinutes, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes)
+                 || minutes <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Configuration value 'Jwt:LifetimeMinutes' must be a positive integer number of minutes. Set it to a whole number greater than zero, for example through the environment variable 'Jwt__LifetimeMinutes'.");
+        }
+        else
+        {
+            TokenLifetime = TimeSpan.FromMinutes(minutes);
+        }
 
         var secret = configuration["Jwt:Key"];
         if (!IsUsableSecret(secret))
@@ -71,6 +97,9 @@ public sealed class JwtSigningKeyProvider : IJwtSigningKeyProvider
 
     /// <inheritdoc />
     public string Audience { get; }
+
+    /// <inheritdoc />
+    public TimeSpan TokenLifetime { get; }
 
     private static bool IsUsableSecret(string? secret)
     {

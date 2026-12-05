@@ -15,6 +15,8 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// <param name="DiscoveredAt">The discovered at parameter.</param>
 /// <param name="LastSeenAt">The last seen at parameter.</param>
 /// <param name="Usability">The usability parameter.</param>
+/// <param name="IntegrityFailure">The integrity failure parameter.</param>
+/// <param name="PendingApprovalSha256">The pending approval sha256 parameter.</param>
 /// <returns>The result.</returns>
 public sealed record PluginSettingsItem(
     string PluginId,
@@ -28,4 +30,6 @@ public sealed record PluginSettingsItem(
     string? Error,
     DateTime DiscoveredAt,
     DateTime LastSeenAt,
-    PluginUsabilityResult? Usability = null);
+    PluginUsabilityResult? Usability = null,
+    string? IntegrityFailure = null,
+    string? PendingApprovalSha256 = null);

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Services.Import.Plugins;
 using Xunit;
 
@@ -324,11 +325,98 @@ public sealed class PluginPackageInstallerTests : PluginDirectoryRegistryTestsBa
         error.Which.Message.Should().Be(PluginUpdateCheckErrors.WorkDirectoryUnavailable);
     }
 
+    /// <summary>
+    /// Install async should reject dot prefixed base name.
+    /// </summary>
+    [Fact]
+    public async Task InstallAsync_ShouldRejectDotPrefixedBaseName()
+    {
+        using var workspace = new TempWorkspace();
+        var incomingPlugin = Directory.CreateDirectory(Path.Combine(workspace.Root, "incoming", ".hidden")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(incomingPlugin, ".hidden.dll"), "assembly");
+        var sut = CreateInstaller(workspace, new SuccessfulPluginManager());
+
+        var act = () => sut.InstallAsync([incomingPlugin], new PluginPackageInstallOptions("v1.0", "src"));
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        Directory.GetDirectories(workspace.PluginRoot).Should().BeEmpty("no target directory may be created for a rejected base name");
+    }
+
+    /// <summary>
+    /// Install async should write manifest and persist hash.
+    /// </summary>
+    [Fact]
+    public async Task InstallAsync_ShouldWriteManifestAndPersistHash()
+    {
+        using var workspace = new TempWorkspace();
+        var incomingPlugin = Directory.CreateDirectory(Path.Combine(workspace.Root, "incoming", "PluginA")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(incomingPlugin, "PluginA.dll"), "replacement");
+        var sut = CreateInstaller(workspace, new SuccessfulPluginManager());
+
+        await sut.InstallAsync([incomingPlugin], new PluginPackageInstallOptions("v1.0", "src"));
+
+        var target = Path.Combine(workspace.PluginRoot, "PluginA@v1.0");
+        var manifestPath = Path.Combine(target, PluginIntegrityVerifier.ManifestFileName);
+        File.Exists(manifestPath).Should().BeTrue("the installer writes a manifest for packages without one");
+        var state = CreateRegistry(workspace).LoadState();
+        var entry = state.Installs.Should().ContainSingle(e => e.DirectoryName == "PluginA@v1.0").Subject;
+        entry.ManifestSha256.Should().MatchRegex("^[0-9a-f]{64}$");
+        entry.ManifestSha256.Should().Be(
+            IntegrityTestHelpers.CreateVerifier(workspace.Root).ComputeFileSha256(manifestPath));
+    }
+
+    /// <summary>
+    /// Install async should not lose a state update committed while the installer worked
+    /// with its pre-install snapshot — the install commit applies its mutations on a
+    /// freshly loaded state instead of saving the stale snapshot back wholesale.
+    /// </summary>
+    [Fact]
+    public async Task InstallAsync_ShouldNotLoseStateUpdateCommittedDuringInstall()
+    {
+        using var workspace = new TempWorkspace();
+        var incomingPlugin = Directory.CreateDirectory(Path.Combine(workspace.Root, "incoming", "PluginA")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(incomingPlugin, "PluginA.dll"), "replacement");
+        var registry = CreateRegistry(workspace);
+        var injectingRegistry = new ConcurrentUpdateRegistry(registry);
+        var sut = CreateInstaller(workspace, new SuccessfulPluginManager(), injectingRegistry);
+
+        await sut.InstallAsync([incomingPlugin], new PluginPackageInstallOptions("v1.0", "src"));
+
+        var persisted = registry.LoadState();
+        persisted.Installs.Should().ContainSingle(e => e.BaseName == "PluginA" && e.DirectoryName == "PluginA@v1.0");
+        persisted.IntegrityApprovals.Should().ContainSingle(e => e.Name == "Flat.dll",
+            "a state update committed during the install window must survive the install commit");
+    }
+
+    /// <summary>
+    /// Install async should keep verified package manifest.
+    /// </summary>
+    [Fact]
+    public async Task InstallAsync_ShouldKeepVerifiedPackageManifest()
+    {
+        using var workspace = new TempWorkspace();
+        var incomingPlugin = Directory.CreateDirectory(Path.Combine(workspace.Root, "incoming", "PluginA")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(incomingPlugin, "PluginA.dll"), "replacement");
+        var verifier = IntegrityTestHelpers.CreateVerifier(workspace.Root);
+        var packageManifestSha256 = verifier.WriteManifest(incomingPlugin);
+        var packageManifestContent = await File.ReadAllTextAsync(Path.Combine(incomingPlugin, PluginIntegrityVerifier.ManifestFileName));
+        var sut = CreateInstaller(workspace, new SuccessfulPluginManager(), CreateRegistry(workspace), null, verifier);
+
+        await sut.InstallAsync([incomingPlugin], new PluginPackageInstallOptions("v1.0", "src"));
+
+        var manifestPath = Path.Combine(workspace.PluginRoot, "PluginA@v1.0", PluginIntegrityVerifier.ManifestFileName);
+        File.ReadAllText(manifestPath).Should().Be(packageManifestContent,
+            "a manifest shipped with the package is adopted byte-wise instead of regenerated");
+        var state = CreateRegistry(workspace).LoadState();
+        state.Installs.Should().ContainSingle(e =>
+            e.DirectoryName == "PluginA@v1.0" && e.ManifestSha256 == packageManifestSha256);
+    }
+
     private static PluginPackageInstaller CreateInstaller(TempWorkspace workspace, IPluginManager pluginManager, IPluginWorkspaceProvider? workspaceProvider = null)
         => CreateInstaller(workspace, pluginManager, CreateRegistry(workspace), workspaceProvider);
 
-    private static PluginPackageInstaller CreateInstaller(TempWorkspace workspace, IPluginManager pluginManager, IPluginDirectoryRegistry directoryRegistry, IPluginWorkspaceProvider? workspaceProvider = null)
-        => new(new TestHostEnvironment(workspace.Root), pluginManager, directoryRegistry, workspaceProvider ?? new StubWorkspaceProvider(Path.Combine(workspace.Root, "workspace")), NullLogger<PluginPackageInstaller>.Instance);
+    private static PluginPackageInstaller CreateInstaller(TempWorkspace workspace, IPluginManager pluginManager, IPluginDirectoryRegistry directoryRegistry, IPluginWorkspaceProvider? workspaceProvider = null, IPluginIntegrityVerifier? integrityVerifier = null)
+        => new(new TestHostEnvironment(workspace.Root), pluginManager, directoryRegistry, workspaceProvider ?? new StubWorkspaceProvider(Path.Combine(workspace.Root, "workspace")), integrityVerifier ?? IntegrityTestHelpers.CreateVerifier(workspace.Root), NullLogger<PluginPackageInstaller>.Instance);
 
     private sealed class FailingPluginManager : IPluginManager
     {
@@ -371,6 +459,13 @@ public sealed class PluginPackageInstallerTests : PluginDirectoryRegistryTestsBa
             inner.SaveState(state);
         }
 
+        public void UpdateState(Action<PluginInstallState> mutate)
+            => inner.UpdateState(state =>
+            {
+                mutate(state);
+                SavedStates.Add(state);
+            });
+
         public string CreateVersionedDirectoryName(string baseName, string releaseTag) => inner.CreateVersionedDirectoryName(baseName, releaseTag);
 
         public bool TryParseVersionedDirectoryName(string directoryName, out string baseName, out string releaseTag)
@@ -384,5 +479,50 @@ public sealed class PluginPackageInstallerTests : PluginDirectoryRegistryTestsBa
         public void MarkPendingDeletion(PluginInstallState state, string directoryName) => inner.MarkPendingDeletion(state, directoryName);
 
         public void CleanupMarkedDirectories(PluginInstallState state) => inner.CleanupMarkedDirectories(state);
+    }
+
+    private sealed class ConcurrentUpdateRegistry(IPluginDirectoryRegistry inner) : IPluginDirectoryRegistry
+    {
+        private bool _injected;
+
+        public bool IsManagedRoot(string pluginRoot) => inner.IsManagedRoot(pluginRoot);
+
+        public PluginInstallState LoadState() => inner.LoadState();
+
+        public void SaveState(PluginInstallState state) => inner.SaveState(state);
+
+        public void UpdateState(Action<PluginInstallState> mutate) => inner.UpdateState(mutate);
+
+        public string CreateVersionedDirectoryName(string baseName, string releaseTag) => inner.CreateVersionedDirectoryName(baseName, releaseTag);
+
+        public bool TryParseVersionedDirectoryName(string directoryName, out string baseName, out string releaseTag)
+            => inner.TryParseVersionedDirectoryName(directoryName, out baseName, out releaseTag);
+
+        public IReadOnlySet<string> GetExcludedDirectoryNames(string pluginRoot, PluginInstallState state) => inner.GetExcludedDirectoryNames(pluginRoot, state);
+
+        public string? SelectEffectiveDirectory(string baseName, IReadOnlyList<string> directoryNames, PluginInstallState state)
+            => inner.SelectEffectiveDirectory(baseName, directoryNames, state);
+
+        public void MarkPendingDeletion(PluginInstallState state, string directoryName) => inner.MarkPendingDeletion(state, directoryName);
+
+        public void CleanupMarkedDirectories(PluginInstallState state)
+        {
+            // Simulates a concurrent state update committed while the installer works
+            // with its pre-install snapshot inside the replacement window.
+            if (!_injected)
+            {
+                _injected = true;
+                inner.UpdateState(current => current.IntegrityApprovals.Add(new PluginIntegrityApprovalEntry
+                {
+                    Root = "injected",
+                    Name = "Flat.dll",
+                    ManifestSha256 = new string('a', 64),
+                    ApprovedAtUtc = DateTime.UtcNow,
+                    ApprovedBy = "admin"
+                }));
+            }
+
+            inner.CleanupMarkedDirectories(state);
+        }
     }
 }

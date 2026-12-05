@@ -1,6 +1,5 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @inject ApiClient Api
-@inject AuthenticationStateProvider AuthStateProvider
 @inject IStringLocalizer<UiStrings> Localizer
 
 <div class="p-3">
@@ -39,6 +38,9 @@
 </div>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private bool includeImages = false;
     private bool includePDFs = false;
     private bool isBusy;
@@ -49,8 +51,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var auth = await AuthStateProvider.GetAuthenticationStateAsync().ConfigureAwait(false);
-        isAdmin = auth.User?.IsInRole("Admin") ?? false;
+        var auth = AuthStateTask is null ? null : await AuthStateTask;
+        isAdmin = auth?.User?.IsInRole("Admin") ?? false;
     }
 
     private async Task ExportOwnAsync()

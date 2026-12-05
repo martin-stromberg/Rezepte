@@ -26,6 +26,13 @@ public interface IPluginDirectoryRegistry
     void SaveState(PluginInstallState state);
 
     /// <summary>
+    /// Loads the install state, applies <paramref name="mutate"/> and persists the result —
+    /// all under the registry lock, so concurrent mutations cannot lose each other's changes.
+    /// </summary>
+    /// <param name="mutate">The mutation applied to the loaded state before it is saved.</param>
+    void UpdateState(Action<PluginInstallState> mutate);
+
+    /// <summary>
     /// Creates the versioned directory name <c>&lt;baseName&gt;@&lt;releaseTag&gt;</c>; invalid file name
     /// characters and <c>@</c> inside the release tag are replaced by <c>-</c>.
     /// </summary>

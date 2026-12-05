@@ -6,8 +6,9 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// <param name="Id">The id parameter.</param>
 /// <param name="Name">The name parameter.</param>
 /// <param name="DownloadUrl">The download url parameter.</param>
+/// <param name="Digest">The digest parameter.</param>
 /// <returns>The result.</returns>
-public sealed record GitHubReleaseAsset(long Id, string Name, string DownloadUrl);
+public sealed record GitHubReleaseAsset(long Id, string Name, string DownloadUrl, string? Digest = null);
 
 /// <summary>
 /// gits the hub release info.

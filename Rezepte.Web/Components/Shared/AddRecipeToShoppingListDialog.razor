@@ -2,7 +2,6 @@
 @using System.Security.Claims
 @using Rezepte.Web.Services
 @inject IShoppingListService ShoppingListService
-@inject AuthenticationStateProvider AuthStateProvider
 @inject IStringLocalizer<UiStrings> Localizer
 
 @if (Show)
@@ -92,6 +91,9 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnAdded { get; set; }
 
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private readonly HashSet<string> selectedIngredientIds = new();
     private List<ShoppingListRecipeIngredientGroup> ingredientGroups = new();
     private bool isLoading;
@@ -119,8 +121,8 @@
         message = null;
         selectedIngredientIds.Clear();
 
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var authState = AuthStateTask is null ? null : await AuthStateTask;
+        userId = authState?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         ingredientGroups = string.IsNullOrWhiteSpace(userId)
             ? new List<ShoppingListRecipeIngredientGroup>()
             : await ShoppingListService.GetRecipeIngredientGroupsAsync(userId, RecipeId, CancellationToken.None);

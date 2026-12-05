@@ -69,6 +69,20 @@ public sealed class PluginDirectoryRegistry(IHostEnvironment environment, ILogge
     }
 
     /// <inheritdoc />
+    public void UpdateState(Action<PluginInstallState> mutate)
+    {
+        ArgumentNullException.ThrowIfNull(mutate);
+        lock (_stateLock)
+        {
+            // Read-modify-write under one lock section: two parallel mutations otherwise
+            // load the same snapshot and the later save silently drops the earlier change.
+            var state = LoadState();
+            mutate(state);
+            SaveState(state);
+        }
+    }
+
+    /// <inheritdoc />
     public string CreateVersionedDirectoryName(string baseName, string releaseTag)
     {
         if (string.IsNullOrWhiteSpace(baseName))
@@ -132,6 +146,14 @@ public sealed class PluginDirectoryRegistry(IHostEnvironment environment, ILogge
         {
             if (string.IsNullOrEmpty(directoryName))
             {
+                continue;
+            }
+
+            // Dot-prefixed directories (e.g. ".work") are infrastructure or hidden
+            // directories, never plugin artifacts; exclude them at enumeration level.
+            if (directoryName.StartsWith('.'))
+            {
+                excluded.Add(directoryName);
                 continue;
             }
 
@@ -209,12 +231,14 @@ public sealed class PluginDirectoryRegistry(IHostEnvironment environment, ILogge
     public void CleanupMarkedDirectories(PluginInstallState state)
     {
         ArgumentNullException.ThrowIfNull(state);
+        HashSet<string> processed;
+        List<string> remaining;
         lock (_stateLock)
         {
             var registeredNames = state.Installs
                 .Select(e => e.DirectoryName)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var remaining = new List<string>();
+            remaining = [];
             foreach (var directoryName in state.PendingDeletes)
             {
                 if (registeredNames.Contains(directoryName))
@@ -245,11 +269,26 @@ public sealed class PluginDirectoryRegistry(IHostEnvironment environment, ILogge
                 }
             }
 
+            var remainingSet = remaining.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            processed = state.PendingDeletes
+                .Where(name => !remainingSet.Contains(name))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             state.PendingDeletes.Clear();
             state.PendingDeletes.AddRange(remaining);
         }
 
-        SaveState(state);
+        // Persist only the pending-delete delta on a freshly loaded state: writing the
+        // caller's snapshot back wholesale would silently drop changes a concurrent
+        // UpdateState committed while the deletion ran (e.g. an integrity approval or
+        // a newly marked pending deletion).
+        UpdateState(current =>
+        {
+            current.PendingDeletes.RemoveAll(processed.Contains);
+            foreach (var name in remaining)
+            {
+                MarkPendingDeletion(current, name);
+            }
+        });
     }
 
     private bool TryGetPendingDeletionPath(string directoryName, out string path)

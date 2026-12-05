@@ -6,7 +6,6 @@
 @using System.Security.Claims
 @inject ApiClient Client
 @inject IRecipeService RecipeService
-@inject AuthenticationStateProvider AuthStateProvider
 @inject ILogger<Rezepte.Web.Components.Shared.CalendarEventDialog> Logger
 @inject IStringLocalizer<UiStrings> Localizer
 
@@ -266,6 +265,9 @@ else
     // Wenn true, zeigt die Komponente sich als zentriertes Overlay
     [Parameter] public bool Modal { get; set; } = false;
 
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private FormModel form = new();
     private Dictionary<WeekDays, bool> bindWeekDays = Enum.GetValues(typeof(WeekDays)).Cast<WeekDays>().Where(w => w != WeekDays.None).ToDictionary(w => (WeekDays)w, _ => false);
 
@@ -439,7 +441,6 @@ else
         recipeSearchQuery = string.Empty;
         recipeResults = null;
         recipeSearchFailed = false;
-        StateHasChanged();
 
         _ = InvokeAsync(async () =>
         {
@@ -505,8 +506,8 @@ else
         await InvokeAsync(StateHasChanged);
         try
         {
-            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-            var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var authState = AuthStateTask is null ? null : await AuthStateTask;
+            var userId = authState?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId))
             {
                 recipeResults = new List<RecipeSearchResultDto>();

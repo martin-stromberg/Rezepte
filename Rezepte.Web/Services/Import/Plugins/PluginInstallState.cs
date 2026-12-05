@@ -19,6 +19,11 @@ public sealed class PluginInstallState
     /// Gets or sets the directory names marked for deletion that could not be removed yet.
     /// </summary>
     public List<string> PendingDeletes { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the administrator-approved manifest hashes for manifest-less artifacts.
+    /// </summary>
+    public List<PluginIntegrityApprovalEntry> IntegrityApprovals { get; set; } = [];
 }
 
 /// <summary>
@@ -45,4 +50,9 @@ public sealed class PluginInstallEntry
     /// Gets or sets the plugin source identifier the installation belongs to, or <c>null</c>.
     /// </summary>
     public string? SourceKey { get; set; }
+
+    /// <summary>
+    /// Gets or sets the SHA-256 hash of the installed <c>plugin-manifest.json</c>, or <c>null</c>.
+    /// </summary>
+    public string? ManifestSha256 { get; set; }
 }

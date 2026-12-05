@@ -135,6 +135,43 @@ public sealed class PluginSettingsAppFixture : RezepteAppFixture
     }
 
     /// <summary>
+    /// Inserts a <c>PluginSettings</c> row for a plugin that was loaded in Audit mode despite
+    /// a failed integrity verification (<c>Loaded</c> status plus an
+    /// <c>IntegrityFailure</c> kind), so the plugin table renders the localized warning
+    /// state instead of a raw verifier error.
+    /// </summary>
+    /// <param name="pluginId">The plugin id to seed; must be unique within the test database.</param>
+    /// <param name="displayName">The display name rendered in the plugin row.</param>
+    /// <param name="integrityFailure">The <see cref="PluginIntegrityKind"/> failure kind.</param>
+    /// <returns>A task that represents the asynchronous seed operation.</returns>
+    public async Task SeedAuditLoadedPluginAsync(string pluginId, string displayName, string integrityFailure)
+    {
+        await using var connection = await OpenDatabaseConnectionAsync();
+
+        var now = UtcTimestamp();
+        await using var insert = connection.CreateCommand();
+        insert.CommandText = """
+            INSERT INTO PluginSettings
+                (PluginId, DisplayName, Description, AssemblyName, TypeName, Enabled,
+                 OrderIndex, Status, Error, DiscoveredAt, LastSeenAt,
+                 IntegrityFailure, IntegrityArtifactPath, IntegrityManifestSha256)
+            VALUES
+                ($pluginId, $displayName, NULL, $assemblyName, $typeName, 1,
+                 COALESCE((SELECT MAX(OrderIndex) FROM PluginSettings), -1) + 1,
+                 $status, NULL, $now, $now,
+                 $integrityFailure, NULL, NULL)
+            """;
+        insert.Parameters.AddWithValue("$pluginId", pluginId);
+        insert.Parameters.AddWithValue("$displayName", displayName);
+        insert.Parameters.AddWithValue("$assemblyName", $"{pluginId}.dll");
+        insert.Parameters.AddWithValue("$typeName", $"{pluginId}.Handler");
+        insert.Parameters.AddWithValue("$status", PluginStatus.Loaded);
+        insert.Parameters.AddWithValue("$integrityFailure", integrityFailure);
+        insert.Parameters.AddWithValue("$now", now);
+        await insert.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
     /// Opens a connection to the SQLite database of the currently running application process.
     /// </summary>
     /// <returns>A task that resolves to the opened database connection.</returns>

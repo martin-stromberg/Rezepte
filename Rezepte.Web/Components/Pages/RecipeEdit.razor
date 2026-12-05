@@ -10,7 +10,6 @@
 @inject NavigationManager Nav
 @inject ApiClient Api
 @inject IRecipeService RecipeService
-@inject AuthenticationStateProvider AuthStateProvider
 @inject IJSRuntime JS
 @inject ILogger<Rezepte.Web.Components.Pages.RecipeEdit> Logger
 @inject IStringLocalizer<UiStrings> Localizer
@@ -192,6 +191,9 @@ else
 @code {
     [Parameter] public string? Id { get; set; }
     [Parameter] [SupplyParameterFromQuery] public string? CookbookId { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
 
     private bool IsNew => string.IsNullOrWhiteSpace(Id);
     private string CancelHref => IsNew
@@ -377,7 +379,19 @@ else
         }
 
         // Bestätigungsabfrage vor dem Löschen
-        var ok = await JS.InvokeAsync<bool>("confirm", "Soll das Rezept komplett gelöscht werden?. Diese Aktion kann nicht rückgängig gemacht werden.");
+        var ok = false;
+        try
+        {
+            ok = await JS.InvokeAsync<bool>("confirm", "Soll das Rezept komplett gelöscht werden?. Diese Aktion kann nicht rückgängig gemacht werden.");
+        }
+        catch (JSDisconnectedException)
+        {
+            // circuit is already gone; there is no client left to confirm on — do not delete
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The delete confirmation for recipe {RecipeId} could not be shown", Id);
+        }
         if (!ok) return;
 
         isBusy = true;
@@ -403,7 +417,6 @@ else
     private void ShowImagesOverlay()
     {
         showImagesOverlay = true;
-        StateHasChanged();
     }
 
     private void CloseImagesOverlay()
@@ -437,8 +450,8 @@ else
                 return;
             }
 
-            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-            var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var authState = AuthStateTask is null ? null : await AuthStateTask;
+            var userId = authState?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return;
 
             // Direct service call instead of an HTTP self-call to stay robust on
@@ -459,8 +472,8 @@ else
     {
         try
         {
-            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-            var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var authState = AuthStateTask is null ? null : await AuthStateTask;
+            var userId = authState?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userId)) return null;
 
             var recipe = await RecipeService.GetByIdAsync(userId, recipeId, CancellationToken.None);

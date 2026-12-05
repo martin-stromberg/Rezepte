@@ -6,11 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsAsErrors>CS1591</WarningsAsErrors>
-    <!-- Blazor best-practice analyzers introduced with the .NET 11 SDK flag pre-existing
-         component patterns; suppressed to keep the platform migration free of functional changes.
-         Follow-up to fix or scope the suppression to the legacy call sites:
-         https://github.com/martin-stromberg/Rezepte/issues/234 -->
-    <NoWarn>$(NoWarn);BL0010;BL0012;BL0013;BL0016</NoWarn>
     <ExternalImportPluginsPath>$(MSBuildProjectDirectory)\..\external\rezepte-import-plugins-private\artifacts\plugins</ExternalImportPluginsPath>
   </PropertyGroup>
 
@@ -101,6 +96,118 @@
     </ItemGroup>
     <Copy SourceFiles="@(ImportPluginPublishOutput)" DestinationFiles="@(ImportPluginPublishOutput->'$(PublishDir)plugins\%(PluginName)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ExternalImportPluginPublishOutput)" DestinationFiles="@(ExternalImportPluginPublishOutput->'$(PublishDir)plugins\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Writes plugin-manifest.json (SHA-256 manifest, canonical layout — the same layout the
+       PluginIntegrityVerifier produces and verifies) into each plugin directory below the
+       copied plugins root. Enumeration and hashing happen inside the task because MSBuild
+       caches wildcard results and would not see the files the copy target just created.
+       A single AfterTargets hook cannot serve both copy paths because a target runs only
+       once per build, so each copy target has its own manifest target. -->
+  <UsingTask TaskName="WritePluginManifests" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <PluginRoot ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var root = System.IO.Path.GetFullPath(PluginRoot).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+        if (!System.IO.Directory.Exists(root))
+        {
+            Log.LogMessage(Microsoft.Build.Framework.MessageImportance.Low, "Plugin root {0} does not exist; no manifests generated.", root);
+            return true;
+        }
+
+        // Escapes exactly like JsonSerializer (default JavaScriptEncoder): the five short
+        // escapes and \\, plus the encoder blocklist (' " + & < > `), all control
+        // characters and every non-ASCII code unit as uppercase \uXXXX. '"' is emitted
+        // as \u0022 — the encoder does not use the short \" escape.
+        string Escape(string value)
+        {
+            var sb = new System.Text.StringBuilder("\"");
+            foreach (var c in value)
+            {
+                if (c == '\\') { sb.Append("\\\\"); }
+                else if (c == '"') { sb.Append("\\u0022"); }
+                else if (c == '\b') { sb.Append("\\b"); }
+                else if (c == '\f') { sb.Append("\\f"); }
+                else if (c == '\n') { sb.Append("\\n"); }
+                else if (c == '\r') { sb.Append("\\r"); }
+                else if (c == '\t') { sb.Append("\\t"); }
+                else if (c < ' ' || c > '~' || c == '\'' || c == '+' || c == '&' || c == '<' || c == '>' || c == '`') { sb.Append("\\u").Append(((int)c).ToString("X4")); }
+                else { sb.Append(c); }
+            }
+            sb.Append('"');
+            return sb.ToString();
+        }
+
+        var pluginDirectories = new System.Collections.Generic.List<string>(System.IO.Directory.EnumerateDirectories(root));
+        pluginDirectories.Sort(System.StringComparer.Ordinal);
+        foreach (var pluginDirectory in pluginDirectories)
+        {
+            var manifestPath = System.IO.Path.Combine(pluginDirectory, "plugin-manifest.json");
+            var prefixLength = pluginDirectory.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar).Length + 1;
+            var files = new System.Collections.Generic.List<string>();
+            foreach (var file in System.IO.Directory.EnumerateFiles(pluginDirectory, "*", System.IO.SearchOption.AllDirectories))
+            {
+                if (string.Equals(System.IO.Path.GetFileName(file), "plugin-manifest.json", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                files.Add(file);
+            }
+
+            files.Sort((x, y) => System.StringComparer.Ordinal.Compare(
+                x.Substring(prefixLength).Replace('\\', '/'),
+                y.Substring(prefixLength).Replace('\\', '/')));
+
+            var builder = new System.Text.StringBuilder();
+            builder.Append("{\n  \"formatVersion\": 1,\n  \"files\": [");
+            if (files.Count == 0)
+            {
+                builder.Append(" ]\n}\n");
+            }
+            else
+            {
+                builder.Append('\n');
+                for (var i = 0; i < files.Count; i++)
+                {
+                    var relative = files[i].Substring(prefixLength).Replace('\\', '/');
+                    byte[] hashBytes;
+                    using (var stream = System.IO.File.OpenRead(files[i]))
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                    {
+                        hashBytes = sha.ComputeHash(stream);
+                    }
+
+                    var hashBuilder = new System.Text.StringBuilder(hashBytes.Length * 2);
+                    foreach (var b in hashBytes)
+                    {
+                        hashBuilder.Append(b.ToString("x2"));
+                    }
+
+                    var hash = hashBuilder.ToString();
+
+                    builder.Append("    { \"path\": ").Append(Escape(relative)).Append(", \"sha256\": ").Append(Escape(hash)).Append(" }");
+                    builder.Append(i == files.Count - 1 ? "\n" : ",\n");
+                }
+                builder.Append("  ]\n}\n");
+            }
+
+            System.IO.File.WriteAllText(manifestPath, builder.ToString(), new System.Text.UTF8Encoding(false));
+        }
+
+        Log.LogMessage(Microsoft.Build.Framework.MessageImportance.Low, "Generated plugin manifests for {0} directorie(s) below {1}", pluginDirectories.Count, root);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateImportPluginManifests" AfterTargets="CopyImportPluginsToOutput" Condition="Exists('$(OutputPath)plugins')">
+    <WritePluginManifests PluginRoot="$(OutputPath)plugins" />
+  </Target>
+
+  <Target Name="GenerateImportPluginManifestsForPublish" AfterTargets="CopyImportPluginsToPublish" Condition="Exists('$(PublishDir)plugins')">
+    <WritePluginManifests PluginRoot="$(PublishDir)plugins" />
   </Target>
 
 </Project>

@@ -42,6 +42,7 @@ public static class ServiceCollectionExtensions
         services.Configure<ImageOptions>(configuration.GetSection("Images"));
         services.Configure<AIOptions>(configuration.GetSection("AI"));
         services.Configure<PluginUpdateOptions>(configuration.GetSection("PluginUpdates"));
+        services.Configure<PluginIntegrityOptions>(configuration.GetSection("PluginIntegrity"));
         services.Configure<UpdateBackupOptions>(configuration.GetSection("UpdateBackups"));
         services.Configure<ApplicationUpdateOptions>(configuration.GetSection("ApplicationUpdates"));
         services.Configure<GoogleCredentialsOptions>(configuration.GetSection("GoogleCredentials"));
@@ -140,6 +141,11 @@ public static class ServiceCollectionExtensions
             });
 
         services.AddAuthorization();
+        // Supply Task<AuthenticationState> as a DI cascading value so interactive
+        // Server circuits receive it across the render-mode boundary; the
+        // <CascadingAuthenticationState> wrapper in App.razor only covers the
+        // static SSR tree.
+        services.AddCascadingAuthenticationState();
 
         // Infrastructure
         services.AddMemoryCache();
@@ -204,6 +210,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportedRecipePersister, ImportedRecipePersister>();
         services.AddSingleton<IPluginManager, PluginManager>();
         services.AddSingleton<IPluginDirectoryRegistry, PluginDirectoryRegistry>();
+        services.AddSingleton<IPluginIntegrityVerifier, PluginIntegrityVerifier>();
         services.AddSingleton<IPluginWorkspaceProvider, PluginWorkspaceProvider>();
         services.AddHostedService<PluginStartupService>();
         services.AddHostedService<PluginUpdateHostedService>();
