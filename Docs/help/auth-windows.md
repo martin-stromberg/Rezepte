@@ -23,7 +23,7 @@ Zwei Aufrufer ohne Cascading-Zugriff nutzen `GetAuthenticationStateAsync()` weit
 ## Relevante Dateien
 
 - `Rezepte.Web/Services/CircuitAuthHandler.cs` — `DelegatingHandler`, der `Authorization: Bearer <token>` an jede API-Anfrage anhängt
-- `Rezepte.Web/Security/JwtSigningKeyProvider.cs` — löst `Jwt:Key`/`Jwt:Issuer`/`Jwt:Audience` auf und leitet den Signaturschlüssel für die API-Tokens ab
+- `Rezepte.Web/Security/JwtSigningKeyProvider.cs` — löst `Jwt:Key`/`Jwt:Issuer`/`Jwt:Audience`/`Jwt:LifetimeMinutes` auf und leitet den Signaturschlüssel für die API-Tokens ab; `Jwt:LifetimeMinutes` bestimmt die Lebensdauer ausgestellter Tokens (`exp`-Claim und Cache-TTL, Standard: 480 Minuten)
 - `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs` — Registrierung des scoped `ApiClient` mit `CircuitAuthHandler` sowie `AddCascadingAuthenticationState()`
 - `Rezepte.Web/Components/App.razor` — `<CascadingAuthenticationState>`-Wrapper um den Routing-Baum
 - `Rezepte.Web/Services/ApiClient.cs` — typed `HttpClient`, der den Handler nutzt

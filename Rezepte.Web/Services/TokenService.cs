@@ -66,16 +66,17 @@ public class TokenService : ITokenService
         {
             claims.Add(new Claim(ClaimTypes.Role, "Admin"));
         }
+        var lifetime = _signingKeyProvider.TokenLifetime;
         var token = handler.CreateJwtSecurityToken(
             issuer: _signingKeyProvider.Issuer,
             audience: _signingKeyProvider.Audience,
             subject: new ClaimsIdentity(claims),
             notBefore: DateTime.UtcNow,
-            expires: DateTime.UtcNow.AddHours(8),
+            expires: DateTime.UtcNow.Add(lifetime),
             issuedAt: DateTime.UtcNow,
             signingCredentials: creds);
         var jwt = handler.WriteToken(token);
-        _cache.Set(TokenKey(userId), jwt, TimeSpan.FromHours(8));
+        _cache.Set(TokenKey(userId), jwt, lifetime);
         return jwt;
     }
 

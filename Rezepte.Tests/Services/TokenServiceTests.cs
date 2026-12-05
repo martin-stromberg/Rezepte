@@ -18,10 +18,16 @@ public class TokenServiceTests
 {
     private const string ConfiguredKey = "unit-test-signing-secret-0123456789";
 
-    private static TokenService CreateSut(out IMemoryCache cache, string key = ConfiguredKey)
+    private static TokenService CreateSut(
+        out IMemoryCache cache,
+        string key = ConfiguredKey,
+        TimeSpan? lifetime = null,
+        TestClock? clock = null)
     {
-        cache = new MemoryCache(new MemoryCacheOptions());
-        return new TokenService(cache, new StubJwtSigningKeyProvider(key));
+        cache = clock is null
+            ? new MemoryCache(new MemoryCacheOptions())
+            : new MemoryCache(new MemoryCacheOptions { Clock = clock });
+        return new TokenService(cache, new StubJwtSigningKeyProvider(key, lifetime));
     }
 
     private static JwtSecurityToken ReadValidatedToken(string jwt, string signingKey)
@@ -60,7 +66,9 @@ public class TokenServiceTests
         token.Audiences.Should().Contain("rezepte.api");
         token.Claims.Should().Contain(c => c.Type == "nameid" && c.Value == "user-1");
         token.Claims.Should().Contain(c => c.Type == "unique_name" && c.Value == "alice");
-        token.ValidTo.Should().BeCloseTo(DateTime.UtcNow.AddHours(8), TimeSpan.FromMinutes(1));
+        token.ValidTo.Should().BeCloseTo(
+            DateTime.UtcNow.Add(TimeSpan.FromHours(8)),
+            TimeSpan.FromMinutes(1));
     }
 
     /// <summary>
@@ -159,12 +167,44 @@ public class TokenServiceTests
         act.Should().Throw<SecurityTokenException>();
     }
 
-    private sealed class StubJwtSigningKeyProvider(string secret) : IJwtSigningKeyProvider
+    /// <summary>
+    /// Create token should apply the configured lifetime to both the exp claim and the cache TTL.
+    /// </summary>
+    [Fact]
+    public void CreateToken_ShouldUseConfiguredLifetime_ForExpiryAndCache()
+    {
+        var lifetime = TimeSpan.FromMinutes(120);
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var sut = CreateSut(out _, lifetime: lifetime, clock: clock);
+
+        var jwt = sut.CreateToken("user-1", "alice");
+
+        var token = ReadValidatedToken(jwt, ConfiguredKey);
+        token.ValidTo.Should().BeCloseTo(DateTime.UtcNow.Add(lifetime), TimeSpan.FromMinutes(1));
+
+        sut.GetToken("user-1").Should().Be(jwt);
+
+        clock.Advance(lifetime.Add(TimeSpan.FromMinutes(1)));
+
+        sut.GetToken("user-1").Should().BeNull();
+    }
+
+    private sealed class StubJwtSigningKeyProvider(string secret, TimeSpan? tokenLifetime = null) : IJwtSigningKeyProvider
     {
         public byte[] Key { get; } = SHA256.HashData(Encoding.UTF8.GetBytes(secret));
 
         public string Issuer => "rezepte";
 
         public string Audience => "rezepte.api";
+
+        public TimeSpan TokenLifetime { get; }
+            = tokenLifetime ?? TimeSpan.FromHours(8);
+    }
+
+    private sealed class TestClock(DateTimeOffset utcNow) : Microsoft.Extensions.Internal.ISystemClock
+    {
+        public DateTimeOffset UtcNow { get; private set; } = utcNow;
+
+        public void Advance(TimeSpan delta) => UtcNow = UtcNow.Add(delta);
     }
 }
