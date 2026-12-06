@@ -210,4 +210,9 @@
     <WritePluginManifests PluginRoot="$(PublishDir)plugins" />
   </Target>
 
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>Rezepte.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>
