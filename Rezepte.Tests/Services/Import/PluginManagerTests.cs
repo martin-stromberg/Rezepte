@@ -660,7 +660,450 @@ public sealed class PluginManagerTests
         results["throwing-usability-plugin"].Issues.Should().ContainSingle();
     }
 
-    private static ServiceProvider CreateServices(string contentRoot, out PluginManager manager)
+    /// <summary>
+    /// Initialize async should mark plugin as integrity failed when manifest missing.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldMarkPluginAsIntegrityFailed_WhenManifestMissing()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture")).FullName;
+        workspace.CopyFixturePlugin(pluginFolder);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var failed = await db.PluginSettings.FindAsync("integrityfailed:Rezepte.Tests.PluginFixture");
+        failed.Should().NotBeNull();
+        failed!.Status.Should().Be(PluginStatus.IntegrityFailed);
+        failed.IntegrityFailure.Should().Be(PluginIntegrityKind.MissingManifest);
+        failed.IntegrityArtifactPath.Should().Be(pluginFolder);
+        failed.IntegrityManifestSha256.Should().MatchRegex("^[0-9a-f]{64}$");
+        (await db.PluginSettings.FindAsync("external-test-plugin")).Should().BeNull("a failed artifact must not produce a loadable plugin entry");
+        var handlers = await sut.GetActiveHandlersAsync(scope.ServiceProvider);
+        handlers.Should().BeEmpty("a failed artifact must not produce import handlers");
+    }
+
+    /// <summary>
+    /// Initialize async should mark plugin as integrity failed when file tampered.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldMarkPluginAsIntegrityFailed_WhenFileTampered()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture")).FullName;
+        workspace.CopyFixturePlugin(pluginFolder);
+        workspace.WriteManifestFor(pluginFolder);
+        await File.AppendAllTextAsync(Path.Combine(pluginFolder, "Rezepte.Tests.PluginFixture.dll"), "tampered");
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var failed = await db.PluginSettings.FindAsync("integrityfailed:Rezepte.Tests.PluginFixture");
+        failed.Should().NotBeNull();
+        failed!.Status.Should().Be(PluginStatus.IntegrityFailed);
+        failed.IntegrityFailure.Should().Be(PluginIntegrityKind.HashMismatch);
+        (await db.PluginSettings.FindAsync("external-test-plugin")).Should().BeNull();
+    }
+
+    /// <summary>
+    /// Initialize async should load plugin when manifest matches.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldLoadPlugin_WhenManifestMatches()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture")).FullName;
+        workspace.CopyFixturePlugin(pluginFolder);
+        workspace.WriteManifestFor(pluginFolder);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
+        plugin.Should().NotBeNull();
+        plugin!.Status.Should().Be(PluginStatus.Loaded);
+        plugin.IntegrityFailure.Should().BeNull();
+    }
+
+    /// <summary>
+    /// Initialize async should load approved plugin when artifact approved.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldLoadApprovedPlugin_WhenArtifactApproved()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture")).FullName;
+        workspace.CopyFixturePlugin(pluginFolder);
+        IntegrityTestHelpers.CreateVerifier(workspace.ContentRoot).ApproveArtifact(pluginFolder, "admin");
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
+        plugin.Should().NotBeNull();
+        plugin!.Status.Should().Be(PluginStatus.Loaded);
+    }
+
+    /// <summary>
+    /// Initialize async should load with warning in audit mode.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldLoadWithWarning_InAuditMode()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture")).FullName;
+        workspace.CopyFixturePlugin(pluginFolder);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Audit).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
+        plugin.Should().NotBeNull();
+        plugin!.Status.Should().Be(PluginStatus.Loaded, "audit mode loads despite verification failure");
+        plugin.IntegrityFailure.Should().Be(PluginIntegrityKind.MissingManifest,
+            "the audit failure kind is surfaced on the plugin entry for a localized warning");
+        plugin.Error.Should().BeNull(
+            "the raw verifier text is not written to the entry — the UI localizes the failure kind");
+    }
+
+    /// <summary>
+    /// Initialize async should reject flat dll without sidecar.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldRejectFlatDll_WithoutSidecar()
+    {
+        using var workspace = PluginWorkspace.Create();
+        workspace.CopyFixturePlugin(workspace.PluginRoot);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var failed = await db.PluginSettings.FindAsync("integrityfailed:Rezepte.Tests.PluginFixture");
+        failed.Should().NotBeNull();
+        failed!.Status.Should().Be(PluginStatus.IntegrityFailed);
+        failed.IntegrityFailure.Should().Be(PluginIntegrityKind.MissingManifest);
+        (await db.PluginSettings.FindAsync("external-test-plugin")).Should().BeNull();
+    }
+
+    /// <summary>
+    /// Initialize async should load flat dll with valid sidecar.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldLoadFlatDll_WithValidSidecar()
+    {
+        using var workspace = PluginWorkspace.Create();
+        workspace.CopyFixturePlugin(workspace.PluginRoot);
+        workspace.WriteFlatSidecarFor(Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture.dll"));
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
+        plugin.Should().NotBeNull();
+        plugin!.Status.Should().Be(PluginStatus.Loaded);
+    }
+
+    /// <summary>
+    /// Initialize async should ignore flat known dependency assembly when integrity enforced.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldIgnoreFlatKnownDependencyAssembly_WhenIntegrityEnforced()
+    {
+        using var workspace = PluginWorkspace.Create();
+        workspace.CopyOutputAssembly("Rezepte.Import.Abstractions.dll", workspace.PluginRoot);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var entries = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+        entries.Should().NotContain(id => id.Contains("Abstractions", StringComparison.Ordinal),
+            "the contract assembly is dropped before integrity verification produces an entry");
+    }
+
+    /// <summary>
+    /// Initialize async should ignore directory containing only known dependency assembly when integrity enforced.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldIgnoreDirectoryContainingOnlyKnownDependencyAssembly_WhenIntegrityEnforced()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "ContractOnly")).FullName;
+        workspace.CopyOutputAssembly("Rezepte.Import.Abstractions.dll", pluginFolder);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var entries = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+        entries.Should().NotContain(id => id.Contains("ContractOnly", StringComparison.Ordinal)
+            || id.Contains("Abstractions", StringComparison.Ordinal),
+            "a directory whose only candidate is the contract assembly produces no entry");
+    }
+
+    /// <summary>
+    /// Initialize async should ignore work directory when integrity enforced.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldIgnoreWorkDirectory_WhenIntegrityEnforced()
+    {
+        using var workspace = PluginWorkspace.Create();
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+
+        await sut.InitializeAsync();
+        var baselineIds = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+
+        var workDirectory = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, ".work")).FullName;
+        workspace.CopyFixturePlugin(workDirectory);
+
+        await sut.InitializeAsync();
+
+        var withWorkIds = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+        withWorkIds.Should().BeEquivalentTo(baselineIds, "assemblies directly below .work must produce no entry under enforced integrity");
+    }
+
+    /// <summary>
+    /// Initialize async should ignore arbitrary dot directory when integrity enforced.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldIgnoreArbitraryDotDirectory_WhenIntegrityEnforced()
+    {
+        using var workspace = PluginWorkspace.Create();
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+
+        await sut.InitializeAsync();
+        var baselineIds = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+
+        var hiddenDirectory = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, ".hidden")).FullName;
+        workspace.CopyFixturePlugin(hiddenDirectory);
+
+        await sut.InitializeAsync();
+
+        var withHiddenIds = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+        withHiddenIds.Should().BeEquivalentTo(baselineIds, "dot-prefixed directories are no plugin locations and are not enumerated");
+    }
+
+    /// <summary>
+    /// Initialize async should clear the integrity fields when a previously failed
+    /// integrityfailed entry turns missing after its artifact was approved.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldClearIntegrityFields_WhenApprovedEntryTurnsMissing()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture")).FullName;
+        workspace.CopyFixturePlugin(pluginFolder);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+
+        await sut.InitializeAsync();
+        var failed = await db.PluginSettings.FindAsync("integrityfailed:Rezepte.Tests.PluginFixture");
+        failed.Should().NotBeNull();
+        failed!.IntegrityFailure.Should().Be(PluginIntegrityKind.MissingManifest);
+
+        IntegrityTestHelpers.CreateVerifier(workspace.ContentRoot).ApproveArtifact(pluginFolder, "admin");
+        await sut.ReloadAsync();
+
+        await db.Entry(failed).ReloadAsync();
+        failed.Status.Should().Be(PluginStatus.Missing,
+            "the integrityfailed entry is no longer discovered once the artifact loads");
+        failed.IntegrityFailure.Should().BeNull("integrity fields are nulled outside the IntegrityFailed status");
+        failed.IntegrityArtifactPath.Should().BeNull();
+        failed.IntegrityManifestSha256.Should().BeNull();
+        var loaded = await db.PluginSettings.FindAsync("external-test-plugin");
+        loaded!.Status.Should().Be(PluginStatus.Loaded);
+    }
+
+    /// <summary>
+    /// Initialize async should ignore a dot directory in the application base directory
+    /// plugins root, not only in the managed content root.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldIgnoreDotDirectory_InApplicationBaseDirectoryRoot()
+    {
+        using var workspace = PluginWorkspace.CreateWithoutPluginRoot();
+        var hiddenDirectory = Directory.CreateDirectory(Path.Combine(
+            AppContext.BaseDirectory,
+            "plugins",
+            $".hidden-{Guid.NewGuid():N}")).FullName;
+
+        try
+        {
+            workspace.CopyFixturePlugin(hiddenDirectory);
+            await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+            await sut.InitializeAsync();
+
+            var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+            var entries = await db.PluginSettings
+                .AsNoTracking()
+                .Select(p => p.PluginId)
+                .ToListAsync();
+            entries.Should().NotContain(id => id.Contains(Path.GetFileName(hiddenDirectory), StringComparison.Ordinal)
+                || id.Contains("external-test-plugin", StringComparison.Ordinal),
+                "dot-prefixed directories are excluded in every plugin root, managed or not");
+        }
+        finally
+        {
+            TempDirectoryCleanup.DeleteBestEffort(hiddenDirectory);
+        }
+    }
+
+    /// <summary>
+    /// Initialize async should ignore candidateless directory when integrity enforced.
+    /// </summary>
+    [Fact]
+    public async Task InitializeAsync_ShouldIgnoreCandidatelessDirectory_WhenIntegrityEnforced()
+    {
+        using var workspace = PluginWorkspace.Create();
+        var emptyDirectory = Directory.CreateDirectory(Path.Combine(workspace.PluginRoot, "NoAssemblies")).FullName;
+        File.WriteAllText(Path.Combine(emptyDirectory, "readme.txt"), "no assemblies here");
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+
+        await sut.InitializeAsync();
+
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var entries = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+        entries.Should().NotContain(id => id.Contains("NoAssemblies", StringComparison.Ordinal),
+            "a directory without assembly candidates produces neither a descriptor nor an integrity failure");
+    }
+
+    /// <summary>
+    /// The plugin load context should reject a resolved dependency path that the verified
+    /// integrity scope does not allow, instead of loading unverified bytes.
+    /// </summary>
+    [Fact]
+    public void LoadContext_ShouldRejectResolvedPathOutsideVerifiedScope()
+    {
+        using var workspace = PluginWorkspace.Create();
+        workspace.CopyFixturePlugin(workspace.PluginRoot);
+        var pluginPath = Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture.dll");
+        // A deps.json next to the plugin steers the resolver to a sibling dependency file —
+        // the integrity scope guard denies it, so resolution must fail instead of loading it.
+        WriteDepsJson(pluginPath, "Dep", "Dep.dll");
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Rezepte.Import.Abstractions.dll"),
+            Path.Combine(workspace.PluginRoot, "Dep.dll"));
+        // The runtime translates exceptions thrown inside a load callback into a generic
+        // FileLoadException, so the recording guard is the observable that proves the
+        // denial happened in our code path.
+        var deniedPaths = new List<string>();
+        var context = CreatePluginLoadContext(
+            pluginPath,
+            path =>
+            {
+                deniedPaths.Add(path);
+                return false;
+            });
+
+        var act = () => context.LoadFromAssemblyName(new System.Reflection.AssemblyName("Dep"));
+
+        act.Should().Throw<FileLoadException>(
+            "a dependency outside the integrity-verified scope must not be loaded");
+        deniedPaths.Should().ContainSingle(p => p.EndsWith("Dep.dll", StringComparison.Ordinal),
+            "the scope guard must inspect the deps.json-resolved path before it is loaded");
+    }
+
+    /// <summary>
+    /// The plugin load context should load a resolved dependency that the verified scope
+    /// allows.
+    /// </summary>
+    [Fact]
+    public void LoadContext_ShouldLoadResolvedPathInsideVerifiedScope()
+    {
+        using var workspace = PluginWorkspace.Create();
+        workspace.CopyFixturePlugin(workspace.PluginRoot);
+        var pluginPath = Path.Combine(workspace.PluginRoot, "Rezepte.Tests.PluginFixture.dll");
+        WriteDepsJson(pluginPath, "FluentAssertions", "FluentAssertions.dll");
+        // The resolved assembly must carry the requested simple name: the runtime validates
+        // the identity of a path-resolved assembly, so a real matching dependency is needed.
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "FluentAssertions.dll"),
+            Path.Combine(workspace.PluginRoot, "FluentAssertions.dll"));
+        var context = CreatePluginLoadContext(pluginPath, _ => true);
+
+        var assembly = context.LoadFromAssemblyName(new System.Reflection.AssemblyName("FluentAssertions"));
+
+        assembly.Should().NotBeNull();
+        assembly.GetName().Name.Should().Be("FluentAssertions");
+    }
+
+    // Writes a minimal deps.json next to the plugin assembly so the
+    // AssemblyDependencyResolver maps the dependency name onto the dependency file inside the
+    // plugin directory — the steering path a manifest-bound deps.json can take in production.
+    private static void WriteDepsJson(string pluginPath, string depName, string depFileName)
+    {
+        var fixtureDepsJson = Path.Combine(
+            AppContext.BaseDirectory,
+            Path.GetFileNameWithoutExtension(pluginPath) + ".deps.json");
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(fixtureDepsJson));
+        var runtimeTarget = document.RootElement.GetProperty("runtimeTarget").GetProperty("name").GetString()!;
+        var pluginName = Path.GetFileNameWithoutExtension(pluginPath);
+        var pluginFileName = Path.GetFileName(pluginPath);
+        File.WriteAllText(
+            Path.ChangeExtension(pluginPath, ".deps.json"),
+            $$"""
+            {
+              "runtimeTarget": { "name": "{{runtimeTarget}}", "signature": "" },
+              "targets": {
+                "{{runtimeTarget}}": {
+                  "{{pluginName}}/1.0.0": {
+                    "dependencies": { "{{depName}}": "1.0.0" },
+                    "runtime": { "{{pluginFileName}}": {} }
+                  },
+                  "{{depName}}/1.0.0": {
+                    "runtime": { "{{depFileName}}": {} }
+                  }
+                }
+              },
+              "libraries": {
+                "{{pluginName}}/1.0.0": { "type": "project", "serviceable": false, "sha512": "" },
+                "{{depName}}/1.0.0": { "type": "project", "serviceable": false, "sha512": "" }
+              }
+            }
+            """);
+    }
+
+    // PluginLoadContext is a private nested type; the test reaches it through reflection so
+    // the resolution guard can be exercised without widening the production surface.
+    private static System.Runtime.Loader.AssemblyLoadContext CreatePluginLoadContext(string pluginPath, Func<string, bool>? isResolvedPathAllowed)
+    {
+        var contextType = typeof(PluginManager).GetNestedType("PluginLoadContext", System.Reflection.BindingFlags.NonPublic)!;
+        return (System.Runtime.Loader.AssemblyLoadContext)Activator.CreateInstance(contextType, pluginPath, false, isResolvedPathAllowed)!;
+    }
+
+    private static ServiceProvider CreateServices(string contentRoot, out PluginManager manager, string integrityMode = PluginIntegrityMode.Disabled)
     {
         var databaseName = Guid.NewGuid().ToString();
         var services = new ServiceCollection();
@@ -675,6 +1118,7 @@ public sealed class PluginManagerTests
             provider.GetRequiredService<IServiceScopeFactory>(),
             environment,
             new PluginDirectoryRegistry(environment, NullLogger<PluginDirectoryRegistry>.Instance),
+            IntegrityTestHelpers.CreateVerifier(contentRoot, integrityMode),
             NullLogger<PluginManager>.Instance);
         return provider;
     }
@@ -743,6 +1187,20 @@ public sealed class PluginManagerTests
             Directory.CreateDirectory(targetDirectory);
             CopyOutputAssembly("Rezepte.Tests.PluginFixture.dll", targetDirectory);
             CopyOutputAssembly("Rezepte.Import.Abstractions.dll", targetDirectory);
+        }
+
+        public string WriteManifestFor(string targetDirectory)
+        {
+            return IntegrityTestHelpers.CreateVerifier(ContentRoot).WriteManifest(targetDirectory);
+        }
+
+        public string WriteFlatSidecarFor(string dllPath)
+        {
+            var hash = IntegrityTestHelpers.CreateVerifier(ContentRoot).ComputeFileSha256(dllPath);
+            var manifest = "{\n  \"formatVersion\": 1,\n  \"files\": [\n    { \"path\": \"" + Path.GetFileName(dllPath) + "\", \"sha256\": \"" + hash + "\" }\n  ]\n}\n";
+            var sidecarPath = dllPath + PluginIntegrityVerifier.SidecarSuffix;
+            File.WriteAllText(sidecarPath, manifest, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            return sidecarPath;
         }
 
         public void Dispose()

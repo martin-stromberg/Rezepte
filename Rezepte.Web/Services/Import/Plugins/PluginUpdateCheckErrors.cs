@@ -51,4 +51,9 @@ public static class PluginUpdateCheckErrors
     /// No temporary work directory could be created for the update check.
     /// </summary>
     public const string WorkDirectoryUnavailable = "A temporary work directory could not be created.";
+
+    /// <summary>
+    /// The downloaded release asset does not match the SHA-256 digest published by GitHub.
+    /// </summary>
+    public const string DigestMismatch = "The downloaded package does not match the release digest.";
 }

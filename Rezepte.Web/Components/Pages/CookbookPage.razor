@@ -1,11 +1,9 @@
 @page "/cookbooks/{Id}"
 @using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Components.Forms
 @rendermode InteractiveServer
 @attribute [Authorize]
 @inject ApiClient Api
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject ILogger<Rezepte.Web.Components.Pages.CookbookPage> Logger
 @inject IStringLocalizer<UiStrings> Localizer
 @using Rezepte.Web.Components.Shared
@@ -130,9 +128,6 @@ else
 {
     <MultiAssignToCookbooksOverlay Show="showMultiAssign" RecipeIds="selectedRecipeIdsList" OnSaved="OnMultiAssignSaved" OnClose="CloseMultiAssign" />
 }
-
-@* Verwende Blazor InputFile (nicht raw input). Position off-screen statt display:none, damit programmatic click funktioniert *@
-<InputFile id="cookbookImportFile" style="position:absolute; left:-9999px; width:0; height:0; overflow:hidden; opacity:0" OnChange="OnImportInputFile" />
 
 @* Import von URL Overlay *@
 @if (showImportUrl)
@@ -265,36 +260,6 @@ else
         }
     }
 
-    private async Task TriggerImportFile()
-    {
-        // trigger hidden InputFile via JS; Input must not use display:none to allow click()
-        await JS.InvokeVoidAsync("eval", "document.getElementById('cookbookImportFile').click()");
-    }
-
-    // OnChange handler for Blazor InputFile
-    private async Task OnImportInputFile(InputFileChangeEventArgs e)
-    {
-        var file = e.File;
-        if (file == null) return;
-        var max = 1024L * 1024L * 500;
-        await using var stream = file.OpenReadStream(max);
-        using var content = new MultipartFormDataContent();
-        var sc = new StreamContent(stream);
-        sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType ?? "application/zip");
-        content.Add(sc, "file", file.Name);
-
-        var res = await Api.Http.PostAsync($"api/cookbooks/{Id}/import", content);
-        if (res.IsSuccessStatusCode)
-        {
-            await LoadRecipesAsync();
-        }
-        else
-        {
-            var body = await res.Content.ReadAsStringAsync();
-            await JS.InvokeVoidAsync("alert", "Import fehlgeschlagen: " + res.StatusCode + " - " + body);
-        }
-    }
-
     private void OpenImportUrlDialog()
     {
         importUrl = string.Empty;
@@ -371,7 +336,6 @@ else
     {
         if (selectedRecipeIds.Count == 0) return;
         showMultiAssign = true;
-        StateHasChanged();
     }
 
     private void CloseMultiAssign()

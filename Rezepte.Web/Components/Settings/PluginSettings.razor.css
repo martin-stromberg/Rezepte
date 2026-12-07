@@ -1,0 +1,26 @@
+.plugin-approve-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    z-index: 1050;
+}
+
+.plugin-approve-overlay {
+    position: fixed;
+    left: 50%;
+    top: 25%;
+    transform: translateX(-50%);
+    max-width: 640px;
+    width: calc(100% - 32px);
+    background: white;
+    padding: 1rem;
+    border-radius: 6px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.2);
+    z-index: 1060;
+}
+
+@media (max-width: 576px) {
+    .plugin-approve-overlay {
+        top: 10%;
+    }
+}

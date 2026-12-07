@@ -25,7 +25,7 @@ public sealed class PluginPackageValidatorTests
             archive.CreateEntry("../evil.dll");
         }
 
-        var sut = new PluginPackageValidator(new FakePluginManager([]), new StubWorkspaceProvider(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
+        var sut = new PluginPackageValidator(new FakePluginManager([]), new StubWorkspaceProvider(workspace.Root), IntegrityTestHelpers.CreateVerifier(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
 
         var result = await sut.ValidateAsync(zipPath);
 
@@ -52,7 +52,7 @@ public sealed class PluginPackageValidatorTests
             new ImportPluginDescriptor("plugin-a", "Plugin A", null, "1.0.0", "PluginA", "PluginA.Handler", typeof(object), 0, PluginStatus.Loaded, null, null),
             new ImportPluginDescriptor("plugin-b", "Plugin B", null, "1.0.0", "PluginB", "PluginB.Handler", typeof(object), 0, PluginStatus.Loaded, null, null)
         };
-        var sut = new PluginPackageValidator(new FakePluginManager(descriptors), new StubWorkspaceProvider(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
+        var sut = new PluginPackageValidator(new FakePluginManager(descriptors), new StubWorkspaceProvider(workspace.Root), IntegrityTestHelpers.CreateVerifier(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
 
         var result = await sut.ValidateAsync(zipPath);
 
@@ -69,7 +69,7 @@ public sealed class PluginPackageValidatorTests
     {
         using var workspace = new TempWorkspace();
         var zipPath = Path.Combine(workspace.Root, "package.zip");
-        var sut = new PluginPackageValidator(new FakePluginManager([]), new ThrowingWorkspaceProvider(new PluginWorkspaceException()), NullLogger<PluginPackageValidator>.Instance);
+        var sut = new PluginPackageValidator(new FakePluginManager([]), new ThrowingWorkspaceProvider(new PluginWorkspaceException()), IntegrityTestHelpers.CreateVerifier(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
 
         var act = () => sut.ValidateAsync(zipPath);
 
@@ -91,7 +91,7 @@ public sealed class PluginPackageValidatorTests
             archive.CreateEntry("PluginA/PluginA.dll");
         }
 
-        var sut = new PluginPackageValidator(new FakePluginManager([]), new StubWorkspaceProvider(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
+        var sut = new PluginPackageValidator(new FakePluginManager([]), new StubWorkspaceProvider(workspace.Root), IntegrityTestHelpers.CreateVerifier(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
         var cancelled = new CancellationToken(canceled: true);
 
         var act = () => sut.ValidateAsync(zipPath, cancelled);
@@ -100,6 +100,52 @@ public sealed class PluginPackageValidatorTests
         var purposeDirectory = Path.Combine(workspace.Root, "rezepte-plugin-package");
         var leftovers = Directory.Exists(purposeDirectory) ? Directory.GetDirectories(purposeDirectory) : [];
         leftovers.Should().BeEmpty("a cancelled validation must not leave an orphaned extraction directory");
+    }
+
+    /// <summary>
+    /// Validate async should fail when package manifest mismatches.
+    /// </summary>
+    [Fact]
+    public async Task ValidateAsync_ShouldFail_WhenPackageManifestMismatches()
+    {
+        using var workspace = new TempWorkspace();
+        var zipPath = Path.Combine(workspace.Root, "package.zip");
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            archive.CreateEntry("PluginA/PluginA.dll");
+            var manifestEntry = archive.CreateEntry("PluginA/plugin-manifest.json");
+            await using var writer = new StreamWriter(manifestEntry.Open());
+            // The manifest lists a hash that cannot match the empty PluginA.dll content.
+            await writer.WriteAsync("{\n  \"formatVersion\": 1,\n  \"files\": [\n    { \"path\": \"PluginA.dll\", \"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\" }\n  ]\n}\n");
+        }
+
+        var sut = new PluginPackageValidator(new FakePluginManager([]), new StubWorkspaceProvider(workspace.Root), IntegrityTestHelpers.CreateVerifier(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
+
+        var result = await sut.ValidateAsync(zipPath);
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().Contain("integrity verification");
+    }
+
+    /// <summary>
+    /// Validate async should reject dot prefixed plugin directory.
+    /// </summary>
+    [Fact]
+    public async Task ValidateAsync_ShouldRejectDotPrefixedPluginDirectory()
+    {
+        using var workspace = new TempWorkspace();
+        var zipPath = Path.Combine(workspace.Root, "package.zip");
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            archive.CreateEntry(".hidden/.hidden.dll");
+        }
+
+        var sut = new PluginPackageValidator(new FakePluginManager([]), new StubWorkspaceProvider(workspace.Root), IntegrityTestHelpers.CreateVerifier(workspace.Root), NullLogger<PluginPackageValidator>.Instance);
+
+        var result = await sut.ValidateAsync(zipPath);
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().Contain("'.hidden'");
     }
 
     private sealed class FakePluginManager(IReadOnlyList<ImportPluginDescriptor> descriptors) : IPluginManager

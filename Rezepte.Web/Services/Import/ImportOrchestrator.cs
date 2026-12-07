@@ -9,6 +9,11 @@ namespace Rezepte.Web.Services.Import;
 /// </summary>
 public sealed class ImportOrchestrator
 {
+    /// <summary>
+    /// Technical error produced when no active import plugin accepts the provided file or URL.
+    /// </summary>
+    public const string NoSuitableImportPluginError = "No suitable import plugin found for this file or URL.";
+
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IPluginManager _pluginManager;
     private readonly ILogger<ImportOrchestrator> _logger;
@@ -256,7 +261,7 @@ public sealed class ImportOrchestrator
                     }
                     else
                     {
-                        session.Result = new ImportResult(false, "No suitable import plugin found for this file or URL.", new List<string>());
+                        session.Result = new ImportResult(false, NoSuitableImportPluginError, new List<string>());
                         session.Status = "No suitable plugin found";
                         session.State = "Failed";
                     }

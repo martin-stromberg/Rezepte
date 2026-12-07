@@ -196,13 +196,52 @@ else
                             {
                                 <div class="small">@plugin.Description</div>
                             }
-                            @if (!string.IsNullOrWhiteSpace(plugin.Error))
+                            @if (plugin.Status == PluginStatus.IntegrityFailed && !string.IsNullOrWhiteSpace(plugin.IntegrityFailure))
+                            {
+                                <div class="small text-danger">@IntegrityFailureText(plugin)</div>
+                                @if (IntegrityFailureHint(plugin) is { } integrityHint)
+                                {
+                                    <div class="small text-muted">@integrityHint</div>
+                                }
+                            }
+                            else if (plugin.Status == PluginStatus.Loaded && !string.IsNullOrWhiteSpace(plugin.IntegrityFailure))
+                            {
+                                <div class="small text-warning">@IntegrityFailureText(plugin)</div>
+                                <div class="small text-muted">@Localizer["PluginIntegrityAuditHint"]</div>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(plugin.Error))
                             {
                                 <div class="small text-danger">@plugin.Error</div>
                             }
+                            @if (plugin.Status == PluginStatus.IntegrityFailed && plugin.IntegrityFailure == PluginIntegrityKind.MissingManifest)
+                            {
+                                @if (!string.IsNullOrWhiteSpace(plugin.PendingApprovalSha256))
+                                {
+                                    <div class="small mt-1">
+                                        <span class="text-muted">@Localizer["PluginIntegrityFingerprint"]</span>
+                                        <code class="d-block text-break">@plugin.PendingApprovalSha256</code>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="small text-muted mt-1">@Localizer["PluginIntegrityFingerprintUnavailable"]</div>
+                                }
+                                <button class="btn btn-outline-warning btn-sm mt-1"
+                                        type="button"
+                                        title="@ApproveButtonTitle(plugin)"
+                                        aria-label="@ApproveButtonTitle(plugin)"
+                                        disabled="@(isSaving || string.IsNullOrWhiteSpace(plugin.PendingApprovalSha256))"
+                                        @onclick="() => BeginApproval(plugin)">
+                                    @Localizer["ApprovePlugin"]
+                                </button>
+                            }
                         </td>
                         <td>
-                            <span class="@StatusClass(plugin.Status)">@plugin.Status</span>
+                            <span class="@StatusClass(plugin.Status)">@StatusText(plugin.Status)</span>
+                            @if (plugin.Status == PluginStatus.Loaded && !string.IsNullOrWhiteSpace(plugin.IntegrityFailure))
+                            {
+                                <span class="badge text-bg-warning ms-1">@Localizer["PluginIntegrityAuditBadge"]</span>
+                            }
                             @if (plugin.Usability is { IsUsable: false } usability)
                             {
                                 <span class="badge text-bg-warning ms-1">@Localizer["NotUsable"]</span>
@@ -247,6 +286,29 @@ else
         </table>
     </div>
     }
+
+    @if (approvalCandidate is not null)
+    {
+        <div class="plugin-approve-backdrop"></div>
+        <div class="plugin-approve-overlay" role="dialog" aria-modal="true" aria-labelledby="plugin-approve-title">
+            <h3 class="h6" id="plugin-approve-title">@Localizer["ApprovePluginTitle"]</h3>
+            <div class="fw-semibold">@approvalCandidate.DisplayName</div>
+            <div class="small text-muted">@approvalCandidate.PluginId</div>
+            <div class="small mt-2">
+                <span class="text-muted">@Localizer["PluginIntegrityFingerprint"]</span>
+                <code class="d-block text-break">@approvalCandidate.PendingApprovalSha256</code>
+            </div>
+            <div class="small text-warning mt-2">@Localizer["ApprovePluginWarning"]</div>
+            @if (!string.IsNullOrWhiteSpace(approvalError))
+            {
+                <div class="alert alert-danger py-2 mt-2 mb-0">@approvalError</div>
+            }
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-warning btn-sm" type="button" disabled="@isSaving" @onclick="ConfirmApprovalAsync">@Localizer["ApprovePluginConfirm"]</button>
+                <button class="btn btn-outline-secondary btn-sm" type="button" disabled="@isSaving" @onclick="CancelApproval">@Localizer["Cancel"]</button>
+            </div>
+        </div>
+    }
 }
 
 @code {
@@ -258,6 +320,8 @@ else
     private string? checkingSourceId;
     private string? message;
     private string messageClass = "alert alert-danger py-2";
+    private PluginSettingsItem? approvalCandidate;
+    private string? approvalError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -399,6 +463,7 @@ else
             PluginUpdateCheckErrors.ValidationFailed => Localizer["PluginCheckValidationFailed"],
             PluginUpdateCheckErrors.RateLimited => Localizer["PluginCheckRateLimited"],
             PluginUpdateCheckErrors.WorkDirectoryUnavailable => Localizer["PluginCheckWorkDirectoryUnavailable"],
+            PluginUpdateCheckErrors.DigestMismatch => Localizer["PluginCheckDigestMismatch"],
             not null => $"{Localizer["PluginCheckFailed"]} ({error})",
             _ => Localizer["PluginCheckFailed"]
         };
@@ -551,6 +616,82 @@ else
         return isSaving ? Localizer["PluginCheckBusyTooltip"] : Localizer["RemovePluginFor", plugin.DisplayName];
     }
 
+    private void BeginApproval(PluginSettingsItem plugin)
+    {
+        if (isSaving
+            || plugin.Status != PluginStatus.IntegrityFailed
+            || plugin.IntegrityFailure != PluginIntegrityKind.MissingManifest
+            || string.IsNullOrWhiteSpace(plugin.PendingApprovalSha256))
+        {
+            return;
+        }
+
+        approvalCandidate = plugin;
+        approvalError = null;
+    }
+
+    private void CancelApproval()
+    {
+        approvalCandidate = null;
+        approvalError = null;
+    }
+
+    private async Task ConfirmApprovalAsync()
+    {
+        var plugin = approvalCandidate;
+        if (plugin is null || isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        message = null;
+        approvalError = null;
+        try
+        {
+            // The displayed fingerprint is sent along so the service can verify the
+            // artifact did not change between display and confirmation.
+            await PluginSettingsService.ApprovePluginIntegrityAsync(plugin.PluginId, plugin.PendingApprovalSha256!);
+            approvalCandidate = null;
+            await LoadAsync();
+
+            // LoadAsync clears the message at its start, so the success message can only be
+            // assigned after the reload. A reload failure sets PluginsLoadFailed itself —
+            // that error must win over the success message and keep the danger styling.
+            if (message is null)
+            {
+                messageClass = "alert alert-success py-2";
+                message = Localizer["PluginApproved"];
+            }
+            else
+            {
+                messageClass = "alert alert-danger py-2";
+            }
+        }
+        catch (Exception ex)
+        {
+            // The overlay stays open, so the failure must be visible inside it — the
+            // page-level alert would be hidden behind the backdrop.
+            approvalError = Localizer["PluginApproveFailed", ex.Message];
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private string ApproveButtonTitle(PluginSettingsItem plugin)
+    {
+        if (isSaving)
+        {
+            return Localizer["PluginCheckBusyTooltip"];
+        }
+
+        return string.IsNullOrWhiteSpace(plugin.PendingApprovalSha256)
+            ? Localizer["ApprovePluginUnavailableTooltip"]
+            : Localizer["ApprovePluginTooltip", plugin.DisplayName];
+    }
+
     private async Task MoveAsync(string pluginId, int direction)
     {
         isSaving = true;
@@ -570,12 +711,40 @@ else
         }
     }
 
+    private string StatusText(string status) => status switch
+    {
+        PluginStatus.Loaded => Localizer["PluginStatusLoaded"].Value,
+        PluginStatus.Missing => Localizer["PluginStatusMissing"].Value,
+        PluginStatus.Incompatible => Localizer["PluginStatusIncompatible"].Value,
+        PluginStatus.LoadFailed => Localizer["PluginStatusLoadFailed"].Value,
+        PluginStatus.RuntimeFailed => Localizer["PluginStatusRuntimeFailed"].Value,
+        PluginStatus.IntegrityFailed => Localizer["PluginStatusIntegrityFailed"].Value,
+        _ => status
+    };
+
+    private string IntegrityFailureText(PluginSettingsItem plugin) => plugin.IntegrityFailure switch
+    {
+        PluginIntegrityKind.MissingManifest => Localizer["PluginIntegrityReasonMissingManifest"].Value,
+        PluginIntegrityKind.HashMismatch => Localizer["PluginIntegrityReasonHashMismatch"].Value,
+        PluginIntegrityKind.UnexpectedFiles => Localizer["PluginIntegrityReasonUnexpectedFiles"].Value,
+        PluginIntegrityKind.InvalidManifest => Localizer["PluginIntegrityReasonInvalidManifest"].Value,
+        _ => plugin.Error ?? Localizer["PluginIntegrityReasonUnknown"].Value
+    };
+
+    private string? IntegrityFailureHint(PluginSettingsItem plugin) => plugin.IntegrityFailure switch
+    {
+        PluginIntegrityKind.MissingManifest => Localizer["PluginIntegrityHintApprove"].Value,
+        PluginIntegrityKind.HashMismatch or PluginIntegrityKind.UnexpectedFiles or PluginIntegrityKind.InvalidManifest => Localizer["PluginIntegrityHintReinstall"].Value,
+        _ => null
+    };
+
     private static string StatusClass(string status) => status switch
     {
         PluginStatus.Loaded => "badge text-bg-success",
         PluginStatus.Missing => "badge text-bg-warning",
         PluginStatus.Incompatible => "badge text-bg-danger",
         PluginStatus.LoadFailed => "badge text-bg-danger",
+        PluginStatus.IntegrityFailed => "badge text-bg-danger",
         _ => "badge text-bg-secondary"
     };
 

@@ -18,6 +18,7 @@ Einen Überblick mit Screenshots und Download-Links bietet die GitHub Page des P
 - Einkaufsliste, Kalenderansicht und Rezeptsuche.
 - Import aus Backups, Dateien, URLs und unterstützten Webseiten.
 - Plugin-Framework für Rezeptimporte und optionale KI-gestützte Imports.
+- Integritätsprüfung externer Import-Plugins per SHA-256-Manifest oder Admin-Freigabe; nicht verifizierbare oder abweichende Artefakte werden nicht geladen und erscheinen mit Fehlerstatus in der Pluginverwaltung.
 - Export- und Sicherungsfunktionen inklusive Programmupdates.
 
 Den vollständigen Funktionsumfang findest du in der [Dokumentation](Docs/features.md).
@@ -72,6 +73,8 @@ Details zu Testprojekten, Browser-Tests mit Playwright und dem NuGet-Sicherheits
 ## Deployment
 
 [Docs/install.md](Docs/install.md) ist die verbindliche Schritt-für-Schritt-Anleitung für Publish, Runtime-Prüfung und systemd-Betrieb auf Linux. Sie deckt beide Betriebsarten ab: eigenständig (ohne Reverse-Proxy) und hinter einem Reverse-Proxy mit TLS-Terminierung.
+
+Für den Betrieb unter einem Pfad-Präfix muss `PathBase` auf dieses Präfix gesetzt sein (z. B. `/rezepte`), und der Reverse-Proxy muss den vollen Pfad unverändert weiterreichen (kein Pfad-Stripping). Der dateibasierte Rezept-Import/Foto-Upload wird in dieser Betriebsart unterstützt; die manuelle Verifikation hinter einem echten Reverse-Proxy beschreibt [Docs/install.md](Docs/install.md#b8-verifikation-des-foto-imports-hinter-dem-reverse-proxy).
 
 Bei einem framework-abhängigen Publish (`--self-contained false`) müssen auf dem Server die passenden .NET-11-Shared-Frameworks für `Microsoft.NETCore.App` und `Microsoft.AspNetCore.App` installiert sein. Wenn die Server-Runtime nicht verlässlich bereitsteht, sollte stattdessen die in `Docs/install.md` dokumentierte self-contained Alternative verwendet werden.
 

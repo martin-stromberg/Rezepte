@@ -1,11 +1,15 @@
-@using System.Net.Http.Headers
+@using System.Security.Claims
 @using System.Text.Json
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Web
+@using Rezepte.Web.Services.Import
 @inject ApiClient Api
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject ILogger<Rezepte.Web.Components.Shared.CreateRecipeDialog> Logger
 @inject IStringLocalizer<UiStrings> Localizer
+@inject IImportSessionService ImportSessions
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 @if (isOpen)
 {
@@ -27,15 +31,15 @@
                         }
                     </button>
 
-                    <label class="btn btn-outline-secondary" for="fileInput" role="button" style="cursor:pointer;" disabled="@isBusy">
+                    <label class="btn btn-outline-secondary @(isBusy ? "disabled" : "")" for="fileInput" role="button" style="cursor:pointer;" aria-disabled="@isBusy">
                         @Localizer["ImportRecipeFromFile"]
                     </label>
 
                     <button class="btn btn-outline-secondary" @onclick="ToggleUrlImport" disabled="@isBusy">
-                        Rezept von URL laden
+                        @Localizer["LoadRecipeFromUrl"]
                     </button>
 
-                    @* Neue Option: Testlauf sichtbar wenn Server Test-URLs liefert *@
+                    @* The test run is visible when the server provides test URLs. *@
                     @if (testRunAvailable)
                     {
                         <button class="btn btn-outline-success" @onclick="RunTestlaufAsync" disabled="@isBusy">
@@ -45,15 +49,15 @@
                             }
                             else
                             {
-                                <span>Testlauf</span>
+                                <span>@Localizer["TestRun"]</span>
                             }
                         </button>
                     }
 
-                    <button class="btn btn-link text-muted" @onclick="CloseClicked">Abbrechen</button>
+                    <button class="btn btn-link text-muted" @onclick="CloseClicked">@Localizer["Cancel"]</button>
                 </div>
 
-                <InputFile id="fileInput" style="position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; opacity:0;" OnChange="OnFileChange" />
+                <InputFile id="fileInput" style="position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; opacity:0;" OnChange="OnFileChange" disabled="@isBusy" />
 
                 @if (showUrl)
                 {
@@ -68,10 +72,10 @@
                                 }
                                 else
                                 {
-                                    <span>Importieren</span>
+                                    <span>@Localizer["Import"]</span>
                                 }
                             </button>
-                            <button class="btn btn-outline-secondary" @onclick="ToggleUrlImport" disabled="@isBusy">Abbrechen</button>
+                            <button class="btn btn-outline-secondary" @onclick="ToggleUrlImport" disabled="@isBusy">@Localizer["Cancel"]</button>
                         </div>
                     </div>
                 }
@@ -86,7 +90,7 @@
                     <div class="collection-import mt-3">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
                             <h6 class="mb-0">@(!string.IsNullOrWhiteSpace(collectionPreview.Title) ? collectionPreview.Title : Localizer["RecipeCollection"].Value)</h6>
-                            <span class="badge text-bg-secondary">@collectionPreview.Items.Count Rezept(e)</span>
+                            <span class="badge text-bg-secondary">@Localizer["RecipeCount", collectionPreview.Items.Count]</span>
                         </div>
                         <div class="collection-toolbar mb-2">
                             <div class="btn-group btn-group-sm" role="group" aria-label="@Localizer["RecipeSelection"]">
@@ -115,6 +119,7 @@
                             @foreach (var item in collectionPreview.Items)
                             {
                                 var status = GetCollectionItemStatus(item.Id);
+                                var localizedItemError = GetLocalizedCollectionItemError(status?.Error);
                                 var isSelected = collectionSelection.SelectedItemIds.Contains(item.Id);
                                 var disabled = IsCollectionItemDisabled(item.Id);
                                 <div class="collection-item">
@@ -141,19 +146,19 @@
                                                 <option value="@cookbook.Id">@cookbook.Name</option>
                                             }
                                         </select>
-                                        @if (!string.IsNullOrWhiteSpace(status?.Error))
+                                        @if (!string.IsNullOrWhiteSpace(localizedItemError))
                                         {
-                                            <div class="text-danger small mt-1">@status.Error</div>
+                                            <div class="text-danger small mt-1">@localizedItemError</div>
                                         }
                                     </div>
-                                    <div class="collection-state" title="@status?.Error">
+                                    <div class="collection-state" title="@localizedItemError">
                                         @CollectionStateSymbol(status?.State)
                                     </div>
                                 </div>
                             }
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-3">
-                            <button class="btn btn-outline-secondary" @onclick="CloseClicked">Schließen</button>
+                            <button class="btn btn-outline-secondary" @onclick="CloseClicked">@Localizer["Close"]</button>
                             <button class="btn btn-primary" @onclick="SubmitCollectionSelectionAsync" disabled="@(!CanSubmitCollectionSelection)">
                                 @Localizer["ImportSelection"]
                             </button>
@@ -173,8 +178,8 @@
                     <h5 class="card-title">@Localizer["Confirmation"]</h5>
                     <p class="card-text">@confirmPrompt</p>
                     <div class="d-flex justify-content-end gap-2">
-                        <button class="btn btn-outline-secondary" @onclick="()=>Confirm(false)">Abbrechen</button>
-                        <button class="btn btn-primary" @onclick="()=>Confirm(true)">Bestätigen</button>
+                        <button class="btn btn-outline-secondary" @onclick="()=>Confirm(false)">@Localizer["Cancel"]</button>
+                        <button class="btn btn-primary" @onclick="()=>Confirm(true)">@Localizer["Confirm"]</button>
                     </div>
                 </div>
             </div>
@@ -186,6 +191,10 @@
     public record DialogResult(bool Success, string? Error, List<string>? CreatedIds);
 
     private enum ActionKind { None, CreateEmpty, ImportFile, ImportUrl, TestRun }
+
+    private enum SessionEndState { Success, Failed, Aborted }
+
+    private sealed record SessionMonitorResult(SessionEndState State, string? Error);
 
     private bool isOpen;
     private bool isBusy;
@@ -213,7 +222,7 @@
     private bool collectionSelectionRequired;
     private string? initializedCollectionSelectionId;
 
-    // Neue Felder für Testlauf
+    // Test-run state
     private bool testRunAvailable;
 
     [Parameter] public EventCallback<DialogResult> OnClosed { get; set; }
@@ -233,7 +242,7 @@
         collectionReadOnly = false;
         collectionSelectionRequired = false;
         initializedCollectionSelectionId = null;
-        // prüfe asynchron ob Test-URLs vorhanden sind
+        // Check asynchronously whether test URLs are available.
         _ = LoadTestUrlsFlagAsync();
         _ = LoadCookbooksAsync();
         StateHasChanged();
@@ -266,7 +275,7 @@
         }
         catch (Exception ex)
         {
-            message = "Fehler beim Anlegen: " + ex.Message;
+            message = Localizer["CreateRecipeFailed", ex.Message];
             await CloseAsync(new DialogResult(false, ex.Message, null));
         }
         finally
@@ -278,121 +287,201 @@
 
     private async Task OnFileChange(InputFileChangeEventArgs e)
     {
+        // While an import is running a further file selection must not start a parallel
+        // import: both imports would overwrite the same dialog state.
+        if (isBusy)
+        {
+            return;
+        }
+
         var file = e.File;
         if (file == null) return;
 
         isBusy = true;
         currentAction = ActionKind.ImportFile;
-        message = "Lade Datei...";
-        StateHasChanged();
+        message = Localizer["ImportFileLoading"];
         try
         {
-            var max = 1024L * 1024L * 500;
-            await using var ms = file.OpenReadStream(max);
-            await using var uploadStream = new MemoryStream();
-            await ms.CopyToAsync(uploadStream);
-            uploadStream.Seek(0, SeekOrigin.Begin);
-
-            using var content = new MultipartFormDataContent();
-            var sc = new StreamContent(uploadStream);
-            sc.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType ?? "application/zip");
-            content.Add(sc, "file", file.Name);
-
-            message = "Starte Import-Session...";
-            StateHasChanged();
-
-            var endpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                ? "api/cookbooks/import-session/start-file"
-                : $"api/cookbooks/{_cookbookId}/import-session/start-file";
-
-            var startRes = await Api.Http.PostAsync(endpoint, content);
-            if (!startRes.IsSuccessStatusCode)
-            {
-                var body = await startRes.Content.ReadAsStringAsync();
-                message = $"Fehler beim Starten der Import‑Session: {startRes.StatusCode} - {body}";
-                return;
-            }
-
-            var startJson = await startRes.Content.ReadFromJsonAsync<JsonElement>();
-            string? sessionId = null;
-            if (startJson.ValueKind != JsonValueKind.Undefined && startJson.TryGetProperty("sessionId", out var sidEl) && sidEl.ValueKind == JsonValueKind.String)
-            {
-                sessionId = sidEl.GetString();
-            }
-
+            var sessionId = await StartFileImportSessionAsync(file);
             if (string.IsNullOrEmpty(sessionId))
             {
-                message = "Fehler: Keine Import-Session vom Server erhalten.";
                 return;
             }
+
             activeSessionId = sessionId;
-
-            // Poll loop (gleiches Verhalten wie bei URL-Import)
-            while (true)
-            {
-                await Task.Delay(800);
-                if (!isOpen) return;
-                var statusEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                    ? $"api/cookbooks/import-session/{sessionId}/status"
-                    : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/status";
-                var statusRes = await Api.Http.GetAsync(statusEndpoint);
-                if (!statusRes.IsSuccessStatusCode)
-                {
-                    var body = await statusRes.Content.ReadAsStringAsync();
-                    message = $"Fehler beim Abfragen des Import‑Status: {statusRes.StatusCode} - {body}";
-                    return;
-                }
-                var statusJson = await statusRes.Content.ReadFromJsonAsync<JsonElement>();
-                var waiting = statusJson.GetProperty("waitingForConfirmation").GetBoolean();
-                var statusText = statusJson.GetProperty("status").GetString();
-                message = statusText;
-                UpdateCollectionStatus(statusJson);
-                StateHasChanged();
-
-                if (waiting)
-                {
-                    var prompt = statusJson.GetProperty("confirmationPrompt").GetString() ?? "Bestätigen?";
-                    var accepted = await ShowUserConfirmationAsync(prompt);
-                    var confirmEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                        ? $"api/cookbooks/import-session/{sessionId}/confirm"
-                        : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/confirm";
-                    var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
-                    if (!confirmRes.IsSuccessStatusCode)
-                    {
-                        var body = await confirmRes.Content.ReadAsStringAsync();
-                        message = $"Fehler beim Bestätigen: {confirmRes.StatusCode} - {body}";
-                        return;
-                    }
-                }
-
-                if (statusJson.TryGetProperty("result", out var resultEl) && resultEl.ValueKind != JsonValueKind.Null)
-                {
-                    var success = resultEl.GetProperty("success").GetBoolean();
-                    if (success)
-                    {
-                        await CloseAsync(new DialogResult(true, null, null));
-                        return;
-                    }
-                    else
-                    {
-                        var err = resultEl.GetProperty("error").GetString() ?? "Unbekannter Importfehler";
-                        message = $"Import fehlgeschlagen: {err}";
-                        return;
-                    }
-                }
-            }
+            var outcome = await MonitorImportSessionAsync(sessionId);
+            await ApplySessionOutcomeAsync(outcome);
         }
         catch (Exception ex)
         {
-            message = "Import fehlgeschlagen: " + ex.Message;
+            message = Localizer["ImportFailed", DescribeException(ex)];
             return;
         }
         finally
         {
             isBusy = false;
             currentAction = ActionKind.None;
+        }
+    }
+
+    // Resolves the user before touching the upload stream and starts the import session
+    // in-process. Returns the session id or null when the start failed (the user message
+    // is already set).
+    private async Task<string?> StartFileImportSessionAsync(IBrowserFile file)
+    {
+        // The upload is started in-process through the import session service: an HTTP
+        // self-call through the public base address goes back out over the reverse proxy
+        // and fails transport-level for large multipart bodies (issue #254).
+        // BL0013 justified (issue #254): the import start is a one-shot action inside an
+        // already interactive event handler; subscribing to authentication state changes
+        // would not change the outcome because a missing or expired login is surfaced to
+        // the user immediately and aborts the import.
+#pragma warning disable BL0013
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+#pragma warning restore BL0013
+        var userId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var startResult = await FileImportSessionStart.StartAsync(
+            file,
+            _cookbookId,
+            userId,
+            ImportSessions,
+            () =>
+            {
+                message = Localizer["ImportSessionStarting"];
+                StateHasChanged();
+            },
+            CancellationToken.None);
+        if (!startResult.Success)
+        {
+            message = startResult.Error switch
+            {
+                ImportSessionStartError.NoFile => Localizer["ImportSessionStartNoFile"].Value,
+                ImportSessionStartError.CookbookNotFound => Localizer["ImportSessionStartCookbookNotFound"].Value,
+                ImportSessionStartError.UserMissing => Localizer["ImportLoginMissing"].Value,
+                _ => Localizer["ImportSessionStartFailed", startResult.ErrorMessage ?? string.Empty].Value
+            };
+            return null;
+        }
+
+        if (string.IsNullOrEmpty(startResult.SessionId))
+        {
+            message = Localizer["ImportSessionMissing"];
+            return null;
+        }
+
+        return startResult.SessionId;
+    }
+
+    // Polls the status endpoint of a running import session, serves interactive
+    // confirmation requests and returns the outcome. Shared by the file, URL and test-run
+    // imports; the callers decide how the outcome maps onto the dialog (close behavior,
+    // test-run aggregation). An optional status prefix is prepended to the progress text
+    // so the test run can attribute the status to the currently imported URL.
+    private async Task<SessionMonitorResult> MonitorImportSessionAsync(string sessionId, string? statusPrefix = null)
+    {
+        while (true)
+        {
+            await Task.Delay(800);
+            if (!isOpen) return new SessionMonitorResult(SessionEndState.Aborted, null);
+            var statusEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
+                ? $"api/cookbooks/import-session/{sessionId}/status"
+                : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/status";
+            var statusRes = await Api.Http.GetAsync(statusEndpoint);
+            if (!statusRes.IsSuccessStatusCode)
+            {
+                var body = await statusRes.Content.ReadAsStringAsync();
+                message = Localizer["ImportStatusQueryFailed", $"{statusRes.StatusCode} - {body}"];
+                StateHasChanged();
+                return new SessionMonitorResult(SessionEndState.Aborted, null);
+            }
+            var statusJson = await statusRes.Content.ReadFromJsonAsync<JsonElement>();
+            var waiting = statusJson.GetProperty("waitingForConfirmation").GetBoolean();
+            var statusText = statusJson.GetProperty("status").GetString();
+            message = string.IsNullOrEmpty(statusPrefix)
+                ? Localizer["ImportSessionStatus", statusText ?? string.Empty]
+                : Localizer["ImportSessionStatusWithPrefix", statusPrefix, statusText ?? string.Empty];
+            UpdateCollectionStatus(statusJson);
+            StateHasChanged();
+
+            if (waiting)
+            {
+                var prompt = statusJson.GetProperty("confirmationPrompt").GetString() ?? Localizer["ImportConfirmationFallback"].Value;
+                var accepted = await ShowUserConfirmationAsync(prompt);
+                var confirmEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
+                    ? $"api/cookbooks/import-session/{sessionId}/confirm"
+                    : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/confirm";
+                var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
+                if (!confirmRes.IsSuccessStatusCode)
+                {
+                    var body = await confirmRes.Content.ReadAsStringAsync();
+                    message = Localizer["ImportConfirmationFailed", $"{confirmRes.StatusCode} - {body}"];
+                    StateHasChanged();
+                    return new SessionMonitorResult(SessionEndState.Aborted, null);
+                }
+            }
+
+            if (statusJson.TryGetProperty("result", out var resultEl) && resultEl.ValueKind != JsonValueKind.Null)
+            {
+                var success = resultEl.GetProperty("success").GetBoolean();
+                if (success)
+                {
+                    return new SessionMonitorResult(SessionEndState.Success, null);
+                }
+
+                var err = resultEl.GetProperty("error").GetString();
+                return new SessionMonitorResult(SessionEndState.Failed, err);
+            }
+        }
+    }
+
+    // Applies the outcome of a finished import session to the dialog of a single import:
+    // closes the dialog on success and shows a localized failure message otherwise.
+    private async Task ApplySessionOutcomeAsync(SessionMonitorResult outcome)
+    {
+        if (outcome.State == SessionEndState.Success)
+        {
+            await CloseAsync(new DialogResult(true, null, null));
+        }
+        else if (outcome.State == SessionEndState.Failed)
+        {
+            message = Localizer["ImportFailed", MapImportError(outcome.Error)];
             StateHasChanged();
         }
+    }
+
+    // Maps known technical import rejection reasons onto understandable localized user
+    // messages. Unknown technical details stay visible as detail context.
+    private string MapImportError(string? technicalError)
+    {
+        if (string.IsNullOrWhiteSpace(technicalError))
+        {
+            return Localizer["ImportUnknownError"];
+        }
+
+        if (technicalError.Equals(ImportOrchestrator.NoSuitableImportPluginError, StringComparison.Ordinal))
+        {
+            return Localizer["ImportUnsupportedFileOrUrl"];
+        }
+
+        return technicalError;
+    }
+
+    private static string DescribeException(Exception ex)
+    {
+        var parts = new List<string>();
+        if (ex is HttpRequestException httpEx && httpEx.StatusCode is not null)
+        {
+            // Technical diagnostic detail remains English instead of becoming localized UI copy.
+            parts.Add($"HTTP status {(int)httpEx.StatusCode} ({httpEx.StatusCode})");
+        }
+        parts.Add(ex.Message);
+        var inner = ex.InnerException;
+        while (inner is not null)
+        {
+            parts.Add(inner.Message);
+            inner = inner.InnerException;
+        }
+        return string.Join(" — ", parts);
     }
 
     private async Task ToggleUrlImport()
@@ -419,12 +508,11 @@
 
     private async Task ImportFromUrlAsync()
     {
-        if (string.IsNullOrWhiteSpace(importUrl)) { message = "Bitte eine gültige URL eingeben."; return; }
+        if (string.IsNullOrWhiteSpace(importUrl)) { message = Localizer["ImportUrlMissing"]; return; }
 
         isBusy = true;
         currentAction = ActionKind.ImportUrl;
-        message = "Starte Import...";
-        StateHasChanged();
+        message = Localizer["ImportStarting"];
         try
         {
             var endpoint = string.IsNullOrWhiteSpace(_cookbookId)
@@ -436,7 +524,7 @@
             if (!startRes.IsSuccessStatusCode)
             {
                 var body = await startRes.Content.ReadAsStringAsync();
-                message = $"Fehler beim Starten des Imports: {startRes.StatusCode} - {body}";
+                message = Localizer["ImportStartFailed", $"{startRes.StatusCode} - {body}"];
                 StateHasChanged();
                 return;
             }
@@ -450,86 +538,23 @@
 
             if (string.IsNullOrEmpty(sessionId))
             {
-                message = "Fehler: Keine Import-Session vom Server erhalten.";
+                message = Localizer["ImportSessionMissing"];
                 StateHasChanged();
                 return;
             }
             activeSessionId = sessionId;
-
-            // Poll loop
-            while (true)
-            {
-                await Task.Delay(800);
-                if (!isOpen) return;
-                var statusEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                    ? $"api/cookbooks/import-session/{sessionId}/status"
-                    : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/status";
-                var statusRes = await Api.Http.GetAsync(statusEndpoint);
-                if (!statusRes.IsSuccessStatusCode)
-                {
-                    var body = await statusRes.Content.ReadAsStringAsync();
-                    message = $"Fehler beim Abfragen des Import‑Status: {statusRes.StatusCode} - {body}";
-                    StateHasChanged();
-                    return;
-                }
-                var statusJson = await statusRes.Content.ReadFromJsonAsync<JsonElement>();
-                var waiting = statusJson.GetProperty("waitingForConfirmation").GetBoolean();
-                var statusText = statusJson.GetProperty("status").GetString();
-                message = statusText;
-                UpdateCollectionStatus(statusJson);
-                StateHasChanged();
-
-                if (waiting)
-                {
-                    var prompt = statusJson.GetProperty("confirmationPrompt").GetString() ?? "Bestätigen?";
-                    // show UI prompt to user via overlay
-                    var accepted = await ShowUserConfirmationAsync(prompt);
-                    // post confirmation using PascalCase property name
-                    var confirmEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                        ? $"api/cookbooks/import-session/{sessionId}/confirm"
-                        : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/confirm";
-                    var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
-                    if (!confirmRes.IsSuccessStatusCode)
-                    {
-                        var body = await confirmRes.Content.ReadAsStringAsync();
-                        message = $"Fehler beim Bestätigen: {confirmRes.StatusCode} - {body}";
-                        StateHasChanged();
-                        return;
-                    }
-                    // continue polling
-                }
-
-                // final result?
-                if (statusJson.TryGetProperty("result", out var resultEl) && resultEl.ValueKind != JsonValueKind.Null)
-                {
-                    var success = resultEl.GetProperty("success").GetBoolean();
-                    if (success)
-                    {
-                        await CloseAsync(new DialogResult(true, null, null));
-                        return;
-                    }
-                    else
-                    {
-                        var err = resultEl.GetProperty("error").GetString() ?? "Unbekannter Importfehler";
-                        // show error and keep dialog open so user can retry or inspect message
-                        message = $"Import fehlgeschlagen: {err}";
-                        StateHasChanged();
-                        return;
-                    }
-                }
-            }
+            var outcome = await MonitorImportSessionAsync(sessionId);
+            await ApplySessionOutcomeAsync(outcome);
         }
         catch (Exception ex)
         {
-            message = "Import fehlgeschlagen: " + ex.Message;
-            StateHasChanged();
+            message = Localizer["ImportFailed", ex.Message];
             return;
         }
         finally
         {
             isBusy = false;
             currentAction = ActionKind.None;
-            StateHasChanged();
         }
     }
 
@@ -666,6 +691,13 @@
         return collectionItems.FirstOrDefault(i => i.ItemId == itemId);
     }
 
+    private string? GetLocalizedCollectionItemError(string? technicalError)
+    {
+        return string.IsNullOrWhiteSpace(technicalError)
+            ? null
+            : Localizer["ImportCollectionItemFailed", technicalError].Value;
+    }
+
     private bool IsCollectionItemDisabled(string itemId)
     {
         return collectionSelection.IsItemDisabled(itemId, collectionReadOnly);
@@ -744,25 +776,23 @@
         if (!res.IsSuccessStatusCode)
         {
             var body = await res.Content.ReadAsStringAsync();
-            message = $"Fehler beim Absenden der Auswahl: {res.StatusCode} - {body}";
-            StateHasChanged();
+            message = Localizer["ImportSelectionSubmitFailed", $"{res.StatusCode} - {body}"];
             return;
         }
 
         collectionReadOnly = true;
         collectionSelectionRequired = false;
-        message = "Importiere ausgewählte Rezepte...";
-        StateHasChanged();
+        message = Localizer["ImportSelectionImporting"];
     }
 
-    private static string CollectionStateSymbol(string? state)
+    private string CollectionStateSymbol(string? state)
     {
         return state switch
         {
-            "Importing" => "...",
-            "Succeeded" => "OK",
-            "Failed" => "!",
-            _ => ""
+            "Importing" => Localizer["ImportCollectionItemStateImporting"].Value,
+            "Succeeded" => Localizer["ImportCollectionItemStateSucceeded"].Value,
+            "Failed" => Localizer["ImportCollectionItemStateFailed"].Value,
+            _ => string.Empty
         };
     }
 
@@ -770,143 +800,23 @@
     {
         isBusy = true;
         currentAction = ActionKind.TestRun;
-        message = "Starte Testlauf...";
-        StateHasChanged();
+        message = Localizer["ImportTestRunStarting"];
         var totalSuccess = false;
 
         try
         {
-            var urlsRes = await Api.Http.GetAsync("api/import/test-urls");
-            if (!urlsRes.IsSuccessStatusCode)
-            {
-                var body = await urlsRes.Content.ReadAsStringAsync();
-                message = $"Fehler beim Laden der Test-URLs: {urlsRes.StatusCode} - {body}";
-                return;
-            }
-
-            var urls = await urlsRes.Content.ReadFromJsonAsync<string[]>() ?? Array.Empty<string>();
+            var urls = await LoadTestRunUrlsAsync();
             if (urls.Length == 0)
             {
-                message = "Keine Test-URLs gefunden.";
                 return;
             }
 
-            var failuireCount = 0;
-            var successCount = 0;
-            foreach (var url in urls)
-            {
-                // 1) Lösche vorhandenes Rezept falls vorhanden
-                var delRes = await Api.Http.PostAsJsonAsync("api/import/test-delete", new { Url = url });
-                if (!delRes.IsSuccessStatusCode)
-                {
-                    var body = await delRes.Content.ReadAsStringAsync();
-                    message = $"Fehler beim Löschen vorhandener Rezepte für {url}: {delRes.StatusCode} - {body}";
-                    // fahre fort mit nächsten URL
-                }
-                else
-                {
-                    message = $"Vorhandene Rezepte für {url} wurden entfernt (falls vorhanden).";
-                    StateHasChanged();
-                }
-
-                // 2) Starte Import wie in ImportFromUrlAsync (synchron sequenziell)
-                var endpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                    ? $"api/cookbooks/import-session/start"
-                    : $"api/cookbooks/{_cookbookId}/import-session/start";
-                var startRes = await Api.Http.PostAsJsonAsync(endpoint, new { Url = url });
-                if (!startRes.IsSuccessStatusCode)
-                {
-                    var body = await startRes.Content.ReadAsStringAsync();
-                    message = $"Fehler beim Starten des Imports für {url}: {startRes.StatusCode} - {body}";
-                    StateHasChanged();
-                    // fahre mit nächster URL fort
-                    continue;
-                }
-
-                var startJson = await startRes.Content.ReadFromJsonAsync<JsonElement>();
-                string? sessionId = null;
-                if (startJson.ValueKind != JsonValueKind.Undefined && startJson.TryGetProperty("sessionId", out var sidEl) && sidEl.ValueKind == JsonValueKind.String)
-                {
-                    sessionId = sidEl.GetString();
-                }
-
-                if (string.IsNullOrEmpty(sessionId))
-                {
-                    message = $"Fehler: Keine Import-Session für {url} erhalten.";
-                    StateHasChanged();
-                    continue;
-                }
-
-                // Poll loop für diese URL
-                var currentSuccess = false;
-                while (true)
-                {
-                    await Task.Delay(800);
-                    var statusEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                        ? $"api/cookbooks/import-session/{sessionId}/status"
-                        : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/status";
-                    var statusRes = await Api.Http.GetAsync(statusEndpoint);
-                    if (!statusRes.IsSuccessStatusCode)
-                    {
-                        var body = await statusRes.Content.ReadAsStringAsync();
-                        message = $"Fehler beim Abfragen des Import‑Status für {url}: {statusRes.StatusCode} - {body}";
-                        StateHasChanged();
-                        break;
-                    }
-                    var statusJson = await statusRes.Content.ReadFromJsonAsync<JsonElement>();
-                    var waiting = statusJson.GetProperty("waitingForConfirmation").GetBoolean();
-                    var statusText = statusJson.GetProperty("status").GetString();
-                    message = $"{url}: {statusText}";
-                    StateHasChanged();
-
-                    if (waiting)
-                    {
-                        var prompt = statusJson.GetProperty("confirmationPrompt").GetString() ?? "Bestätigen?";
-                        var accepted = await ShowUserConfirmationAsync(prompt);
-                        var confirmEndpoint = string.IsNullOrWhiteSpace(_cookbookId)
-                            ? $"api/cookbooks/import-session/{sessionId}/confirm"
-                            : $"api/cookbooks/{_cookbookId}/import-session/{sessionId}/confirm";
-                        var confirmRes = await Api.Http.PostAsJsonAsync(confirmEndpoint, new { Accepted = accepted });
-                        if (!confirmRes.IsSuccessStatusCode)
-                        {
-                            var body = await confirmRes.Content.ReadAsStringAsync();
-                            message = $"Fehler beim Bestätigen für {url}: {confirmRes.StatusCode} - {body}";
-                            StateHasChanged();
-                            break;
-                        }
-                    }
-
-                    if (statusJson.TryGetProperty("result", out var resultEl) && resultEl.ValueKind != JsonValueKind.Null)
-                    {
-                        var success = resultEl.GetProperty("success").GetBoolean();
-                        if (success)
-                        {
-                            message = $"{url}: Import erfolgreich.";
-                            currentSuccess = true;
-                            StateHasChanged();
-                            break;
-                        }
-                        else
-                        {
-                            var err = resultEl.GetProperty("error").GetString() ?? "Unbekannter Importfehler";
-                            message = $"{url}: Import fehlgeschlagen: {err}";
-                            StateHasChanged();
-                            break;
-                        }
-                    }
-                } // poll loop Ende
-
-                if (currentSuccess)
-                    successCount++;
-                else
-                    failuireCount++;
-            } // foreach URLs
-
-            totalSuccess = failuireCount == 0;
+            var failureCount = await RunTestImportsAsync(urls);
+            totalSuccess = failureCount == 0;
         }
         catch (Exception ex)
         {
-            message = "Testlauf fehlgeschlagen: " + ex.Message;
+            message = Localizer["ImportTestRunFailed", ex.Message];
         }
         finally
         {
@@ -914,8 +824,122 @@
             currentAction = ActionKind.None;
             StateHasChanged();
         }
+
         if (totalSuccess)
+        {
             await CloseAsync(new DialogResult(true, null, null));
+        }
+    }
+
+    private async Task<string[]> LoadTestRunUrlsAsync()
+    {
+        var urlsRes = await Api.Http.GetAsync("api/import/test-urls");
+        if (!urlsRes.IsSuccessStatusCode)
+        {
+            var body = await urlsRes.Content.ReadAsStringAsync();
+            message = Localizer["ImportTestUrlsLoadFailed", $"{urlsRes.StatusCode} - {body}"];
+            return [];
+        }
+
+        var urls = await urlsRes.Content.ReadFromJsonAsync<string[]>() ?? Array.Empty<string>();
+        if (urls.Length == 0)
+        {
+            message = Localizer["ImportTestUrlsMissing"];
+        }
+
+        return urls;
+    }
+
+    private async Task<int> RunTestImportsAsync(string[] urls)
+    {
+        var failureCount = 0;
+        foreach (var url in urls)
+        {
+            await DeleteExistingTestRecipeAsync(url);
+            var sessionId = await StartTestImportAsync(url);
+            if (string.IsNullOrEmpty(sessionId))
+            {
+                failureCount++;
+                continue;
+            }
+
+            // The polling, confirmation and result handling is shared with the file and
+            // URL imports; only the aggregation and the per-URL close behavior differ.
+            var outcome = await MonitorImportSessionAsync(sessionId, url);
+            if (!ApplyTestRunOutcome(url, outcome))
+            {
+                failureCount++;
+            }
+        }
+
+        return failureCount;
+    }
+
+    private async Task DeleteExistingTestRecipeAsync(string url)
+    {
+        var deleteRes = await Api.Http.PostAsJsonAsync("api/import/test-delete", new { Url = url });
+        if (!deleteRes.IsSuccessStatusCode)
+        {
+            var body = await deleteRes.Content.ReadAsStringAsync();
+            message = Localizer["ImportTestRunDeleteFailed", url, $"{deleteRes.StatusCode} - {body}"];
+            return;
+        }
+
+        message = Localizer["ImportTestRunDeleteSucceeded", url];
+        StateHasChanged();
+    }
+
+    private async Task<string?> StartTestImportAsync(string url)
+    {
+        var endpoint = string.IsNullOrWhiteSpace(_cookbookId)
+            ? "api/cookbooks/import-session/start"
+            : $"api/cookbooks/{_cookbookId}/import-session/start";
+        var startRes = await Api.Http.PostAsJsonAsync(endpoint, new { Url = url });
+        if (!startRes.IsSuccessStatusCode)
+        {
+            var body = await startRes.Content.ReadAsStringAsync();
+            message = FormatTestRunEntryMessage(url, Localizer["ImportStartFailed", $"{startRes.StatusCode} - {body}"].Value);
+            StateHasChanged();
+            return null;
+        }
+
+        var startJson = await startRes.Content.ReadFromJsonAsync<JsonElement>();
+        string? sessionId = null;
+        if (startJson.ValueKind != JsonValueKind.Undefined && startJson.TryGetProperty("sessionId", out var sidEl) && sidEl.ValueKind == JsonValueKind.String)
+        {
+            sessionId = sidEl.GetString();
+        }
+
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            message = FormatTestRunEntryMessage(url, Localizer["ImportSessionMissing"].Value);
+            StateHasChanged();
+        }
+
+        return sessionId;
+    }
+
+    private bool ApplyTestRunOutcome(string url, SessionMonitorResult outcome)
+    {
+        if (outcome.State == SessionEndState.Success)
+        {
+            message = FormatTestRunEntryMessage(url, Localizer["ImportSucceeded"].Value);
+            StateHasChanged();
+            return true;
+        }
+
+        if (outcome.State == SessionEndState.Failed)
+        {
+            message = FormatTestRunEntryMessage(url, Localizer["ImportFailed", MapImportError(outcome.Error)].Value);
+            StateHasChanged();
+        }
+
+        return false;
+    }
+
+    private string FormatTestRunEntryMessage(string url, string detail)
+    {
+        return Localizer["ImportTestRunEntryMessage", url, detail];
     }
 
     private record CookbookDto(string Id, string Name);

@@ -7,9 +7,10 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// </summary>
 /// <param name="pluginManager">The plugin manager parameter.</param>
 /// <param name="workspaceProvider">The workspace provider parameter.</param>
+/// <param name="integrityVerifier">The integrity verifier parameter.</param>
 /// <param name="logger">The logger parameter.</param>
 /// <returns>The result.</returns>
-public sealed class PluginPackageValidator(IPluginManager pluginManager, IPluginWorkspaceProvider workspaceProvider, ILogger<PluginPackageValidator> logger) : IPluginPackageValidator
+public sealed class PluginPackageValidator(IPluginManager pluginManager, IPluginWorkspaceProvider workspaceProvider, IPluginIntegrityVerifier integrityVerifier, ILogger<PluginPackageValidator> logger) : IPluginPackageValidator
 {
     private static readonly HashSet<string> AllowedTopLevelFiles = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -83,6 +84,29 @@ public sealed class PluginPackageValidator(IPluginManager pluginManager, IPlugin
             if (pluginDirectories.Count == 0)
             {
                 return Task.FromResult(PluginPackageValidationResult.Failed("No plugin directory with an assembly was found.", extractRoot));
+            }
+
+            // Reject dot-prefixed plugin directory names and verify package manifests strictly
+            // before DiscoverFromDirectory loads plugin assemblies into the process.
+            foreach (var directory in pluginDirectories)
+            {
+                var directoryName = Path.GetFileName(directory);
+                if (directoryName.StartsWith('.'))
+                {
+                    return Task.FromResult(PluginPackageValidationResult.Failed($"Plugin directory name '{directoryName}' is not allowed.", extractRoot));
+                }
+
+                if (!File.Exists(Path.Combine(directory, PluginIntegrityVerifier.ManifestFileName)))
+                {
+                    continue;
+                }
+
+                var integrityResult = integrityVerifier.VerifyDirectory(directory);
+                if (integrityResult.Kind is not (PluginIntegrityKind.Verified or PluginIntegrityKind.Approved))
+                {
+                    var reason = integrityResult.Error ?? integrityResult.Kind;
+                    return Task.FromResult(PluginPackageValidationResult.Failed($"Plugin directory '{directoryName}' failed integrity verification: {reason}", extractRoot));
+                }
             }
 
             var discovered = pluginManager.DiscoverFromDirectory(extractRoot, unloadAfterDiscovery: true);

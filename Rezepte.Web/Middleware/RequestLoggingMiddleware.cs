@@ -34,10 +34,15 @@ public class RequestLoggingMiddleware
         try
         {
             _logger.LogInformation(
-                "Request {Method} {Path}{QueryString} started",
+                "Request {Method} {Path}{QueryString} started (host: {Host}, scheme: {Scheme}, pathBase: {PathBase}, contentType: {ContentType}, contentLength: {ContentLength})",
                 context.Request.Method,
                 context.Request.Path,
-                context.Request.QueryString);
+                context.Request.QueryString,
+                context.Request.Host.Value,
+                context.Request.Scheme,
+                context.Request.PathBase.Value,
+                context.Request.ContentType,
+                context.Request.ContentLength);
 
             await _next(context);
         }
@@ -46,12 +51,13 @@ public class RequestLoggingMiddleware
             stopwatch.Stop();
 
             _logger.LogInformation(
-                "Request {Method} {Path}{QueryString} completed with status {StatusCode} in {ElapsedMs}ms",
+                "Request {Method} {Path}{QueryString} completed with status {StatusCode} in {ElapsedMs}ms (responseContentType: {ResponseContentType})",
                 context.Request.Method,
                 context.Request.Path,
                 context.Request.QueryString,
                 context.Response.StatusCode,
-                stopwatch.ElapsedMilliseconds);
+                stopwatch.ElapsedMilliseconds,
+                context.Response.ContentType);
         }
     }
 }

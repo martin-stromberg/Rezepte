@@ -23,7 +23,7 @@ namespace Rezepte.Web.Controllers
             _tokenService = tokenService ?? throw new ArgumentNullException(nameof(tokenService));
         }
 
-        // Liefert ein kurzlebiges JWT für clientseitige Uploads; geschützt über Cookie-Auth
+        // Issues a JWT for client-side uploads; lifetime is configurable via Jwt:LifetimeMinutes; protected via cookie auth
         /// <summary>
         /// Gets the token.
         /// </summary>

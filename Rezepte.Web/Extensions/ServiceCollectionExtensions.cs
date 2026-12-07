@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -42,6 +43,7 @@ public static class ServiceCollectionExtensions
         services.Configure<ImageOptions>(configuration.GetSection("Images"));
         services.Configure<AIOptions>(configuration.GetSection("AI"));
         services.Configure<PluginUpdateOptions>(configuration.GetSection("PluginUpdates"));
+        services.Configure<PluginIntegrityOptions>(configuration.GetSection("PluginIntegrity"));
         services.Configure<UpdateBackupOptions>(configuration.GetSection("UpdateBackups"));
         services.Configure<ApplicationUpdateOptions>(configuration.GetSection("ApplicationUpdates"));
         services.Configure<GoogleCredentialsOptions>(configuration.GetSection("GoogleCredentials"));
@@ -60,6 +62,38 @@ public static class ServiceCollectionExtensions
         services.AddControllers(options =>
         {
             options.Filters.Add(new IgnoreAntiforgeryTokenAttribute());
+        })
+        .ConfigureApiBehaviorOptions(options =>
+        {
+            // The automatic [ApiController] 400 response for an invalid model state otherwise
+            // happens without any visible trace. Log the rejection details while keeping the
+            // standard ValidationProblemDetails response unchanged.
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var logger = context.HttpContext.RequestServices
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Rezepte.Web.ModelStateValidation");
+                var errors = context.ModelState
+                    .Where(entry => entry.Value?.Errors.Count > 0)
+                    .SelectMany(entry => entry.Value!.Errors.Select(error => $"{entry.Key}: {error.ErrorMessage}"))
+                    .ToList();
+                logger.LogWarning(
+                    "Automatic model state rejection for {Method} {Path}: {ModelStateErrors}",
+                    context.HttpContext.Request.Method,
+                    context.HttpContext.Request.Path,
+                    string.Join("; ", errors));
+                // Build the response exactly the way the ASP.NET Core default factory does:
+                // via the registered ProblemDetailsFactory (which contributes status, type and
+                // traceId) and with the problem details content types.
+                var problemDetailsFactory = context.HttpContext.RequestServices
+                    .GetRequiredService<ProblemDetailsFactory>();
+                var problemDetails = problemDetailsFactory.CreateValidationProblemDetails(
+                    context.HttpContext, context.ModelState);
+                var result = new BadRequestObjectResult(problemDetails);
+                result.ContentTypes.Add("application/problem+json");
+                result.ContentTypes.Add("application/problem+xml");
+                return result;
+            };
         });
 
         // EF Core Sqlite
@@ -140,6 +174,11 @@ public static class ServiceCollectionExtensions
             });
 
         services.AddAuthorization();
+        // Supply Task<AuthenticationState> as a DI cascading value so interactive
+        // Server circuits receive it across the render-mode boundary; the
+        // <CascadingAuthenticationState> wrapper in App.razor only covers the
+        // static SSR tree.
+        services.AddCascadingAuthenticationState();
 
         // Infrastructure
         services.AddMemoryCache();
@@ -204,6 +243,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportedRecipePersister, ImportedRecipePersister>();
         services.AddSingleton<IPluginManager, PluginManager>();
         services.AddSingleton<IPluginDirectoryRegistry, PluginDirectoryRegistry>();
+        services.AddSingleton<IPluginIntegrityVerifier, PluginIntegrityVerifier>();
         services.AddSingleton<IPluginWorkspaceProvider, PluginWorkspaceProvider>();
         services.AddHostedService<PluginStartupService>();
         services.AddHostedService<PluginUpdateHostedService>();
@@ -227,6 +267,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IShoppingListService, ShoppingListService>();
         services.AddScoped<IGeminiClient, GeminiClient>();
         services.AddScoped<ITestRecipeImportService, TestRecipeImportService>();
+        services.AddScoped<IImportSessionService, ImportSessionService>();
 
         // ImportOrchestrator: singleton that creates scopes for handlers (handlers stay scoped)
         services.AddSingleton<ImportOrchestrator>();

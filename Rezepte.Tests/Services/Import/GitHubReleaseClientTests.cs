@@ -107,6 +107,35 @@ public sealed class GitHubReleaseClientTests
         File.Exists(targetPath).Should().BeFalse();
     }
 
+    /// <summary>
+    /// Get latest release async should parse asset digest.
+    /// </summary>
+    [Fact]
+    public async Task GetLatestReleaseAsync_ShouldParseAssetDigest()
+    {
+        var handler = new QueueHandler(Json(HttpStatusCode.OK, """
+            {
+              "id": 1,
+              "tag_name": "v1",
+              "assets": [
+                {
+                  "id": 2,
+                  "name": "release.zip",
+                  "url": "https://api.github.test/repos/owner/repo/releases/assets/2",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1/release.zip",
+                  "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+                }
+              ]
+            }
+            """));
+        var sut = CreateSut(handler);
+
+        var release = await sut.GetLatestReleaseAsync(new GitHubRepository("owner", "repo", "https://github.com/owner/repo"), null);
+
+        release.Should().NotBeNull();
+        release!.Assets.Should().ContainSingle().Which.Digest.Should().Be("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+    }
+
     private static GitHubReleaseClient CreateSut(HttpMessageHandler handler)
     {
         var client = new HttpClient(handler);

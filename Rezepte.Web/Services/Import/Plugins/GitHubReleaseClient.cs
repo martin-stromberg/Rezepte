@@ -47,9 +47,12 @@ public sealed class GitHubReleaseClient(HttpClient httpClient, IOptions<PluginUp
             var url = asset.TryGetProperty("url", out var apiUrl)
                 ? apiUrl.GetString() ?? string.Empty
                 : string.Empty;
+            var digest = asset.TryGetProperty("digest", out var digestValue)
+                ? digestValue.GetString()
+                : null;
             if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(url))
             {
-                assets.Add(new GitHubReleaseAsset(assetId, name, url));
+                assets.Add(new GitHubReleaseAsset(assetId, name, url, digest));
             }
         }
 

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Rezepte.Tests.Browser.Infrastructure;
 using Rezepte.Tests.TestHelpers;
+using Rezepte.Web.Services.Import.Plugins;
 using Xunit;
 
 namespace Rezepte.Tests.Browser;
@@ -164,5 +165,45 @@ public class PluginSettingsBrowserTests
         var alertText = await pageObject.GetAlertTextAsync();
         alertText.Should().Contain("Plugin-Eintrag entfernt.");
         (await pageObject.IsPluginRowVisibleAsync(DisplayName)).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Verifies that a plugin loaded in Audit mode despite a failed integrity verification
+    /// renders the localized warning instead of a raw verifier error: the "Geladen" badge is
+    /// accompanied by a "Nicht verifiziert" badge and the name cell shows the localized failure
+    /// reason and audit hint — without leaking English verifier text through a tooltip.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Fact]
+    public async Task AuditLoadedPlugin_ShowsLocalizedWarning_WithoutRawError()
+    {
+        Assert.SkipUnless(_browserFixture.BrowsersAvailable, _browserFixture.UnavailableReason ?? "Playwright Chromium browser is not installed.");
+        Assert.SkipUnless(_appFixture.ApplicationAvailable, _appFixture.ApplicationUnavailableSkipReason);
+
+        const string PluginId = "e2e.audit-plugin";
+        const string DisplayName = "E2E Audit Plugin";
+        await _appFixture.SeedAuditLoadedPluginAsync(PluginId, DisplayName, nameof(PluginIntegrityKind.MissingManifest));
+
+        await using var pageObject = await PluginSettingsPageObject.CreateAsync(_browserFixture.Browser!, _appFixture.BaseAddress);
+        await pageObject.LoginAsync(RezepteAppFixture.TestUsername, RezepteAppFixture.TestPassword);
+        await pageObject.NavigateToPluginSettingsAsync();
+        await pageObject.WaitForPluginRowAsync(DisplayName);
+
+        var statusText = await pageObject.GetPluginStatusTextAsync(DisplayName);
+        statusText.Should().Contain("Geladen",
+            "audit mode keeps the plugin loaded despite the failed verification");
+        statusText.Should().Contain("Nicht verifiziert",
+            "the audit badge warns that the loaded plugin failed integrity verification");
+
+        var nameText = await pageObject.GetPluginNameCellTextAsync(DisplayName);
+        nameText.Should().Contain("Für das Plugin liegt kein Integritätsmanifest vor.",
+            "the name cell must show the localized failure reason");
+        nameText.Should().Contain("Das Plugin wurde im Audit-Modus geladen",
+            "the name cell must show the localized audit hint");
+        nameText.Should().NotContain("MissingManifest",
+            "the raw failure kind must not be rendered");
+
+        (await pageObject.CountPluginNameCellTitlesAsync(DisplayName)).Should().Be(0,
+            "no tooltip must expose the raw verifier error text");
     }
 }

@@ -1,7 +1,6 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using System.Text.Json
 @inject ApiClient Client
-@inject AuthenticationStateProvider AuthStateProvider
 @inject ILogger<Rezepte.Web.Components.Settings.AiSettings> Logger
 @inject IStringLocalizer<UiStrings> Localizer
 
@@ -202,6 +201,9 @@
 </style>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private bool isLoading = true;
     private bool isSaving;
     private bool userAiEnabled;
@@ -291,8 +293,8 @@
                     globalDisableOnLimitReached = dis;
             }
 
-            var auth = await AuthStateProvider.GetAuthenticationStateAsync();
-            isAdmin = auth.User.IsInRole("Admin");
+            var auth = AuthStateTask is null ? null : await AuthStateTask;
+            isAdmin = auth?.User.IsInRole("Admin") ?? false;
         }
         catch (Exception ex)
         {
