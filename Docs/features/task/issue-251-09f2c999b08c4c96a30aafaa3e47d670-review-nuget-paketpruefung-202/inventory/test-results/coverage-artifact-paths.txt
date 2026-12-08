@@ -1,2 +1,0 @@
-Rezepte.Tests/TestResults/13d985e9-5394-417a-a562-0e73fdc36018/coverage.cobertura.xml
-Rezepte.Tests/TestResults/inventory-deterministic-coverage.trx
