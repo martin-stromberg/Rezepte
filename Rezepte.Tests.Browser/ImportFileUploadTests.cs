@@ -58,7 +58,7 @@ public class ImportFileUploadTests
         await recipeCard.ClickAsync();
         await page.WaitForURLAsync("**/recipes/*", new PageWaitForURLOptions { Timeout = 15000 });
         await Expect(page.Locator("h1, h2").First).ToContainTextAsync(expectedTitle, new LocatorAssertionsToContainTextOptions { Timeout = 30000 });
-        (await page.Locator("img.img-fluid").CountAsync()).Should().BeGreaterThan(0, "the imported photo must be attached to the recipe");
+        await Expect(page.Locator("img.img-fluid")).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30000 });
     }
 
     /// <summary>

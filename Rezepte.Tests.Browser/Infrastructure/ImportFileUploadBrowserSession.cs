@@ -27,6 +27,13 @@ internal static class ImportFileUploadBrowserSession
         var page = pageObject.Page;
         await pageObject.GotoAsync("/");
 
+        await OpenCreateDialogWithRetryAsync(page, "button[title='Neues Rezept anlegen']");
+
+        return pageObject;
+    }
+
+    internal static async Task OpenCreateDialogWithRetryAsync(IPage page, string buttonSelector)
+    {
         // The dialog-open button's @onclick handler only works once the interactive circuit
         // is attached; a click landing before that is dropped silently, so the click is
         // retried until the overlay renders (or the overall deadline expires).
@@ -36,7 +43,7 @@ internal static class ImportFileUploadBrowserSession
         {
             try
             {
-                await page.Locator("button[title='Neues Rezept anlegen']").ClickAsync(new LocatorClickOptions { Timeout = 3000 });
+                await page.Locator(buttonSelector).ClickAsync(new LocatorClickOptions { Timeout = 3000 });
                 await overlay.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 5000 });
                 break;
             }
@@ -45,8 +52,6 @@ internal static class ImportFileUploadBrowserSession
                 // Retry until the interactive circuit is attached.
             }
         }
-
-        return pageObject;
     }
 
     /// <summary>
