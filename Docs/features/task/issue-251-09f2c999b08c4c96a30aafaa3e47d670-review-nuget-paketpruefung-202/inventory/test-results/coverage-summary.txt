@@ -1,0 +1,1 @@
+line-rate=0.7709999999999999 branch-rate=0.43270000000000003 lines-covered=19983 lines-valid=25915

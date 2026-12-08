@@ -1,0 +1,19 @@
+  Rezepte.Import.Abstractions -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Abstractions\bin\Release\net11.0\Rezepte.Import.Abstractions.dll
+  Rezepte.Updater.TestHost -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Updater.TestHost\bin\Release\net11.0\Rezepte.Updater.TestHost.dll
+  Rezepte.Import.PluginSdk -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.PluginSdk\bin\Release\net11.0\Rezepte.Import.PluginSdk.dll
+  Rezepte.Tests.PluginFixture -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests.PluginFixture\bin\Release\net11.0\Rezepte.Tests.PluginFixture.dll
+  Rezepte.Tests.PhotoImportPlugin -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests.PhotoImportPlugin\bin\Release\net11.0\Rezepte.Tests.PhotoImportPlugin.dll
+  Rezepte.Import.Plugins.Backup -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Plugins.Backup\bin\Release\net11.0\Rezepte.Import.Plugins.Backup.dll
+  Rezepte.Web -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Web\bin\Release\net11.0\Rezepte.Web.dll
+  Rezepte.Web -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Web\bin\Release\net11.0\Rezepte.Web.dll
+  Rezepte.Import.Plugins.AIUrl -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Plugins.AIUrl\bin\Release\net11.0\Rezepte.Import.Plugins.AIUrl.dll
+  Rezepte.Import.Plugins.AIFoto -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Plugins.AIFoto\bin\Release\net11.0\Rezepte.Import.Plugins.AIFoto.dll
+  Rezepte.Web -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Web\bin\Release\net11.0\publish\
+  Rezepte.Tests.Browser -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests.Browser\bin\Release\net11.0\Rezepte.Tests.Browser.dll
+  Rezepte.Tests -> D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests\bin\Release\net11.0\Rezepte.Tests.dll
+
+Der Buildvorgang wurde erfolgreich ausgeführt.
+    0 Warnung(en)
+    0 Fehler
+
+Verstrichene Zeit 00:00:12.12

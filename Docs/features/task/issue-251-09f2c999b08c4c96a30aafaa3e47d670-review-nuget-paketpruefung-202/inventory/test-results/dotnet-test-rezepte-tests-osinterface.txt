@@ -1,0 +1,28 @@
+Testlauf für "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests\bin\Release\net11.0\Rezepte.Tests.dll" (.NETCoreApp,Version=v11.0)
+Insgesamt 1 Testdateien stimmten mit dem angegebenen Muster überein.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 11.0.0)
+[xUnit.net 00:00:00.17]   Discovering: Rezepte.Tests
+[xUnit.net 00:00:00.52]   Discovered:  Rezepte.Tests
+[xUnit.net 00:00:00.67]   Starting:    Rezepte.Tests
+  Bestanden Rezepte.Tests.Services.Import.PluginManagerTests.InitializeAsync_ShouldLoadPublishedExternalChefkochPluginWithoutAdjacentContractAssembly [14 ms]
+  Bestanden Rezepte.Tests.Services.Import.PluginManagerTests.InitializeAsync_ShouldLoadAllPublishedExternalOnlinePluginsWithoutAdjacentContractAssembly [2 ms]
+  Bestanden Rezepte.Tests.TestHelpers.TempDirectoryCleanupTests.DeleteBestEffort_ProcessesToKill_KillsProcessAndDeletesDirectory [103 ms]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportFailsFastWhenUnexpectedContractFileExists [615 ms]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportFailsFastWhenRequiredPluginSdkPathIsMissing [486 ms]
+  Bestanden Rezepte.Tests.Deployment.DeploymentDocumentationTests.FrameworkDependentLinuxPublish_ShouldProduceDocumentedEntrypointAndRuntimeFrameworks [9 s]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportedBaselineAssembliesUseContractVersion [12 s]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportFailsFastWhenParameterVersionDiffersFromDirectoryBuildProps [463 ms]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportIgnoresBuildArtifactsInContractDirectories [7 s]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportFailsFastWhenSensitiveContractFileExists [535 ms]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportIsReproducibleForSameSourcesAndCommit [14 s]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportFailsFastWhenDirectoryBuildPropsIsMissing [455 ms]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportCreatesManifestWithSafeRelativePathsAndHashes [7 s]
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportUsesLatestStoredApiCompatBaselineBelowCurrentVersion [7 s]
+[xUnit.net 00:01:07.89]   Finished:    Rezepte.Tests (ID = 'a4a47f62d3cd06d3b226fbede75848747330eb4b44a8b24bb239fe4086a82c6b')
+  Bestanden Rezepte.Tests.ContractExport.ContractExportScriptTests.ExportedWorkspaceBuildsOutsideRepository [15 s]
+Ergebnisdatei: D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests\TestResults\inventory-os-interface.trx
+
+Der Testlauf war erfolgreich.
+Gesamtzahl Tests: 15
+     Bestanden: 15
+ Gesamtzeit: 1,1358 Minuten

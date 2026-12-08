@@ -1,0 +1,111 @@
+GitHub-Fakten, abgerufen per gh am
+UTC 2026-12-08T04:10:42Z
+
+PR #230 chore: Turnusmäßige NuGet-Paketprüfung — Updates und Drift-Vereinheitlichung (Issue #227) state=MERGED base=staging head=task/issue-227-dbc4120f07334ed8be42a585c6b7ddaf-review-nuget-paketpruefung-202 mergedAt=2026-11-24T02:58:20Z mergeCommit=d90e0180af6dd034ee0502a7efa7e64b9d2b72a7 url=https://github.com/martin-stromberg/Rezepte/pull/230
+Issue #227 [Review] NuGet-Paketprüfung – 2026-11-23 state=CLOSED closedAt=2026-11-24T03:09:44Z url=https://github.com/martin-stromberg/Rezepte/issues/227
+Issue #228 Test-Stack-Migration: xunit.v3 + bunit 2.x (+ AngleSharp) state=CLOSED closedAt=2026-11-27T09:52:03Z url=https://github.com/martin-stromberg/Rezepte/issues/228
+Issue #229 QuestPDF 2026.9.x: Font-/Settings-Migration vor Update state=CLOSED closedAt=2026-11-27T09:52:04Z url=https://github.com/martin-stromberg/Rezepte/issues/229
+Issue #233 .NET11 state=CLOSED closedAt=2026-11-27T09:52:05Z url=https://github.com/martin-stromberg/Rezepte/issues/233
+PR #235 feat: Migrate solution to .NET 11 state=MERGED base=staging head=task/issue-233-a6a76b9511a848bcb7504e6cb9647419-net11 mergedAt=2026-11-24T19:31:00Z url=https://github.com/martin-stromberg/Rezepte/pull/235
+
+--- PR #230 aufgeschoben excerpt ---
+5-- **24 `PackageReference`-Version-Bumps** in 6 `*.csproj` umgesetzt (Risiko niedrig–mittel)
+6-- **`Microsoft.*`-Versionsdrift vereinheitlicht**: `10.0.0`/`10.0.9`/`10.0.11` → einheitlich `10.0.15` (höchste gemeinsame `10.0.x`, .NET-10-Servicing-Linie; gegen nuget.org verifiziert)
+7:- **4 Empfehlungen aufgeschoben** (Risiko hoch / Breaking Changes): `xunit`→`xunit.v3`, `bunit`→2.x + `AngleSharp`→1.10.x (binär gekoppelt) → Folge-Issue #228; `QuestPDF`→2026.9.x (Font-/Settings-Breaking-Changes) → Folge-Issue #229
+8-- **Schwachstellen:** kein Befund (`dotnet list package --vulnerable --include-transitive`, alle 10 Projekte — deckungsgleich mit dem `security-scan.yml`-Gate)
+9-
+10-**Akzeptanzkriterien erfüllt:** `dotnet build` fehlerfrei (0 Warnungen, inkl. `TreatWarningsAsErrors`), `dotnet test` grün (774/774 `Rezepte.Tests` + 35/35 `Rezepte.Tests.Browser` = Baseline), keine neuen Warnungen.
+11-
+12-## Analysebericht
+13-
+14-
+15-- **Schwachstellen:** kein Befund —
+16-  `dotnet list Rezepte.sln package --vulnerable --include-transitive` ist für alle
+17-  10 Projekte befundfrei (identisch zum blockierenden CI-Gate in
+18-  `.github/actions/security-scan` bzw. `security-scan.yml`, wöchentlicher
+19-  Montags-Scan; Nachweis: `implementation/dotnet-list-package-vulnerable-*.txt`).
+--
+29-## Pakettabelle und Entscheidungen
+30-
+31:Legende Entscheidung: **PR** = in diesem Lauf aktualisiert, **aufgeschoben** =
+32:dokumentiert/Folge-Issue, **keine Aktion** = aktuell bzw. nicht bewertbar.
+33-
+34-| Paket | Projekt(e) | Installiert | Linientreues Ziel | Typ | Risiko | Entscheidung / Begründung |
+35-|-------|-----------|------------|-------------------|-----|--------|---------------------------|
+36-| `Microsoft.AspNetCore.Authentication.JwtBearer` | Web | 10.0.9 | 10.0.15 | Patch | mittel (produktionskritisch) | PR — Servicing-Patch der .NET-10-Linie, Drift-Ausgleich |
+37-| `Microsoft.EntityFrameworkCore.Design` | Web | 10.0.11 | 10.0.15 | Patch | niedrig (Design-/Build-Asset) | PR — Drift-Ausgleich |
+38-| `Microsoft.EntityFrameworkCore.Sqlite` | Web | 10.0.11 | 10.0.15 | Patch | mittel (produktiv, DB-Provider) | PR — Servicing-Patch, kein Migrationsbedarf |
+39:| `QuestPDF` | Web | 2026.7.0 | 2026.9.2 | Minor-artig | hoch (nach Release-Notes-Prüfung hochgestuft) | **aufgeschoben** — Release 2026.9.0 enthält dokumentierte Breaking Changes: `UseSystemFonts` nun `false`, `ThrowOnMissingFontFamilies`/`ThrowOnMissingTextGlyphs` nun `true` als Defaults. Rezepte mit Glyphen außerhalb der gebündelten Lato-Fonts (z. B. Emoji, CJK in Nutzerdaten) würden statt Systemfont-Fallback eine `DocumentDrawingException` auslösen (wird zu `null`-Rückgabe im `PdfGenerator` → stiller Export-Ausfall). Erfordert explizite Font-/Settings-Migration → Folge-Issue |
+40-| `Serilog.AspNetCore` | Web | 10.0.0 | — (11.0.0 = .NET-11-Linie) | Major | hoch / Scope-Ausschluss | keine Aktion — 10.x ist die net10.0-Linie des Pakets (Paketmajor = TFM); kein neueres 10.x-Patch-Release verfügbar |
+41-| `Google.Cloud.Vision.V1` | Web, AIFoto | 3.8.0 | 3.8.0 | — | — | keine Aktion — aktuell |
+42-| `Serilog.Sinks.Console` | Web | 6.1.1 | 6.1.1 | — | — | keine Aktion — aktuell |
+43-| `Serilog.Sinks.File` | Web | 7.0.0 | 7.0.0 | — | — | keine Aktion — aktuell |
+44-| `msTools.Updater` | Web, Tests, TestHost | 0.10.4 | nicht bewertbar | — | nicht bewertbar | keine Aktion — nur lokaler Feed `lib/nuget`, kein nuget.org-Vergleichsstand |
+45-| `Microsoft.AspNetCore.Mvc.Testing` | Tests | 10.0.9 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+46-| `Microsoft.EntityFrameworkCore.InMemory` | Tests | 10.0.11 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+47-| `Microsoft.Extensions.Caching.Memory` | Tests | 10.0.11 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+48-| `Microsoft.NET.Test.Sdk` | Tests, Tests.Browser | 18.7.0 | 18.12.0 | Minor | niedrig | PR |
+49:| `xunit` | Tests, Tests.Browser | 2.9.3 | `xunit.v3` (Nachfolgepaket) | Major + deprecated | hoch | **aufgeschoben** — `xunit.v3` ist ein anderes Paket mit Breaking Changes (Attribute, Runner-Modell); gekoppelt mit `bunit`-Migration → Folge-Issue |
+50-| `xunit.runner.visualstudio` | Tests, Tests.Browser | 3.1.5 | 4.0.1 | Major | mittel | PR — Runner 4.0.1 unterstützt laut Paketdokumentation xUnit.net ≥ 1.9.2 und targetiert net8.0+/net472; Verifikationsgate: Test-Discovery + alle Tests grün |
+51-| `FluentAssertions` | Tests, Tests.Browser | 8.10.0 | 8.11.0 | Minor | niedrig | PR |
+52-| `Moq` | Tests | 4.20.72 | 4.21.0 | Minor | niedrig | PR |
+53:| `bunit` | Tests | 1.40.0 | 2.15.2 | Major | hoch | **aufgeschoben** — Breaking Changes; gekoppelt mit `xunit.v3`-Migration → Folge-Issue |
+54:| `AngleSharp` | Tests | 1.7.3 | 1.10.5 | Minor | mittel (nach Testbruch hochgestuft) | **aufgeschoben** — Update auf 1.10.5 erzeugte 36 × `TypeLoadException` (`add_BeforeToggle` in `Bunit.Web.AngleSharp.HtmlAnchorElementWrapper` ohne Implementation): `bunit` 1.40.0 ist binär an seine AngleSharp-Version gekoppelt; AngleSharp-Update gehört daher in die `bunit`-2.x-Migration → Folge-Issue. Pin bleibt auf 1.7.3 (oberhalb der früheren vulnerable Version, Scan befundfrei) |
+55-| `coverlet.collector` | Tests, Tests.Browser | 10.0.1 | 10.1.1 | Minor | niedrig | PR |
+56-| `Microsoft.Playwright` | Tests.Browser | 1.61.0 | 1.65.1 | Minor | mittel | PR — Browser-Revision-Kopplung: `playwright.ps1 install chromium` vor Testlauf |
+57-| `Xunit.SkippableFact` | Tests.Browser | 1.5.61 | 1.5.85 | Patch | niedrig | PR |
+58-| `Microsoft.Extensions.Caching.Abstractions` | AIFoto | 10.0.9 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+59-| `Microsoft.Extensions.DependencyInjection.Abstractions` | AIFoto, AIUrl | 10.0.9 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+60-| `Microsoft.Extensions.Logging.Abstractions` | AIFoto | 10.0.9 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+61-| `Microsoft.Extensions.Options` | AIFoto | 10.0.9 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+62-| `Microsoft.Extensions.Logging` | AIUrl | 10.0.9 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+63-| `Microsoft.Extensions.Hosting` | TestHost | 10.0.0 | 10.0.15 | Patch | niedrig | PR — Drift-Ausgleich |
+64-
+65-## Ergebnis
+66-
+67-- **24 `PackageReference`-Version-Bumps** (19 Pakete) umgesetzt — davon 13
+68-  `Microsoft.*`-Referenzen zur Drift-Vereinheitlichung auf `10.0.15`.
+69:- **4 Empfehlungen aufgeschoben:** `xunit` → `xunit.v3`, `bunit` 1.x → 2.x
+70:  und `AngleSharp` → 1.10.5 (alle drei gekoppelt in einem Folge-Issue
+71-  „Test-Stack-Migration" — `AngleSharp` ist binär an `bunit` 1.40.0 gebunden)
+72-  sowie `QuestPDF` → 2026.9.2 (Breaking Changes in 2026.9.0;
+73:  Font-/Settings-Migration erforderlich — Folge-Issue).
+74-- **Nicht umgesetzt / dokumentiert:** `Serilog.AspNetCore` 11.0.0 und sämtliche
+75-  `Microsoft.*`-11.x-Stände liegen außerhalb der erlaubten .NET-10-SDK-Linie
+76-  (Scope-Ausschluss der Anforderung); `msTools.Updater` als „nicht bewertbar"
+77-  (lokaler Feed).
+78-
+79-## Verifikationsergebnisse
+80-
+81-| Prüfung | Ergebnis | Nachweis |
+82-|---------|----------|----------|
+83-| `dotnet restore Rezepte.sln` | erfolgreich | `implementation/dotnet-restore-sln-post.txt` |
+84-| `dotnet build Rezepte.Web/Rezepte.Web.csproj -c Release` | fehlerfrei, 0 Warnungen, 0 Fehler | `implementation/dotnet-build-web.txt` |
+85-| `dotnet build Rezepte.sln -c Release -p:TreatWarningsAsErrors=true` | fehlerfrei, 0 Warnungen, 0 Fehler | `implementation/dotnet-build-sln.txt` |
+--
+94-entspricht dem finalen, erfolgreichen Lauf.
+95-
+96:## Aufgeschobene Empfehlungen / Folge-Issues
+97-
+98-1. **Test-Stack-Migration: `xunit.v3` + `bunit` 2.x (+ `AngleSharp`)** —
+99-   `xunit` 2.9.3 ist `deprecated`/`Legacy`; Nachfolger `xunit.v3` ist ein
+100-   separates Paket mit Breaking Changes (Attribute, Runner-Modell,
+101-   Kompatibilität von `Xunit.SkippableFact` und Collections prüfungsbedürftig).
+102-   `bunit` 2.x ist ebenfalls ein Major-Sprung im gleichen Migrationskontext;
+103-   `AngleSharp` ≥ 1.10.x ist binär inkompatibel zu `bunit` 1.40.0
+104-   (`TypeLoadException` `add_BeforeToggle`) und kann daher nur zusammen mit dem
+105:   `bunit`-Upgrade angehoben werden → gebündeltes Folge-Issue.
+106-2. **`QuestPDF` → 2026.9.2** — Breaking Changes in 2026.9.0 (siehe Tabelle):
+107-   Font-Migration/Settings-Konfiguration (`UseSystemFonts`, `ThrowOnMissing*`)
+108-   sowie ggf. Anpassung von Deployment-Skripten (umbenannte native Dateien,
+109:   `LatoFont`-Ordner → `QuestPDF.Fonts.Lato.br`) erforderlich → Folge-Issue.
+110-
+111-## Verweise
+112-
+113-- `security-scan.yml` (wöchentlicher Montags-Scan) und PR-internes Gate
+114-  `dotnet list Rezepte.sln package --vulnerable --include-transitive` —
+115-  beide befundfrei; Befunde dedupliziert per Verweis.
+116-- `docs/dependencies.md` — Paketstrategie unverändert (kein `SQLitePCLRaw`-Pin
+117-  nötig, `NU1903` nicht unterdrückt); Befundstand unverändert, keine Anpassung
+118-  erforderlich.
+119-

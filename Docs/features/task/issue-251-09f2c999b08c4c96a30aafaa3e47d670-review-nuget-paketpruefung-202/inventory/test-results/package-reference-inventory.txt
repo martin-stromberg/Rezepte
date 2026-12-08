@@ -1,0 +1,57 @@
+total_references=36
+unique_packages=27
+
+references:
+Rezepte.Import.Plugins.AIFoto	Google.Cloud.Vision.V1	3.8.0	Rezepte.Import.Plugins.AIFoto/Rezepte.Import.Plugins.AIFoto.csproj:15
+Rezepte.Import.Plugins.AIFoto	Microsoft.Extensions.Caching.Abstractions	11.0.0	Rezepte.Import.Plugins.AIFoto/Rezepte.Import.Plugins.AIFoto.csproj:16
+Rezepte.Import.Plugins.AIFoto	Microsoft.Extensions.DependencyInjection.Abstractions	11.0.0	Rezepte.Import.Plugins.AIFoto/Rezepte.Import.Plugins.AIFoto.csproj:17
+Rezepte.Import.Plugins.AIFoto	Microsoft.Extensions.Logging.Abstractions	11.0.0	Rezepte.Import.Plugins.AIFoto/Rezepte.Import.Plugins.AIFoto.csproj:18
+Rezepte.Import.Plugins.AIFoto	Microsoft.Extensions.Options	11.0.0	Rezepte.Import.Plugins.AIFoto/Rezepte.Import.Plugins.AIFoto.csproj:19
+Rezepte.Import.Plugins.AIUrl	Microsoft.Extensions.DependencyInjection.Abstractions	11.0.0	Rezepte.Import.Plugins.AIUrl/Rezepte.Import.Plugins.AIUrl.csproj:13
+Rezepte.Import.Plugins.AIUrl	Microsoft.Extensions.Logging	11.0.0	Rezepte.Import.Plugins.AIUrl/Rezepte.Import.Plugins.AIUrl.csproj:14
+Rezepte.Tests.Browser	Microsoft.NET.Test.Sdk	18.12.0	Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj:15
+Rezepte.Tests.Browser	xunit.v3	4.0.3	Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj:16
+Rezepte.Tests.Browser	xunit.runner.visualstudio	4.0.1	Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj:17
+Rezepte.Tests.Browser	FluentAssertions	8.11.0	Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj:21
+Rezepte.Tests.Browser	Microsoft.Playwright	1.65.1	Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj:22
+Rezepte.Tests.Browser	coverlet.collector	10.1.1	Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj:23
+Rezepte.Tests	Microsoft.NET.Test.Sdk	18.12.0	Rezepte.Tests/Rezepte.Tests.csproj:15
+Rezepte.Tests	xunit.v3	4.0.3	Rezepte.Tests/Rezepte.Tests.csproj:16
+Rezepte.Tests	xunit.runner.visualstudio	4.0.1	Rezepte.Tests/Rezepte.Tests.csproj:17
+Rezepte.Tests	FluentAssertions	8.11.0	Rezepte.Tests/Rezepte.Tests.csproj:21
+Rezepte.Tests	Microsoft.AspNetCore.Mvc.Testing	11.0.0	Rezepte.Tests/Rezepte.Tests.csproj:22
+Rezepte.Tests	Microsoft.EntityFrameworkCore.InMemory	11.0.0	Rezepte.Tests/Rezepte.Tests.csproj:23
+Rezepte.Tests	Microsoft.Extensions.Caching.Memory	11.0.0	Rezepte.Tests/Rezepte.Tests.csproj:24
+Rezepte.Tests	Moq	4.21.0	Rezepte.Tests/Rezepte.Tests.csproj:25
+Rezepte.Tests	msTools.Updater	0.10.4	Rezepte.Tests/Rezepte.Tests.csproj:26
+Rezepte.Tests	bunit	2.15.2	Rezepte.Tests/Rezepte.Tests.csproj:27
+Rezepte.Tests	AngleSharp	1.10.5	Rezepte.Tests/Rezepte.Tests.csproj:28
+Rezepte.Tests	coverlet.collector	10.1.1	Rezepte.Tests/Rezepte.Tests.csproj:29
+Rezepte.Updater.TestHost	Microsoft.Extensions.Hosting	11.0.0	Rezepte.Updater.TestHost/Rezepte.Updater.TestHost.csproj:19
+Rezepte.Updater.TestHost	msTools.Updater	0.10.4	Rezepte.Updater.TestHost/Rezepte.Updater.TestHost.csproj:20
+Rezepte.Web	Google.Cloud.Vision.V1	3.8.0	Rezepte.Web/Rezepte.Web.csproj:13
+Rezepte.Web	Microsoft.AspNetCore.Authentication.JwtBearer	11.0.0	Rezepte.Web/Rezepte.Web.csproj:14
+Rezepte.Web	Microsoft.EntityFrameworkCore.Design	11.0.0	Rezepte.Web/Rezepte.Web.csproj:15
+Rezepte.Web	Microsoft.EntityFrameworkCore.Sqlite	11.0.0	Rezepte.Web/Rezepte.Web.csproj:19
+Rezepte.Web	QuestPDF	2026.9.2	Rezepte.Web/Rezepte.Web.csproj:20
+Rezepte.Web	Serilog.AspNetCore	11.0.0	Rezepte.Web/Rezepte.Web.csproj:21
+Rezepte.Web	Serilog.Sinks.Console	6.1.1	Rezepte.Web/Rezepte.Web.csproj:22
+Rezepte.Web	Serilog.Sinks.File	7.0.0	Rezepte.Web/Rezepte.Web.csproj:23
+Rezepte.Web	msTools.Updater	0.10.4	Rezepte.Web/Rezepte.Web.csproj:24
+
+projects_without_package_references:
+Rezepte.Import.Abstractions	Rezepte.Import.Abstractions/Rezepte.Import.Abstractions.csproj
+Rezepte.Import.PluginSdk	Rezepte.Import.PluginSdk/Rezepte.Import.PluginSdk.csproj
+Rezepte.Import.Plugins.Backup	Rezepte.Import.Plugins.Backup/Rezepte.Import.Plugins.Backup.csproj
+Rezepte.Tests.PhotoImportPlugin	Rezepte.Tests.PhotoImportPlugin/Rezepte.Tests.PhotoImportPlugin.csproj
+Rezepte.Tests.PluginFixture	Rezepte.Tests.PluginFixture/Rezepte.Tests.PluginFixture.csproj
+
+multiuse:
+coverlet.collector	refs=2	versions=10.1.1	drift=False	projects=Rezepte.Tests.Browser, Rezepte.Tests
+FluentAssertions	refs=2	versions=8.11.0	drift=False	projects=Rezepte.Tests.Browser, Rezepte.Tests
+Google.Cloud.Vision.V1	refs=2	versions=3.8.0	drift=False	projects=Rezepte.Import.Plugins.AIFoto, Rezepte.Web
+Microsoft.Extensions.DependencyInjection.Abstractions	refs=2	versions=11.0.0	drift=False	projects=Rezepte.Import.Plugins.AIFoto, Rezepte.Import.Plugins.AIUrl
+Microsoft.NET.Test.Sdk	refs=2	versions=18.12.0	drift=False	projects=Rezepte.Tests.Browser, Rezepte.Tests
+msTools.Updater	refs=3	versions=0.10.4	drift=False	projects=Rezepte.Tests, Rezepte.Updater.TestHost, Rezepte.Web
+xunit.runner.visualstudio	refs=2	versions=4.0.1	drift=False	projects=Rezepte.Tests.Browser, Rezepte.Tests
+xunit.v3	refs=2	versions=4.0.3	drift=False	projects=Rezepte.Tests.Browser, Rezepte.Tests

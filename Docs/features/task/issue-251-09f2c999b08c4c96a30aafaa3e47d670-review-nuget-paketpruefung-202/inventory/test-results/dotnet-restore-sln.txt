@@ -1,0 +1,12 @@
+  Wiederherzustellende Projekte werden ermittelt...
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Abstractions\Rezepte.Import.Abstractions.csproj" wiederhergestellt (in 2 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests.PhotoImportPlugin\Rezepte.Tests.PhotoImportPlugin.csproj" wiederhergestellt (in 6 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Plugins.Backup\Rezepte.Import.Plugins.Backup.csproj" wiederhergestellt (in 5 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests.PluginFixture\Rezepte.Tests.PluginFixture.csproj" wiederhergestellt (in 6 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.PluginSdk\Rezepte.Import.PluginSdk.csproj" wiederhergestellt (in 6 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Plugins.AIUrl\Rezepte.Import.Plugins.AIUrl.csproj" wiederhergestellt (in 54 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Import.Plugins.AIFoto\Rezepte.Import.Plugins.AIFoto.csproj" wiederhergestellt (in 218 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Updater.TestHost\Rezepte.Updater.TestHost.csproj" wiederhergestellt (in 299 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests.Browser\Rezepte.Tests.Browser.csproj" wiederhergestellt (in 384 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Tests\Rezepte.Tests.csproj" wiederhergestellt (in 384 ms.).
+  "D:\Repositories\softwareschmiede\09f2c999-b08c-4c96-a30a-afaa3e47d670\Rezepte.Web\Rezepte.Web.csproj" wiederhergestellt (in 398 ms.).
