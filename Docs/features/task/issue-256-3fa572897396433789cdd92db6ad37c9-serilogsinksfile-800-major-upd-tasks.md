@@ -29,5 +29,6 @@
 | 25 | Dokumentation | `Docs/help/index.md` um den Verweis auf `logging.md` ergänzen | Erledigt | DependenciesDocumentation_ShouldDocumentSerilogFileSink8Decision |
 | 26 | Dokumentation | Entscheidungsquellen, Datum und finale Verifikationsnachweise im persistenten Dokumentationsstand zusammenführen | Erledigt | Entscheidungsquellen/Datum in Docs/dependencies.md und changes.log |
 | 27 | Abschluss | PR gegen `staging` vorbereiten und die Issue-Verknüpfung mit Closing-Keyword für Issue #256 sicherstellen | Erledigt | PR #259 gegen `staging` erstellt; Implementierungs-Commit enthält `Closes #256` |
+| 28 | Dokumentation | `Docs/RELEASE_NOTES.md` um den v8-`Fatal`-Flush-Hinweis ergänzen und bestehende Einträge des laufenden Release-Zyklus unverändert erhalten | Erledigt | Dokumentationsdiff geprüft; `DeploymentDocumentationTests` 4/4 erfolgreich |
 
 Einordnung zu Aufgabe 27: Die PR-Vorbereitung ist kein implementierungs- oder dokumentationsseitiges Planelement, sondern ein SCM-/Orchestrator-Abschlussschritt nach dem lifecycle-internen Abschluss-Commit. Sie bleibt bis zu diesem nachgelagerten Schritt offen und wird im Plan-Review nicht als Implementierungslücke gewertet.
