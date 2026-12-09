@@ -15,6 +15,7 @@
 - Provenance for plugins installed from GitHub sources: release asset digests are verified on download and the installed hashes are recorded; restrictive file permissions for the `plugins/` directory are documented in the installation guide.
 - Documented procedure for rotating the JWT signing key (`Jwt:Key`/`Jwt__Key`) in the installation guide — replacing the key and restarting the service immediately invalidates all previously issued tokens.
 - Fixed a silent degradation to anonymous authentication in interactive circuits — search, owner toolbar, shopping list, and upload token now correctly use the signed-in user's authentication state.
+- Fatal application log events are now flushed to disk more reliably after the `Serilog.Sinks.File` 8.0.0 upgrade; logging configuration, daily rolling and seven-day retention remain unchanged.
 
 ## Wichtige Hinweise vor dem Update
 
@@ -31,3 +32,4 @@
 - Provenance für aus GitHub-Quellen installierte Plugins: Release-Asset-Digests werden beim Download geprüft und die installierten Hashes protokolliert; restriktive Dateirechte für das `plugins/`-Verzeichnis sind in der Installationsanleitung dokumentiert.
 - Dokumentierte Prozedur zum Rotieren des JWT-Signierschlüssels (`Jwt:Key`/`Jwt__Key`) in der Installationsanleitung — Schlüsseltausch und Dienstneustart machen alle zuvor ausgestellten Tokens sofort ungültig.
 - Stille Degradation auf „anonym" in interaktiven Circuits behoben — Suche, Owner-Toolbar, Einkaufsliste und Upload-Token nutzen nun korrekt den Authentifizierungszustand des angemeldeten Benutzers.
+- `Fatal`-Ereignisse des Anwendungsprotokolls werden nach der Umstellung auf `Serilog.Sinks.File` 8.0.0 zuverlässiger auf den Datenträger geschrieben; Logging-Konfiguration, tägliche Rollierung und siebentägige Retention bleiben unverändert.
