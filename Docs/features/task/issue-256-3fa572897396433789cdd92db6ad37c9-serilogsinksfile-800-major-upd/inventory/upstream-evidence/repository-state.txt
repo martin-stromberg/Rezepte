@@ -1,0 +1,27 @@
+Ermittelt per git ls-remote/Clone am 2026-12-09 (lokale Zeit +01:00).
+
+Tags in https://github.com/serilog/serilog.git:
+53280f51d74deaa3e1bcde686a1653737832422d	refs/tags/Serilog.Sinks.File/v7.0.0
+4591c03ab076027498ce064ed89b549e9979f0a6	refs/tags/Serilog.Sinks.File/v8.0.0
+
+Tag v7 in altem Repository:
+53280f51d74deaa3e1bcde686a1653737832422d	refs/tags/v7.0.0
+
+origin/main im untersuchten Clone:
+560595b1e9a64f0d7c12dc14d843a70d075f0fd4 2026-12-08T18:15:51+10:00 Merge pull request #2343 from nblumhardt/no-hard-grpc-gzip-failure
+
+File-spezifische Commits seit v8.0.0 im untersuchten Clone:
+0
+
+Commits im File-Bereich v7..v8:
+16ea441e 2026-12-04T13:34:49+10:00 Fix inter-project README links; update version files to publish all inventory, so that Extensions.Logging.File and Sinks.File can go out with the desired versions.
+79148cc4 2026-12-04T13:14:25+10:00 Align Serilog.Sinks.File with the repository structure
+eb4f8f07 2026-12-04T13:08:02+10:00 Arrange Serilog.Sinks.File for import into the serilog/serilog monorepo
+5d0b1d87 2026-06-19T10:47:03+02:00 Shorten ObjectDisposedException catch comment per review
+25384c10 2026-05-12T10:19:27+02:00 Silence ObjectDisposedException race in PeriodicFlushToDiskSink
+47fa427c 2026-03-07T13:16:30+10:00 Update XDOC for `path` parameter
+dd0c32b5 2025-11-13T22:09:32+01:00 Merge branch 'serilog:dev' into dev
+957a5b0e 2025-11-13T21:02:16+01:00 Always flush sink on Fatal events
+16c634d6 2025-11-13T20:38:03+01:00 Revert "Allow the sink to flush for events of a minimum log level"
+34be0397 2025-11-04T19:07:45+10:00 Don't try running net48 tests on Linux/macOS
+9f05a097 2025-11-02T17:32:49+01:00 Allow the sink to flush for events of a minimum log level

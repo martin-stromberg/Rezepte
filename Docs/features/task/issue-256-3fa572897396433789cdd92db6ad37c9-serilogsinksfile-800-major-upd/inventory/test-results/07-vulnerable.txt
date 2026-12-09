@@ -1,0 +1,21 @@
+  Wiederherzustellende Projekte werden ermittelt...
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Import.Abstractions\Rezepte.Import.Abstractions.csproj" wiederhergestellt (in 7 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Web\Rezepte.Web.csproj" wiederhergestellt (in 86 ms.).
+  9 von 11 Projekten sind für die Wiederherstellung auf dem neuesten Stand.
+
+Die folgenden Quellen wurden verwendet:
+   D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\lib\nuget
+   https://api.nuget.org/v3/index.json
+   C:\Program Files (x86)\Microsoft SDKs\NuGetPackages\
+
+Für das angegebene Projekt "Rezepte.Web" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Abstractions" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests.PluginFixture" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Plugins.Backup" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Plugins.AIFoto" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Plugins.AIUrl" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.PluginSdk" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests.Browser" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Updater.TestHost" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests.PhotoImportPlugin" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.

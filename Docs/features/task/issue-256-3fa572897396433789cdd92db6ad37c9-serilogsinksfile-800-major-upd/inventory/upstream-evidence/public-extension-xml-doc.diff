@@ -1,0 +1,196 @@
+diff --git a/src/Serilog.Sinks.File/FileLoggerConfigurationExtensions.cs b/src/Serilog.Sinks.File/FileLoggerConfigurationExtensions.cs
+index e3e8bcf2..7acab3ea 100644
+--- a/src/Serilog.Sinks.File/FileLoggerConfigurationExtensions.cs
++++ b/src/Serilog.Sinks.File/FileLoggerConfigurationExtensions.cs
+@@ -37,9 +37,10 @@ public static class FileLoggerConfigurationExtensions
+     /// <summary>
+     /// Write log events to the specified file.
+     /// </summary>
+     /// <param name="sinkConfiguration">Logger sink configuration.</param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+@@ -48,10 +49,10 @@ public static class FileLoggerConfigurationExtensions
+     /// the default is "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}".</param>
+     /// <param name="fileSizeLimitBytes">The approximate maximum size, in bytes, to which a log file will be allowed to grow.
+     /// For unrestricted growth, pass null. The default is 1 GB. To avoid writing partial events, the last event within the limit
+     /// will be written in full even if it exceeds the limit.</param>
+-    /// <param name="buffered">Indicates if flushing to the output file can be buffered or not. The default
+-    /// is false.</param>
++    /// <param name="buffered">Indicates if flushing of non-fatal <see cref="LogEventLevel.Fatal"/> events to the output file
++    /// can be buffered or not. The default is false.</param>
+     /// <param name="shared">Allow the log file to be shared by multiple processes. The default is false.</param>
+     /// <param name="flushToDiskInterval">If provided, a full disk flush will be performed periodically at the specified interval.</param>
+     /// <returns>Configuration object allowing method chaining.</returns>
+     /// <remarks>The file will be written using the UTF-8 character set.</remarks>
+@@ -80,18 +81,19 @@ public static class FileLoggerConfigurationExtensions
+     /// text for the file. If control of regular text formatting is required, use the other
+     /// overload of <see cref="File(LoggerSinkConfiguration, string, LogEventLevel, string, IFormatProvider, long?, LoggingLevelSwitch, bool, bool, TimeSpan?)"/>
+     /// and specify the outputTemplate parameter instead.
+     /// </param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+     /// <param name="fileSizeLimitBytes">The approximate maximum size, in bytes, to which a log file will be allowed to grow.
+     /// For unrestricted growth, pass null. The default is 1 GB. To avoid writing partial events, the last event within the limit
+     /// will be written in full even if it exceeds the limit.</param>
+-    /// <param name="buffered">Indicates if flushing to the output file can be buffered or not. The default
+-    /// is false.</param>
++    /// <param name="buffered">Indicates if flushing of non-fatal <see cref="LogEventLevel.Fatal"/> events to the output file
++    /// can be buffered or not. The default is false.</param>
+     /// <param name="shared">Allow the log file to be shared by multiple processes. The default is false.</param>
+     /// <param name="flushToDiskInterval">If provided, a full disk flush will be performed periodically at the specified interval.</param>
+     /// <returns>Configuration object allowing method chaining.</returns>
+     /// <remarks>The file will be written using the UTF-8 character set.</remarks>
+@@ -114,9 +116,10 @@ public static class FileLoggerConfigurationExtensions
+     /// <summary>
+     /// Write log events to the specified file.
+     /// </summary>
+     /// <param name="sinkConfiguration">Logger sink configuration.</param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+@@ -125,10 +128,10 @@ public static class FileLoggerConfigurationExtensions
+     /// the default is "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}".</param>
+     /// <param name="fileSizeLimitBytes">The approximate maximum size, in bytes, to which a log file will be allowed to grow.
+     /// For unrestricted growth, pass null. The default is 1 GB. To avoid writing partial events, the last event within the limit
+     /// will be written in full even if it exceeds the limit.</param>
+-    /// <param name="buffered">Indicates if flushing to the output file can be buffered or not. The default
+-    /// is false.</param>
++    /// <param name="buffered">Indicates if flushing of non-fatal <see cref="LogEventLevel.Fatal"/> events to the output file
++    /// can be buffered or not. The default is false.</param>
+     /// <param name="shared">Allow the log file to be shared by multiple processes. The default is false.</param>
+     /// <param name="flushToDiskInterval">If provided, a full disk flush will be performed periodically at the specified interval.</param>
+     /// <param name="rollingInterval">The interval at which logging will roll over to a new file.</param>
+     /// <param name="rollOnFileSizeLimit">If <code>true</code>, a new file will be created when the file size limit is reached. Filenames
+@@ -166,18 +169,19 @@ public static class FileLoggerConfigurationExtensions
+     /// text for the file. If control of regular text formatting is required, use the other
+     /// overload of <see cref="File(LoggerSinkConfiguration, string, LogEventLevel, string, IFormatProvider, long?, LoggingLevelSwitch, bool, bool, TimeSpan?, RollingInterval, bool, int?, Encoding, FileLifecycleHooks, TimeSpan?)"/>
+     /// and specify the outputTemplate parameter instead.
+     /// </param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+     /// <param name="fileSizeLimitBytes">The approximate maximum size, in bytes, to which a log file will be allowed to grow.
+     /// For unrestricted growth, pass null. The default is 1 GB. To avoid writing partial events, the last event within the limit
+     /// will be written in full even if it exceeds the limit.</param>
+-    /// <param name="buffered">Indicates if flushing to the output file can be buffered or not. The default
+-    /// is false.</param>
++    /// <param name="buffered">Indicates if flushing of non-fatal <see cref="LogEventLevel.Fatal"/> events to the output file
++    /// can be buffered or not. The default is false.</param>
+     /// <param name="shared">Allow the log file to be shared by multiple processes. The default is false.</param>
+     /// <param name="flushToDiskInterval">If provided, a full disk flush will be performed periodically at the specified interval.</param>
+     /// <param name="rollingInterval">The interval at which logging will roll over to a new file.</param>
+     /// <param name="rollOnFileSizeLimit">If <code>true</code>, a new file will be created when the file size limit is reached. Filenames
+@@ -209,9 +213,10 @@ public static class FileLoggerConfigurationExtensions
+     /// <summary>
+     /// Write log events to the specified file.
+     /// </summary>
+     /// <param name="sinkConfiguration">Logger sink configuration.</param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+@@ -220,10 +225,10 @@ public static class FileLoggerConfigurationExtensions
+     /// the default is "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}".</param>
+     /// <param name="fileSizeLimitBytes">The approximate maximum size, in bytes, to which a log file will be allowed to grow.
+     /// For unrestricted growth, pass null. The default is 1 GB. To avoid writing partial events, the last event within the limit
+     /// will be written in full even if it exceeds the limit.</param>
+-    /// <param name="buffered">Indicates if flushing to the output file can be buffered or not. The default
+-    /// is false.</param>
++    /// <param name="buffered">Indicates if flushing of non-fatal <see cref="LogEventLevel.Fatal"/> events to the output file
++    /// can be buffered or not. The default is false.</param>
+     /// <param name="shared">Allow the log file to be shared by multiple processes. The default is false.</param>
+     /// <param name="flushToDiskInterval">If provided, a full disk flush will be performed periodically at the specified interval.</param>
+     /// <param name="rollingInterval">The interval at which logging will roll over to a new file.</param>
+     /// <param name="rollOnFileSizeLimit">If <code>true</code>, a new file will be created when the file size limit is reached. Filenames
+@@ -282,18 +287,19 @@ public static class FileLoggerConfigurationExtensions
+     /// text for the file. If control of regular text formatting is required, use the other
+     /// overload of <see cref="File(LoggerSinkConfiguration, string, LogEventLevel, string, IFormatProvider, long?, LoggingLevelSwitch, bool, bool, TimeSpan?, RollingInterval, bool, int?, Encoding, FileLifecycleHooks, TimeSpan?)"/>
+     /// and specify the outputTemplate parameter instead.
+     /// </param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+     /// <param name="fileSizeLimitBytes">The approximate maximum size, in bytes, to which a log file will be allowed to grow.
+     /// For unrestricted growth, pass null. The default is 1 GB. To avoid writing partial events, the last event within the limit
+     /// will be written in full even if it exceeds the limit.</param>
+-    /// <param name="buffered">Indicates if flushing to the output file can be buffered or not. The default
+-    /// is false.</param>
++    /// <param name="buffered">Indicates if flushing of non-fatal <see cref="LogEventLevel.Fatal"/> events to the output file
++    /// can be buffered or not. The default is false.</param>
+     /// <param name="shared">Allow the log file to be shared by multiple processes. The default is false.</param>
+     /// <param name="flushToDiskInterval">If provided, a full disk flush will be performed periodically at the specified interval.</param>
+     /// <param name="rollingInterval">The interval at which logging will roll over to a new file.</param>
+     /// <param name="rollOnFileSizeLimit">If <code>true</code>, a new file will be created when the file size limit is reached. Filenames
+@@ -345,9 +351,10 @@ public static class FileLoggerConfigurationExtensions
+     /// <summary>
+     /// Write log events to the specified file.
+     /// </summary>
+     /// <param name="sinkConfiguration">Logger sink configuration.</param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+@@ -384,9 +391,10 @@ public static class FileLoggerConfigurationExtensions
+     /// text for the file. If control of regular text formatting is required, use the other
+     /// overload of <see cref="File(LoggerAuditSinkConfiguration, string, LogEventLevel, string, IFormatProvider, LoggingLevelSwitch)"/>
+     /// and specify the outputTemplate parameter instead.
+     /// </param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+@@ -415,9 +423,10 @@ public static class FileLoggerConfigurationExtensions
+     /// <summary>
+     /// Write audit log events to the specified file.
+     /// </summary>
+     /// <param name="sinkConfiguration">Logger sink configuration.</param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>
+@@ -462,9 +471,10 @@ public static class FileLoggerConfigurationExtensions
+     /// text for the file. If control of regular text formatting is required, use the other
+     /// overload of <see cref="File(LoggerAuditSinkConfiguration, string, LogEventLevel, string, IFormatProvider, LoggingLevelSwitch, Encoding, FileLifecycleHooks)"/>
+     /// and specify the outputTemplate parameter instead.
+     /// </param>
+-    /// <param name="path">Path to the file.</param>
++    /// <param name="path">Path to the file. Absolute paths are recommended. Relative paths will be resolved
++    /// under the current working directory at runtime (i.e. <c>%WINDIR%\System32</c> for Windows services).</param>
+     /// <param name="restrictedToMinimumLevel">The minimum level for
+     /// events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified.</param>
+     /// <param name="levelSwitch">A switch allowing the pass-through minimum level
+     /// to be changed at runtime.</param>

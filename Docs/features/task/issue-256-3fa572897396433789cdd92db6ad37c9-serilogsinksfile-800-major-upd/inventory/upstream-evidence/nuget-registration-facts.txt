@@ -1,0 +1,15 @@
+Quelle: https://api.nuget.org/v3/registration5-gz-semver2/serilog.sinks.file/index.json
+
+version: 7.0.0
+published: 2025-04-28T00:39:12.867+00:00
+listed: True
+licenseExpression: Apache-2.0
+projectUrl: https://github.com/serilog/serilog-sinks-file
+deprecation: None
+
+version: 8.0.0
+published: 2026-12-04T06:31:58.567+00:00
+listed: True
+licenseExpression: Apache-2.0
+projectUrl: https://github.com/serilog/serilog/tree/main/src/Serilog.Sinks.File
+deprecation: None

@@ -1,0 +1,19 @@
+  Wiederherzustellende Projekte werden ermittelt...
+  Alle Projekte sind für die Wiederherstellung auf dem neuesten Stand.
+
+Die folgenden Quellen wurden verwendet:
+   D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\lib\nuget
+   https://api.nuget.org/v3/index.json
+   C:\Program Files (x86)\Microsoft SDKs\NuGetPackages\
+
+Für das angegebene Projekt "Rezepte.Web" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Abstractions" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests.PluginFixture" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Plugins.Backup" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Plugins.AIFoto" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.Plugins.AIUrl" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Import.PluginSdk" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests.Browser" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Updater.TestHost" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.
+Für das angegebene Projekt "Rezepte.Tests.PhotoImportPlugin" liegen gemäß den aktuellen Quellen keine veralteten Pakete vor.

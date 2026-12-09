@@ -1,0 +1,12 @@
+  Wiederherzustellende Projekte werden ermittelt...
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Import.Abstractions\Rezepte.Import.Abstractions.csproj" wiederhergestellt (in 3 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Import.PluginSdk\Rezepte.Import.PluginSdk.csproj" wiederhergestellt (in 3 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Tests.PhotoImportPlugin\Rezepte.Tests.PhotoImportPlugin.csproj" wiederhergestellt (in 3 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Tests.PluginFixture\Rezepte.Tests.PluginFixture.csproj" wiederhergestellt (in 3 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Import.Plugins.Backup\Rezepte.Import.Plugins.Backup.csproj" wiederhergestellt (in 3 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Import.Plugins.AIUrl\Rezepte.Import.Plugins.AIUrl.csproj" wiederhergestellt (in 66 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Import.Plugins.AIFoto\Rezepte.Import.Plugins.AIFoto.csproj" wiederhergestellt (in 357 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Updater.TestHost\Rezepte.Updater.TestHost.csproj" wiederhergestellt (in 380 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Web\Rezepte.Web.csproj" wiederhergestellt (in 703 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Tests.Browser\Rezepte.Tests.Browser.csproj" wiederhergestellt (in 709 ms.).
+  "D:\Repositories\softwareschmiede\3fa57289-7396-4337-89cd-d92db6ad37c9\Rezepte.Tests\Rezepte.Tests.csproj" wiederhergestellt (in 710 ms.).

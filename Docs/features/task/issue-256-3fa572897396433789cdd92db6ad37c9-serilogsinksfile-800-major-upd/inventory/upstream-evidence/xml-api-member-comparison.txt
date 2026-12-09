@@ -1,0 +1,6 @@
+Vergleich der XML-Dokumentationsmember: v7 net9.0 vs v8 net10.0
+v7 unique=41; v8 unique=41
+only in 7:
+
+only in 8:
+

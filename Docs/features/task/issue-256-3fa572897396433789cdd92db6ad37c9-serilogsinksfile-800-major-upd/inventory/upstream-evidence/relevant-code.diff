@@ -1,0 +1,209 @@
+diff --git a/src/Serilog.Sinks.File/Serilog.Sinks.File.csproj b/src/Serilog.Sinks.File/Serilog.Sinks.File.csproj
+index 2b744c1f..4912b89b 100644
+--- a/src/Serilog.Sinks.File/Serilog.Sinks.File.csproj
++++ b/src/Serilog.Sinks.File/Serilog.Sinks.File.csproj
+@@ -1,49 +1,57 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+     <Description>Write Serilog events to text files in plain or JSON format.</Description>
+     <Authors>Serilog Contributors</Authors>
+     <!-- .NET Framework version targeting is frozen at these two TFMs. -->
+     <TargetFrameworks Condition=" '$(OS)' == 'Windows_NT'">net471;net462</TargetFrameworks>
+     <!-- Policy is to trim TFM-specific builds to `netstandard2.0`, `net6.0`,
+     all active LTS versions, and optionally the latest RTM version, when releasing new
+     major Serilog versions. -->
+-    <TargetFrameworks>$(TargetFrameworks);net9.0;net8.0;net6.0;netstandard2.0</TargetFrameworks>
++    <TargetFrameworks>$(TargetFrameworks);net10.0;net9.0;net8.0;net6.0;netstandard2.0</TargetFrameworks>
+     <PackageTags>serilog;file</PackageTags>
+-    <PackageProjectUrl>https://github.com/serilog/serilog-sinks-file</PackageProjectUrl>
++    <PackageProjectUrl>https://github.com/serilog/serilog/tree/main/src/Serilog.Sinks.File</PackageProjectUrl>
+     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+-    <PackageIcon>serilog-sink-nuget.png</PackageIcon>
++    <PackageIcon>icon.png</PackageIcon>
+     <PackageReadmeFile>README.md</PackageReadmeFile>
+   </PropertyGroup>
+ 
+   <ItemGroup>
+-    <PackageReference Include="Serilog" Version="4.2.0" />
++    <ProjectReference Include="..\Serilog\Serilog.csproj" />
+     <PackageReference Include="Nullable" Version="1.3.1" PrivateAssets="All" />
+   </ItemGroup>
+ 
++  <ItemGroup>
++    <Using Remove="System.Net.Http" />
++  </ItemGroup>
++
+   <PropertyGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
+     <DefineConstants>$(DefineConstants);ATOMIC_APPEND;HRESULTS</DefineConstants>
+   </PropertyGroup>
+ 
+   <PropertyGroup Condition=" '$(TargetFrameworkIdentifier)' != '.NETFramework' ">
+     <DefineConstants>$(DefineConstants);OS_MUTEX</DefineConstants>
+   </PropertyGroup>
+ 
+   <PropertyGroup Condition=" '$(TargetFramework)' == 'net6.0' ">
+     <DefineConstants>$(DefineConstants);ENUMERABLE_MAXBY</DefineConstants>
+   </PropertyGroup>
+ 
+   <PropertyGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+     <DefineConstants>$(DefineConstants);ENUMERABLE_MAXBY</DefineConstants>
+   </PropertyGroup>
+ 
+   <PropertyGroup Condition=" '$(TargetFramework)' == 'net9.0' ">
+     <DefineConstants>$(DefineConstants);ENUMERABLE_MAXBY</DefineConstants>
+   </PropertyGroup>
+ 
++  <PropertyGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
++    <DefineConstants>$(DefineConstants);ENUMERABLE_MAXBY</DefineConstants>
++  </PropertyGroup>
++
+   <ItemGroup>
+-    <None Include="..\..\assets\serilog-sink-nuget.png" Pack="true" Visible="false" PackagePath="/" />
+-    <None Include="..\..\README.md" Pack="true" Visible="false" PackagePath="/" />
++    <None Include="..\..\assets\icon.png" Pack="true" Visible="false" PackagePath="" />
++    <None Include="README.md" Pack="true" Visible="false" PackagePath="" />
+   </ItemGroup>
+ 
+ </Project>
+diff --git a/src/Serilog.Sinks.File/Sinks/File/FileSink.cs b/src/Serilog.Sinks.File/Sinks/File/FileSink.cs
+index 32c0cd32..14c9f56f 100644
+--- a/src/Serilog.Sinks.File/Sinks/File/FileSink.cs
++++ b/src/Serilog.Sinks.File/Sinks/File/FileSink.cs
+@@ -95,61 +95,64 @@ public sealed class FileSink : IFileSink, IDisposable, ISetLoggingFailureListene
+ 
+         if (hooks != null)
+         {
+             try
+             {
+                 outputStream = hooks.OnFileOpened(path, outputStream, encoding) ??
+                                throw new InvalidOperationException($"The file lifecycle hook `{nameof(FileLifecycleHooks.OnFileOpened)}(...)` returned `null`.");
+             }
+             catch
+             {
+                 outputStream.Dispose();
+                 throw;
+             }
+         }
+ 
+         _output = new StreamWriter(outputStream, encoding);
+     }
+ 
+     bool IFileSink.EmitOrOverflow(LogEvent logEvent)
+     {
+         if (logEvent == null) throw new ArgumentNullException(nameof(logEvent));
+         lock (_syncRoot)
+         {
+             if (_fileSizeLimitBytes != null)
+             {
+                 if (_countingStreamWrapper!.CountedLength >= _fileSizeLimitBytes.Value)
+                     return false;
+             }
+ 
+             _textFormatter.Format(logEvent, _output);
+-            if (!_buffered)
++
++            if (logEvent.Level == LogEventLevel.Fatal)
++                FlushToDisk();
++            else if (!_buffered)
+                 _output.Flush();
+ 
+             return true;
+         }
+     }
+ 
+     /// <summary>
+     /// Emit the provided log event to the sink.
+     /// </summary>
+     /// <param name="logEvent">The log event to write.</param>
+     /// <exception cref="ArgumentNullException">When <paramref name="logEvent"/> is <code>null</code></exception>
+     public void Emit(LogEvent logEvent)
+     {
+         if (!((IFileSink)this).EmitOrOverflow(logEvent))
+         {
+             // Support fallback chains without the overhead of throwing an exception.
+             _failureListener.OnLoggingFailed(
+                 this,
+                 LoggingFailureKind.Permanent,
+                 "the log file size limit has been reached and no rolling behavior was specified",
+                 [logEvent],
+                 exception: null);
+         }
+     }
+ 
+     /// <inheritdoc />
+     public void Dispose()
+     {
+         lock (_syncRoot)
+         {
+diff --git a/src/Serilog.Sinks.File/Sinks/File/PeriodicFlushToDiskSink.cs b/src/Serilog.Sinks.File/Sinks/File/PeriodicFlushToDiskSink.cs
+index 82266f92..87286c97 100644
+--- a/src/Serilog.Sinks.File/Sinks/File/PeriodicFlushToDiskSink.cs
++++ b/src/Serilog.Sinks.File/Sinks/File/PeriodicFlushToDiskSink.cs
+@@ -49,61 +49,65 @@ public sealed class PeriodicFlushToDiskSink : ILogEventSink, IDisposable, ISetLo
+         {
+             _timer = new Timer(_ => { }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+ 
+             // May be an opportunity to improve the failure listener API for these cases - the failure
+             // is important, but not exactly `Final`.
+             SelfLog.FailureListener.OnLoggingFailed(
+                 // Class must be sealed in order for this to be safe - `this` may be partially constructed
+                 // otherwise.
+                 this,
+                 LoggingFailureKind.Final,
+                 $"configured to flush {sink}, but {nameof(IFlushableFileSink)} not implemented",
+                 events: null,
+                 exception: null);
+         }
+     }
+ 
+     /// <inheritdoc />
+     public void Emit(LogEvent logEvent)
+     {
+         _sink.Emit(logEvent);
+         Interlocked.Exchange(ref _flushRequired, 1);
+     }
+ 
+     /// <inheritdoc />
+     public void Dispose()
+     {
+         _timer.Dispose();
+         (_sink as IDisposable)?.Dispose();
+     }
+ 
+-    void FlushToDisk(IFlushableFileSink flushable)
++    internal void FlushToDisk(IFlushableFileSink flushable)
+     {
+         try
+         {
+             if (Interlocked.CompareExchange(ref _flushRequired, 0, 1) == 1)
+             {
+                 // May throw ObjectDisposedException, since we're not trying to synchronize
+                 // anything here in the wrapper.
+                 flushable.FlushToDisk();
+             }
+         }
++        catch (ObjectDisposedException)
++        {
++            // Avoid spamming failure listeners when rolling to a new file.
++        }
+         catch (Exception ex)
+         {
+             _failureListener.OnLoggingFailed(
+                 this,
+                 LoggingFailureKind.Temporary,
+                 "could not flush the underlying file to disk",
+                 events: null,
+                 ex);
+         }
+     }
+ 
+     void ISetLoggingFailureListener.SetFailureListener(ILoggingFailureListener failureListener)
+     {
+         _failureListener = failureListener ?? throw new ArgumentNullException(nameof(failureListener));
+         if (_sink is ISetLoggingFailureListener setLoggingFailureListener)
+         {
+             setLoggingFailureListener.SetFailureListener(failureListener);
+         }
+     }
+ }

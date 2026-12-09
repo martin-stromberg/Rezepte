@@ -1,0 +1,43 @@
+VERSION 7.0.0
+download: https://api.nuget.org/v3-flatcontainer/serilog.sinks.file/7.0.0/serilog.sinks.file.7.0.0.nupkg
+nupkg bytes: 166445
+lib dlls:
+  lib/net462/Serilog.Sinks.File.dll
+  lib/net471/Serilog.Sinks.File.dll
+  lib/net6.0/Serilog.Sinks.File.dll
+  lib/net8.0/Serilog.Sinks.File.dll
+  lib/net9.0/Serilog.Sinks.File.dll
+  lib/netstandard2.0/Serilog.Sinks.File.dll
+license expression: Apache-2.0
+license url: https://licenses.nuget.org/Apache-2.0
+repository metadata: {'type': 'git', 'url': 'https://github.com/serilog/serilog-sinks-file', 'branch': 'refs/heads/main', 'commit': '23c732a8658a0df2a5434fe69b0011800b14f0da'}
+dependency groups:
+  .NETFramework4.6.2: [('Serilog', '4.2.0')]
+  .NETFramework4.7.1: [('Serilog', '4.2.0')]
+  net6.0: [('Serilog', '4.2.0')]
+  net8.0: [('Serilog', '4.2.0')]
+  net9.0: [('Serilog', '4.2.0')]
+  .NETStandard2.0: [('Serilog', '4.2.0')]
+
+VERSION 8.0.0
+download: https://api.nuget.org/v3-flatcontainer/serilog.sinks.file/8.0.0/serilog.sinks.file.8.0.0.nupkg
+nupkg bytes: 189700
+lib dlls:
+  lib/net10.0/Serilog.Sinks.File.dll
+  lib/net462/Serilog.Sinks.File.dll
+  lib/net471/Serilog.Sinks.File.dll
+  lib/net6.0/Serilog.Sinks.File.dll
+  lib/net8.0/Serilog.Sinks.File.dll
+  lib/net9.0/Serilog.Sinks.File.dll
+  lib/netstandard2.0/Serilog.Sinks.File.dll
+license expression: Apache-2.0
+license url: https://licenses.nuget.org/Apache-2.0
+repository metadata: {'type': 'git', 'url': 'https://github.com/serilog/serilog', 'branch': 'refs/heads/main', 'commit': '4591c03ab076027498ce064ed89b549e9979f0a6'}
+dependency groups:
+  net10.0: [('Serilog', '4.4.2')]
+  .NETFramework4.6.2: [('Serilog', '4.4.2')]
+  .NETFramework4.7.1: [('Serilog', '4.4.2')]
+  net6.0: [('Serilog', '4.4.2')]
+  net8.0: [('Serilog', '4.4.2')]
+  net9.0: [('Serilog', '4.4.2')]
+  .NETStandard2.0: [('Serilog', '4.4.2')]
