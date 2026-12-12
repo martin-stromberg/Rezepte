@@ -116,6 +116,19 @@ Zusätzlich kann die Anwendung beim ersten Verifikationslauf einen best-effort U
 
 Das ausgerollte Publish enthält in jedem Plugin-Verzeichnis bereits ein `plugin-manifest.json` (SHA-256-Manifest — Format und Verifikation siehe `Docs/security.md` und `Docs/help/import-plugins.md`). Diese Manifeste sind Teil des verifizierten Stands: Weder sie noch andere Dateien unter `plugins/` dürfen nach dem Auspacken verändert oder gelöscht werden — Abweichungen führen beim nächsten Start zum Status `IntegrityFailed`, und das betroffene Plugin wird nicht geladen. Manuell abgelegte Plugins ohne Manifest lassen sich in der Pluginverwaltung durch einen Administrator freigeben (siehe `Docs/help/import-plugins.md`).
 
+#### Log-Verzeichnis absichern
+
+Die Anwendung schreibt rotierende Logdateien nach `logs/app-*.log` (maximal 10 MiB je Datei, höchstens 14 Dateien, maximal 7 Tage; zentrale Redaction sensitiver Daten aktiv). Beschränke den Dateisystemzugriff auf `logs/` so, dass andere lokale Benutzer die Logs nicht lesen können:
+
+```bash
+sudo mkdir -p /var/www/rezepte/logs
+sudo chown -R rezepte:rezepte /var/www/rezepte/logs
+sudo chmod 750 /var/www/rezepte/logs
+sudo find /var/www/rezepte/logs -type f -exec chmod 640 {} +
+```
+
+Ergänze in der systemd-Unit `UMask=0027`, damit auch neu gerollte Logdateien automatisch ohne Welt-Leserechte (`0640`) angelegt werden. Unter Windows sollten die NTFS-ACLs auf `logs\` entsprechend auf das Dienstkonto und Administratoren beschränkt werden. Details zu Retention, Redaction und Incident-Alerting stehen in [Docs/help/logging.md](help/logging.md).
+
 ### 5. JWT-Signierschlüssel erzeugen
 
 Die Anwendung benötigt in Production einen JWT-Signierschlüssel; ohne ihn schlägt der Start mit einer `InvalidOperationException` fehl. Erzeuge einen zufälligen Schlüssel auf dem Server:

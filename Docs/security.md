@@ -51,6 +51,12 @@ Die Blazor-Oberfläche ruft die API serverseitig mit einem Bearer-Token auf; Bro
 - **`IsKnownDependencyAssembly` ist namensbasiert:** Die Ausnahme für die Vertragsassembly `Rezepte.Import.Abstractions.dll` prüft nur den Dateinamen und ist eine Silent-Drop-Regel, keine Integritätsgrenze. Eine Datei mit diesem Namen würde — flach oder als einziger Kandidat eines Verzeichnisses — unverifiziert geladen. Die eigentliche Integritätsgrenze ist das Manifest der realen Plugin-Verzeichnisse plus die restriktiven Dateirechte auf `plugins/` (siehe `Docs/install.md`).
 - Modus und Verhalten der Verifikation steuert die Konfigurationssektion `PluginIntegrity` (`Mode`: `Enforce`/`Audit`/`Disabled`, `VerifyPermissionsOnStartup`: best-effort Warnung bei zu weiten Unix-Rechten, Default aus). Details zum Manifestformat und zum Betrieb stehen in [Docs/help/import-plugins.md](help/import-plugins.md).
 
+## Logging, Redaction und Incident-Überwachung
+
+- Das serverseitige Dateilogging (`logs/app-.log`) ist über Größe (10 MiB je Datei mit automatischem Rollover), Anzahl (maximal 14 Dateien, Obergrenze 140 MiB) und Alter (7 Tage) begrenzt (`LoggingExtensions`).
+- Eine zentrale Serilog-Redaction (`SensitiveDataRedactionEnricher`) sowie die Vorbereinigung in `RequestLoggingMiddleware` verhindern, dass Passwörter, Tokens, API-Keys, PATs, Cookies, Authorization-Header, Connection-Strings oder Share-Tokens im Klartext geloggt werden.
+- Zugriffsschutz für `logs/` (Linux `750`/`640` + `UMask=0027`, Windows-NTFS-ACLs) sowie Incident-relevante Ereignisse und Alerting-Empfehlungen sind in [Docs/help/logging.md](help/logging.md) und [Docs/install.md](install.md#log-verzeichnis-absichern) dokumentiert.
+
 ## security.txt
 
 - Die Pfade `/security.txt`, `/.well-known/security.txt`, `/.well-known/security.md` und `/.well-known/security.html` sind explizit von der Authentifizierungspflicht ausgenommen und öffentlich erreichbar; bei deaktivierter Funktion (`SecurityTxt.Enabled = false`) antworten alle vier Endpunkte mit HTTP 404.
