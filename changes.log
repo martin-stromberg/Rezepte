@@ -1,3 +1,8 @@
+## 2026-12-12 — Log-Injection-Schutz für Request-Pfade und Query-Werte (Follow-up zu Issue #65)
+
+- `LogRedaction.SanitizeQueryString` und `LogRedaction.SanitizeRequestPath` escapen jetzt Zeilenumbrüche (`\r`/`\n`) sowie weitere Steuerzeichen (`EscapeControlCharacters`), sodass decodierte Query-Werte (`%0A`/`%0D`) oder Pfade keine gefälschten Zeilen in den Request-/Incident-Logs erzeugen können.
+- `LoggingSecurityTests.RequestLoggingMiddleware_ShouldEscapeLineBreaksInQueryAndPath` deckt den Fall ab.
+
 ## 2026-12-12 — Logging-Retention, zentrale Redaction, Zugriffsschutz und Incident-Alerting (Issue #65, Security F-09)
 
 - `LoggingExtensions` begrenzt das Serilog-Dateilogging (`logs/app-.log`) jetzt nachvollziehbar über Größe (`10 MiB` je Datei mit `rollOnFileSizeLimit: true`), Anzahl (`retainedFileCountLimit: 14`, Obergrenze `140 MiB`) und Alter (`retainedFileTimeLimit: 7 Tage`).

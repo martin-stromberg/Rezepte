@@ -213,6 +213,36 @@ public sealed class LoggingSecurityTests
     }
 
     /// <summary>
+    /// RequestLoggingMiddleware escapes CR/LF and other control characters in decoded query values
+    /// and paths so callers cannot forge additional lines in incident logs.
+    /// </summary>
+    [Fact]
+    public async Task RequestLoggingMiddleware_ShouldEscapeLineBreaksInQueryAndPath()
+    {
+        var logger = new CapturingLogger<RequestLoggingMiddleware>();
+        var middleware = new RequestLoggingMiddleware(_ => Task.CompletedTask, logger);
+
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Scheme = "https";
+        context.Request.Host = new HostString("rezepte.example.com");
+        context.Request.Path = new PathString("/api/recipes/line1\nforged");
+        context.Request.QueryString = new QueryString("?search=pasta%0D%0A2026-12-12%20%5BERR%5D%20Forged%20line");
+        context.Response.StatusCode = StatusCodes.Status200OK;
+
+        await middleware.InvokeAsync(context);
+
+        logger.Messages.Should().HaveCount(2);
+        foreach (var message in logger.Messages)
+        {
+            message.Should().NotContain("\r");
+            message.Should().NotContain("\n");
+            message.Should().Contain("/api/recipes/line1%0Aforged");
+            message.Should().Contain("search=pasta%0D%0A2026-12-12 [ERR] Forged line");
+        }
+    }
+
+    /// <summary>
     /// Logging, installation, and security documentation cover retention, redaction,
     /// log file access protection, and incident-relevant alerting events.
     /// </summary>
