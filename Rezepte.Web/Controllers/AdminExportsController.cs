@@ -72,7 +72,10 @@ public class AdminExportsController : ApiControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Admin export failed (admin={AdminId})", adminId);
-            return Problem(title: "Admin export failed", detail: ex.Message, statusCode: 500);
+            return Problem(
+                title: "Admin export failed",
+                detail: "An internal error occurred while queuing the admin export.",
+                statusCode: 500);
         }
     }
 
@@ -127,7 +130,11 @@ public class AdminExportsController : ApiControllerBase
         catch (InvalidDataException ex)
         {
             _logger.LogWarning(ex, "Restore validation failed (admin={AdminId})", adminId);
-            return BadRequest(new ProblemDetails { Title = "Invalid restore archive", Detail = ex.Message });
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Invalid restore archive",
+                Detail = "The uploaded restore archive is invalid or could not be processed."
+            });
         }
         catch (OperationCanceledException)
         {
@@ -136,7 +143,10 @@ public class AdminExportsController : ApiControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Restore failed (admin={AdminId})", adminId);
-            return Problem(title: "Restore failed", detail: ex.Message, statusCode: 500);
+            return Problem(
+                title: "Restore failed",
+                detail: "An internal error occurred while restoring the backup.",
+                statusCode: 500);
         }
     }
 }
