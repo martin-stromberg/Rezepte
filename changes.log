@@ -1,3 +1,9 @@
+## 2026-12-12 — Antiforgery-Cookie `SameAsRequest`, `PathBase`-Auflösung in `backupRestore.js` und Reverse-Proxy-CSRF-Tests (Issue #60)
+
+- `AddAntiforgery` konfiguriert jetzt `Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest` (analog zum Auth-Cookie `rezepte.auth`): Über HTTPS hinter einem Reverse-Proxy (`X-Forwarded-Proto: https`) erhält das Antiforgery-Cookie das `Secure`-Flag, bleibt aber über HTTP im lokalen Netz funktionsfähig.
+- `Rezepte.Web/wwwroot/js/backupRestore.js` löst `api/session/token` und `uploadUrl` jetzt über `document.baseURI` auf statt fest auf `/`, sodass der Helfer auch unter einem `PathBase`-Unterordner funktioniert.
+- `CookieApiCsrfProtectionTests` deckt zusätzlich HTTP (lokales Netz ohne `Secure`), HTTPS an der Domain-Wurzel (Subdomain mit `Secure` und `Path=/`) sowie HTTPS hinter Reverse-Proxy mit `PathBase=/rezepte` (inklusive `X-Forwarded-Proto: https`, `Path=/rezepte`, `Secure`-Flag und Antiforgery-Prüfung für Registrierung, Login und Logout) ab.
+
 ## 2026-12-12 — CSRF-Schutz für cookie-authentifizierbare API-Mutationen (Issue #60, Security F-04)
 
 - Jede zustandsändernde API-Anfrage ist jetzt entweder Bearer-only oder Antiforgery-geschützt. `CookbooksController`, `ImportTestController` und `UserExportFilesController` akzeptieren kein Auth-Cookie mehr; einzige Ausnahme ist der rein lesende Browser-Download `GET /api/exports/{id}/download`.
