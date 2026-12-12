@@ -1,3 +1,9 @@
+## 2026-12-12 — Interne Restore-Fehlerdetails nicht mehr an Clients ausgeben (Issue #62, Security F-06)
+
+- `AdminExportsController` gibt in Fehlerantworten (`POST /api/admin/exports/restore` bei `InvalidDataException`/HTTP 400 und unerwarteten Fehlern/HTTP 500 sowie `POST /api/admin/exports` bei HTTP 500) kein `ex.Message` mehr als `ProblemDetails.Detail` zurück, sondern ausschließlich generische Fehlermeldungen.
+- Die vollständigen Ausnahmeinformationen werden weiterhin serverseitig über `ILogger` (`Warning` bei ungültigem Restore-Archiv, `Error` bei internen Fehlern) protokolliert.
+- Neue Unit- und HTTP-Integrationstests in `AdminExportsControllerTests` verifizieren die generischen Client-Antworten, das serverseitige Logging der Original-Exceptions und dass interne Exception-Messages (z. B. Pfade, ZIP-Parser- oder Datenbankdetails) nicht in API-Antworten erscheinen.
+
 ## 2026-12-12 — Antiforgery-Cookie `SameAsRequest`, `PathBase`-Auflösung in `backupRestore.js` und Reverse-Proxy-CSRF-Tests (Issue #60)
 
 - `AddAntiforgery` konfiguriert jetzt `Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest` (analog zum Auth-Cookie `rezepte.auth`): Über HTTPS hinter einem Reverse-Proxy (`X-Forwarded-Proto: https`) erhält das Antiforgery-Cookie das `Secure`-Flag, bleibt aber über HTTP im lokalen Netz funktionsfähig.
