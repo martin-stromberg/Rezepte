@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Rezepte.Web.Contracts;
@@ -25,12 +26,18 @@ public class AuthController(IUserService userService) : ControllerBase
     /// <summary>
     /// Registers a new user from form or JSON payloads. On form post, redirects to /login; otherwise returns JSON response.
     /// </summary>
+    /// <remarks>
+    /// Form posts must carry a valid antiforgery token (rendered by the registration page). JSON requests are not
+    /// simple cross-origin requests and therefore cannot be forged by a foreign site without a CORS preflight;
+    /// all other content types are rejected.
+    /// </remarks>
+    /// <param name="antiforgery">Antiforgery service used to validate form posts.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Redirect to /login on form posts or 200 OK with <see cref="AuthResponse"/> for JSON.</returns>
     [IgnoreAntiforgeryToken]
     [EnableRateLimiting(RateLimitPolicies.Authentication)]
     [HttpPost("register")]
-    public async Task<IActionResult> Register(CancellationToken ct)
+    public async Task<IActionResult> Register([FromServices] IAntiforgery antiforgery, CancellationToken ct)
     {
         string? username = null;
         string? password = null;
@@ -39,11 +46,20 @@ public class AuthController(IUserService userService) : ControllerBase
 
         if (Request.HasFormContentType)
         {
+            if (!await antiforgery.IsRequestValidAsync(HttpContext))
+            {
+                return BadRequest(new { message = "The antiforgery token is missing or invalid." });
+            }
+
             var form = await Request.ReadFormAsync(ct);
             username = form["Username"].FirstOrDefault();
             password = form["Password"].FirstOrDefault();
             email = form["Email"].FirstOrDefault();
             _ = bool.TryParse(form["createDemoData"].FirstOrDefault(), out createDemoData);
+        }
+        else if (!Request.HasJsonContentType())
+        {
+            return StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
         else
         {
