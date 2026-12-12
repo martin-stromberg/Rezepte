@@ -1,3 +1,10 @@
+## 2026-12-12 — Logging-Retention, zentrale Redaction, Zugriffsschutz und Incident-Alerting (Issue #65, Security F-09)
+
+- `LoggingExtensions` begrenzt das Serilog-Dateilogging (`logs/app-.log`) jetzt nachvollziehbar über Größe (`10 MiB` je Datei mit `rollOnFileSizeLimit: true`), Anzahl (`retainedFileCountLimit: 14`, Obergrenze `140 MiB`) und Alter (`retainedFileTimeLimit: 7 Tage`).
+- Neue zentrale Redaction in `Rezepte.Web/Extensions/LogRedaction.cs`: `SensitiveDataRedactionEnricher` redigiert sensitive strukturierte Log-Properties (auch verschachtelt) sowie Secret-Muster (`Bearer`/`Basic`, JWTs, GitHub-PATs, Google-API-Keys, Share-Tokens, sensitive `key=value`-Paare) über alle Sinks hinweg; `RequestLoggingMiddleware` bereinigt zusätzlich Request-Pfade (`/share/{token}`, `/api/share/{token}/...`) und Query-Strings bereits vor dem Loggen.
+- Dokumentation: `Docs/help/logging.md`, `Docs/install.md` und `Docs/security.md` dokumentieren Retention-Grenzen, Redaction, Dateisystem-Zugriffsschutz (`chmod 750`/`640`, `UMask=0027`, Windows-ACLs) sowie Incident-relevante Ereignisse und Alerting.
+- Tests: `LoggingSecurityTests` verifiziert Größen-, Anzahl- und Alters-Retention gegen `LoggingExtensions.CreateLoggerConfiguration`, die zentrale Redaction (Property-Namen, Muster, verschachtelte Strukturen), die Request-Logging-Bereinigung sowie die Dokumentationsabdeckung.
+
 ## 2026-12-12 — Interne Restore-Fehlerdetails nicht mehr an Clients ausgeben (Issue #62, Security F-06)
 
 - `AdminExportsController` gibt in Fehlerantworten (`POST /api/admin/exports/restore` bei `InvalidDataException`/HTTP 400 und unerwarteten Fehlern/HTTP 500 sowie `POST /api/admin/exports` bei HTTP 500) kein `ex.Message` mehr als `ProblemDetails.Detail` zurück, sondern ausschließlich generische Fehlermeldungen.

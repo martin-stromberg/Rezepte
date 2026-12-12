@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Rezepte.Web.Extensions;
 
 namespace Rezepte.Web.Middleware;
 
@@ -30,14 +31,16 @@ public class RequestLoggingMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         var stopwatch = Stopwatch.StartNew();
+        var sanitizedPath = LogRedaction.SanitizeRequestPath(context.Request.Path);
+        var sanitizedQueryString = LogRedaction.SanitizeQueryString(context.Request.QueryString);
 
         try
         {
             _logger.LogInformation(
                 "Request {Method} {Path}{QueryString} started (host: {Host}, scheme: {Scheme}, pathBase: {PathBase}, contentType: {ContentType}, contentLength: {ContentLength})",
                 context.Request.Method,
-                context.Request.Path,
-                context.Request.QueryString,
+                sanitizedPath,
+                sanitizedQueryString,
                 context.Request.Host.Value,
                 context.Request.Scheme,
                 context.Request.PathBase.Value,
@@ -53,8 +56,8 @@ public class RequestLoggingMiddleware
             _logger.LogInformation(
                 "Request {Method} {Path}{QueryString} completed with status {StatusCode} in {ElapsedMs}ms (responseContentType: {ResponseContentType})",
                 context.Request.Method,
-                context.Request.Path,
-                context.Request.QueryString,
+                sanitizedPath,
+                sanitizedQueryString,
                 context.Response.StatusCode,
                 stopwatch.ElapsedMilliseconds,
                 context.Response.ContentType);
