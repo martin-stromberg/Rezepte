@@ -97,7 +97,8 @@ public static partial class LogRedaction
     }
 
     /// <summary>
-    /// Sanitizes an HTTP request path before logging, redacting embedded share tokens.
+    /// Sanitizes an HTTP request path before logging, redacting embedded share tokens
+    /// and escaping control characters (including line breaks) to prevent log forging.
     /// </summary>
     /// <param name="path">The request path.</param>
     /// <returns>The sanitized path string.</returns>
@@ -108,12 +109,12 @@ public static partial class LogRedaction
             return string.Empty;
         }
 
-        return RedactText(path.Value);
+        return EscapeControlCharacters(RedactText(path.Value));
     }
 
     /// <summary>
     /// Sanitizes an HTTP query string before logging, redacting values of sensitive parameters
-    /// and any secret patterns while preserving non-sensitive parameters for diagnostics.
+    /// and any secret patterns while escaping control characters (including line breaks) to prevent log forging.
     /// </summary>
     /// <param name="queryString">The request query string.</param>
     /// <returns>The sanitized query string (including leading '?' when non-empty).</returns>
@@ -127,7 +128,7 @@ public static partial class LogRedaction
         var parsed = QueryHelpers.ParseQuery(queryString.Value);
         if (parsed.Count == 0)
         {
-            return RedactText(queryString.Value);
+            return EscapeControlCharacters(RedactText(queryString.Value));
         }
 
         var parts = new List<string>(parsed.Count);
@@ -144,12 +145,50 @@ public static partial class LogRedaction
             {
                 var safeValue = isSensitive
                     ? RedactedValue
-                    : RedactText(rawValue);
+                    : EscapeControlCharacters(RedactText(rawValue));
                 parts.Add($"{Uri.EscapeDataString(key)}={safeValue}");
             }
         }
 
         return "?" + string.Join("&", parts);
+    }
+
+    /// <summary>
+    /// Escapes ASCII control characters (including CR/LF) and Unicode line separators
+    /// so untrusted request data cannot inject forged lines into log files.
+    /// </summary>
+    /// <param name="value">The input string.</param>
+    /// <returns>The escaped string.</returns>
+    public static string EscapeControlCharacters(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return value ?? string.Empty;
+        }
+
+        System.Text.StringBuilder? sb = null;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var ch = value[i];
+            if (ch < 0x20 || ch == 0x7F || ch is '\u0085' or '\u2028' or '\u2029')
+            {
+                sb ??= new System.Text.StringBuilder(value.Length + 8).Append(value, 0, i);
+                if (ch <= 0xFF)
+                {
+                    sb.Append('%').Append(((int)ch).ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    sb.Append("\\u").Append(((int)ch).ToString("X4", System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
+            else
+            {
+                sb?.Append(ch);
+            }
+        }
+
+        return sb?.ToString() ?? value;
     }
 
     private static string NormalizeKey(string name)
