@@ -8,7 +8,8 @@ window.backupRestore = {
             }
 
             // request short-lived bearer token from server (cookie auth required)
-            const tokenResp = await fetch('/api/session/token', { credentials: 'same-origin' });
+            const tokenUrl = new URL("api/session/token", document.baseURI).toString();
+            const tokenResp = await fetch(tokenUrl, { credentials: 'same-origin' });
             if (!tokenResp.ok) {
                 console.error('backupRestore: could not obtain token', tokenResp.status);
                 return false;
@@ -20,11 +21,8 @@ window.backupRestore = {
                 return false;
             }
 
-            // Ensure uploadUrl is absolute (root-based)
-            let resolvedUrl = uploadUrl;
-            if (!/^https?:\/\//i.test(uploadUrl) && !uploadUrl.startsWith("/")) {
-                resolvedUrl = location.origin + "/" + uploadUrl.replace(/^\/+/, "");
-            }
+            // Resolve relative uploadUrl against document.baseURI so PathBase deployments work
+            const resolvedUrl = new URL(uploadUrl, document.baseURI).toString();
 
             const file = input.files[0];
             const form = new FormData();

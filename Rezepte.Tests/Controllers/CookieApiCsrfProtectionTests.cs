@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Rezepte.Tests.TestSupport;
 using Xunit;
 
@@ -212,8 +213,155 @@ public sealed partial class CookieApiCsrfProtectionTests
         response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
     }
 
+    /// <summary>
+    /// Over plain HTTP (local network deployment), neither the antiforgery cookie nor the auth cookie sets Secure.
+    /// </summary>
+    [Fact]
+    public async Task Cookies_ShouldOmitSecureFlagOverHttp()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateAnonymousClient();
+        await RegisterWithJsonAsync(client);
+
+        using var loginPage = await client.GetAsync("/login");
+        loginPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var antiforgeryCookie = FindSetCookie(loginPage, ".AspNetCore.Antiforgery.");
+        antiforgeryCookie.Should().ContainEquivalentOf("path=/");
+        antiforgeryCookie.Should().NotContainEquivalentOf("; secure");
+
+        var antiforgeryToken = ExtractAntiforgeryToken(await loginPage.Content.ReadAsStringAsync(), "/login");
+        using var loginResponse = await client.PostAsync("/api/session/login?returnUrl=/", CreateLoginForm(antiforgeryToken));
+        loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var authCookie = FindSetCookie(loginResponse, AuthCookieName + "=");
+        authCookie.Should().ContainEquivalentOf("path=/");
+        authCookie.Should().NotContainEquivalentOf("; secure");
+    }
+
+    /// <summary>
+    /// Over HTTPS at the domain root (subdomain reverse-proxy deployment), both the antiforgery cookie and the
+    /// auth cookie carry the Secure flag and Path=/.
+    /// </summary>
+    [Fact]
+    public async Task Cookies_ShouldSetSecureFlagOverHttpsAtRoot()
+    {
+        await using var factory = CreateFactory();
+        using var client = CreateHttpsClient(factory, "https://app.example.test");
+        await RegisterWithJsonAsync(client);
+
+        using var loginPage = await client.GetAsync("/login");
+        loginPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var antiforgeryCookie = FindSetCookie(loginPage, ".AspNetCore.Antiforgery.");
+        antiforgeryCookie.Should().ContainEquivalentOf("path=/");
+        antiforgeryCookie.Should().ContainEquivalentOf("; secure");
+
+        var antiforgeryToken = ExtractAntiforgeryToken(await loginPage.Content.ReadAsStringAsync(), "/login");
+        using var loginResponse = await client.PostAsync("/api/session/login?returnUrl=/", CreateLoginForm(antiforgeryToken));
+        loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var authCookie = FindSetCookie(loginResponse, AuthCookieName + "=");
+        authCookie.Should().ContainEquivalentOf("path=/");
+        authCookie.Should().ContainEquivalentOf("; secure");
+    }
+
+    /// <summary>
+    /// Behind an HTTPS reverse proxy under a URL sub-path (PathBase), registration, login and logout enforce
+    /// antiforgery validation and scope both cookies to the PathBase with the Secure flag.
+    /// </summary>
+    [Fact]
+    public async Task PathBaseAndHttps_ShouldProtectRegisterLoginAndLogoutWithScopedSecureCookies()
+    {
+        const string pathBase = PathBaseSqliteFileWebApplicationFactory.PathBase;
+        await using var factory = CreatePathBaseFactory();
+        using var client = CreateHttpsClient(factory, "https://example.test");
+
+        // X-Forwarded-Proto: https over an HTTP loopback connection must also mark the antiforgery cookie Secure.
+        using (var forwardedClient = factory.CreateAnonymousClient())
+        using (var forwardedRequest = new HttpRequestMessage(HttpMethod.Get, $"{pathBase}/register"))
+        {
+            forwardedRequest.Headers.Add("X-Forwarded-Proto", "https");
+            using var forwardedResponse = await forwardedClient.SendAsync(forwardedRequest);
+            forwardedResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+            var forwardedAntiforgeryCookie = FindSetCookie(forwardedResponse, ".AspNetCore.Antiforgery.");
+            forwardedAntiforgeryCookie.Should().ContainEquivalentOf($"path={pathBase}");
+            forwardedAntiforgeryCookie.Should().ContainEquivalentOf("; secure");
+        }
+
+        // Registration form under PathBase: rejected without token, succeeds with token from rendered page.
+        using (var registerWithoutToken = await client.PostAsync($"{pathBase}/api/auth/register", CreateRegisterForm(antiforgeryToken: null)))
+        {
+            registerWithoutToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        using var registerPage = await client.GetAsync($"{pathBase}/register");
+        registerPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var registerAntiforgeryCookie = FindSetCookie(registerPage, ".AspNetCore.Antiforgery.");
+        registerAntiforgeryCookie.Should().ContainEquivalentOf($"path={pathBase}");
+        registerAntiforgeryCookie.Should().ContainEquivalentOf("; secure");
+        var registerHtml = await registerPage.Content.ReadAsStringAsync();
+        registerHtml.Should().Contain($"<base href=\"{pathBase}/\"");
+        var registerToken = ExtractAntiforgeryToken(registerHtml, $"{pathBase}/register");
+
+        using (var registerResponse = await client.PostAsync($"{pathBase}/api/auth/register", CreateRegisterForm(registerToken)))
+        {
+            registerResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            registerResponse.Headers.Location!.OriginalString.Should().Be($"{pathBase}/login");
+        }
+
+        // Login form under PathBase: rejected without token, succeeds with token and scopes auth cookie to PathBase.
+        using (var loginWithoutToken = await client.PostAsync($"{pathBase}/api/session/login?returnUrl=/", CreateLoginForm(antiforgeryToken: null)))
+        {
+            loginWithoutToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        var loginToken = await GetAntiforgeryTokenAsync(client, $"{pathBase}/login");
+        using (var loginResponse = await client.PostAsync($"{pathBase}/api/session/login?returnUrl=/", CreateLoginForm(loginToken)))
+        {
+            loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            loginResponse.Headers.Location!.OriginalString.Should().Be($"{pathBase}/");
+            var authCookie = FindSetCookie(loginResponse, AuthCookieName + "=");
+            authCookie.Should().ContainEquivalentOf($"path={pathBase}");
+            authCookie.Should().ContainEquivalentOf("; secure");
+        }
+
+        // Logout form under PathBase: rejected without token, succeeds with token from layout.
+        using (var logoutWithoutToken = await client.PostAsync($"{pathBase}/api/session/logout?returnUrl=/login", new FormUrlEncodedContent([])))
+        {
+            logoutWithoutToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        var logoutToken = await GetAntiforgeryTokenAsync(client, $"{pathBase}/");
+        using (var logoutResponse = await client.PostAsync($"{pathBase}/api/session/logout?returnUrl=/login", new FormUrlEncodedContent(
+        [
+            new KeyValuePair<string, string>("__RequestVerificationToken", logoutToken)
+        ])))
+        {
+            logoutResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            logoutResponse.Headers.Location!.OriginalString.Should().Be($"{pathBase}/login");
+        }
+
+        using var tokenAfterLogout = await client.GetAsync($"{pathBase}/api/session/token");
+        tokenAfterLogout.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     private static SqliteFileWebApplicationFactory CreateFactory()
         => new(Path.Combine(Path.GetTempPath(), $"rezepte-csrf-{Guid.NewGuid():N}.db"));
+
+    private static PathBaseSqliteFileWebApplicationFactory CreatePathBaseFactory()
+        => new(Path.Combine(Path.GetTempPath(), $"rezepte-csrf-pathbase-{Guid.NewGuid():N}.db"));
+
+    private static HttpClient CreateHttpsClient(WebApplicationFactory<Program> factory, string baseUrl)
+        => factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri(baseUrl)
+        });
+
+    private static string FindSetCookie(HttpResponseMessage response, string cookiePrefix)
+    {
+        response.Headers.TryGetValues("Set-Cookie", out var setCookies).Should().BeTrue("the response must include Set-Cookie headers");
+        var cookie = setCookies!.FirstOrDefault(c => c.StartsWith(cookiePrefix, StringComparison.Ordinal));
+        cookie.Should().NotBeNull($"expected a Set-Cookie header starting with '{cookiePrefix}'");
+        return cookie!;
+    }
 
     private static async Task RegisterWithJsonAsync(HttpClient client)
     {
@@ -243,6 +391,11 @@ public sealed partial class CookieApiCsrfProtectionTests
         using var response = await client.GetAsync(path);
         response.StatusCode.Should().Be(HttpStatusCode.OK, $"{path} must render a form");
         var html = await response.Content.ReadAsStringAsync();
+        return ExtractAntiforgeryToken(html, path);
+    }
+
+    private static string ExtractAntiforgeryToken(string html, string path)
+    {
         var match = AntiforgeryTokenRegex().Match(html);
         match.Success.Should().BeTrue($"{path} must render an antiforgery token");
         return WebUtility.HtmlDecode(match.Groups["token"].Value);
