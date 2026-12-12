@@ -5,6 +5,7 @@
 - `POST /api/auth/register` prüft Formular-Posts per `IAntiforgery`, akzeptiert JSON weiterhin und lehnt andere Content-Types mit HTTP 415 ab.
 - Tests: `CookieApiCsrfProtectionTests` (Integrationstests gegen Cookie-only-Mutationen, Login/Logout/Registrierung mit und ohne Token) und `ApiMutationCsrfGuardTests` (prüft alle registrierten API-Endpunkte auf per Cookie erreichbare Mutationen ohne Antiforgery-Prüfung).
 - Dokumentation: `Docs/security.md` dokumentiert das Auth-Schema je API-Endpunkt.
+- Abhängigkeiten: `Microsoft.Bcl.Cryptography` wird in `Rezepte.Web` direkt auf `11.0.1` gepinnt. `Microsoft.IdentityModel.Tokens` (über `Microsoft.AspNetCore.Authentication.JwtBearer`) zieht bis einschließlich 8.25.0 transitiv die verwundbare Version `10.0.2` (GHSA-jhxf-6qff-p2jg, High).
 
 ## 2026-12-09 — `Serilog.Sinks.File` 8.0.0: evidenzbasierte Major-Migration (Issue #256)
 
