@@ -226,88 +226,88 @@ public sealed class SensitiveDataRedactionEnricher : ILogEventEnricher
         switch (value)
         {
             case ScalarValue { Value: string text }:
-            {
-                var redacted = LogRedaction.RedactText(text);
-                if (!string.Equals(redacted, text, StringComparison.Ordinal))
                 {
-                    changed = true;
-                    return new ScalarValue(redacted);
-                }
+                    var redacted = LogRedaction.RedactText(text);
+                    if (!string.Equals(redacted, text, StringComparison.Ordinal))
+                    {
+                        changed = true;
+                        return new ScalarValue(redacted);
+                    }
 
-                changed = false;
-                return value;
-            }
+                    changed = false;
+                    return value;
+                }
 
             case StructureValue structure:
-            {
-                var anyChanged = false;
-                var updated = new List<LogEventProperty>(structure.Properties.Count);
-                foreach (var prop in structure.Properties)
                 {
-                    if (LogRedaction.IsSensitiveKey(prop.Name))
+                    var anyChanged = false;
+                    var updated = new List<LogEventProperty>(structure.Properties.Count);
+                    foreach (var prop in structure.Properties)
                     {
-                        updated.Add(new LogEventProperty(prop.Name, new ScalarValue(LogRedaction.RedactedValue)));
-                        anyChanged = true;
-                        continue;
+                        if (LogRedaction.IsSensitiveKey(prop.Name))
+                        {
+                            updated.Add(new LogEventProperty(prop.Name, new ScalarValue(LogRedaction.RedactedValue)));
+                            anyChanged = true;
+                            continue;
+                        }
+
+                        var nested = SanitizeValue(prop.Value, out var propChanged);
+                        if (propChanged)
+                        {
+                            anyChanged = true;
+                        }
+
+                        updated.Add(new LogEventProperty(prop.Name, nested));
                     }
 
-                    var nested = SanitizeValue(prop.Value, out var propChanged);
-                    if (propChanged)
-                    {
-                        anyChanged = true;
-                    }
-
-                    updated.Add(new LogEventProperty(prop.Name, nested));
+                    changed = anyChanged;
+                    return anyChanged ? new StructureValue(updated, structure.TypeTag) : value;
                 }
-
-                changed = anyChanged;
-                return anyChanged ? new StructureValue(updated, structure.TypeTag) : value;
-            }
 
             case SequenceValue sequence:
-            {
-                var anyChanged = false;
-                var updated = new List<LogEventPropertyValue>(sequence.Elements.Count);
-                foreach (var element in sequence.Elements)
                 {
-                    var nested = SanitizeValue(element, out var elementChanged);
-                    if (elementChanged)
+                    var anyChanged = false;
+                    var updated = new List<LogEventPropertyValue>(sequence.Elements.Count);
+                    foreach (var element in sequence.Elements)
                     {
-                        anyChanged = true;
+                        var nested = SanitizeValue(element, out var elementChanged);
+                        if (elementChanged)
+                        {
+                            anyChanged = true;
+                        }
+
+                        updated.Add(nested);
                     }
 
-                    updated.Add(nested);
+                    changed = anyChanged;
+                    return anyChanged ? new SequenceValue(updated) : value;
                 }
-
-                changed = anyChanged;
-                return anyChanged ? new SequenceValue(updated) : value;
-            }
 
             case DictionaryValue dictionary:
-            {
-                var anyChanged = false;
-                var updated = new List<KeyValuePair<ScalarValue, LogEventPropertyValue>>(dictionary.Elements.Count);
-                foreach (var (key, element) in dictionary.Elements)
                 {
-                    if (key.Value is string keyText && LogRedaction.IsSensitiveKey(keyText))
+                    var anyChanged = false;
+                    var updated = new List<KeyValuePair<ScalarValue, LogEventPropertyValue>>(dictionary.Elements.Count);
+                    foreach (var (key, element) in dictionary.Elements)
                     {
-                        updated.Add(new KeyValuePair<ScalarValue, LogEventPropertyValue>(key, new ScalarValue(LogRedaction.RedactedValue)));
-                        anyChanged = true;
-                        continue;
+                        if (key.Value is string keyText && LogRedaction.IsSensitiveKey(keyText))
+                        {
+                            updated.Add(new KeyValuePair<ScalarValue, LogEventPropertyValue>(key, new ScalarValue(LogRedaction.RedactedValue)));
+                            anyChanged = true;
+                            continue;
+                        }
+
+                        var nested = SanitizeValue(element, out var elementChanged);
+                        if (elementChanged)
+                        {
+                            anyChanged = true;
+                        }
+
+                        updated.Add(new KeyValuePair<ScalarValue, LogEventPropertyValue>(key, nested));
                     }
 
-                    var nested = SanitizeValue(element, out var elementChanged);
-                    if (elementChanged)
-                    {
-                        anyChanged = true;
-                    }
-
-                    updated.Add(new KeyValuePair<ScalarValue, LogEventPropertyValue>(key, nested));
+                    changed = anyChanged;
+                    return anyChanged ? new DictionaryValue(updated) : value;
                 }
-
-                changed = anyChanged;
-                return anyChanged ? new DictionaryValue(updated) : value;
-            }
 
             default:
                 changed = false;
