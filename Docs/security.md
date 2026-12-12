@@ -10,6 +10,26 @@
 - API-Controller sind über JWT abgesichert; Admin-Endpunkte verlangen die Rolle `Admin`. Der Signierschlüssel wird ausschließlich über die Konfiguration (`Jwt:Key`/`Jwt__Key`) bereitgestellt — ohne gültigen Wert startet die Anwendung außerhalb der Entwicklungsumgebung nicht. Die Rotationsprozedur ist in [Docs/install.md](install.md#jwt-signierschlüssel-rotieren) beschrieben. Die Gültigkeitsdauer neu ausgestellter API-Tokens ist über `Jwt:LifetimeMinutes` konfigurierbar (Standard: 480 Minuten = 8 Stunden); `exp`-Claim des Tokens und serverseitige Token-Ablage laufen mit derselben Dauer.
 - Die Registrierung ist nur offen, solange noch kein Benutzer existiert.
 
+### Auth-Schema der API-Endpunkte und CSRF-Schutz
+
+Das Auth-Cookie (`rezepte.auth`, `SameSite=Lax`) wird vom Browser automatisch mitgesendet. Damit fremde Seiten keine Änderungen im Kontext einer angemeldeten Sitzung auslösen können (CSRF), gilt für jede zustandsändernde API-Anfrage (`POST`, `PUT`, `PATCH`, `DELETE`):
+
+- sie akzeptiert ausschließlich ein JWT im `Authorization: Bearer`-Header (Bearer-only), **oder**
+- sie verlangt ein gültiges Antiforgery-Token.
+
+Die Blazor-Oberfläche ruft die API serverseitig mit einem Bearer-Token auf; Browser-Uploads senden ebenfalls einen Bearer-Header: die Backup-Wiederherstellung holt das Token über `GET /api/session/token`, der Bild-Upload erhält es von der Blazor-Komponente. Ein Test (`ApiMutationCsrfGuardTests`) prüft alle registrierten API-Endpunkte und schlägt fehl, sobald eine per Cookie erreichbare Mutation ohne Antiforgery-Prüfung hinzukommt.
+
+| Endpunkte | Auth-Schema | CSRF-Schutz |
+| --- | --- | --- |
+| `/api/cookbooks/**`, `/api/recipes/**` (außer Bildabruf), `/api/calendar/**`, `/api/settings/**`, `/api/users/**`, `/api/userstats/**`, `/api/jobs/**`, `/api/exports/**` (außer Download), `/api/import/**` | Bearer (JWT) | Bearer-only |
+| `/api/admin/**`, `/api/updates/**` | Bearer (JWT), Rolle `Admin` | Bearer-only |
+| `GET /api/recipes/{recipeId}/image/{imageId}` | Bearer oder Cookie | nur lesend |
+| `GET /api/exports/{id}/download` | Bearer oder Cookie (direkter Browser-Download) | nur lesend |
+| `GET /api/session/token` | Cookie | nur lesend; liefert das Bearer-Token für die aktuelle Sitzung |
+| `POST /api/session/login`, `POST /api/session/logout` | anonym bzw. Cookie | Antiforgery-Token erforderlich (Formular rendert `<AntiforgeryToken />`) |
+| `POST /api/auth/register` | anonym | Formular: Antiforgery-Token erforderlich; JSON: nur mit `Content-Type: application/json` (erfordert bei fremden Seiten einen CORS-Preflight); andere Content-Types werden mit HTTP 415 abgelehnt |
+| `GET /api/share/{token}/image/{imageId}`, `/security.txt`, `/.well-known/security.*` | anonym | nur lesend |
+
 ## Daten und Medien
 
 - Rezeptbilder werden nur an den Eigentümer des Rezepts ausgeliefert und mit `Cache-Control: private` gekennzeichnet.

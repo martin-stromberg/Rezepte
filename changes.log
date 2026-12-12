@@ -1,3 +1,11 @@
+## 2026-12-12 — CSRF-Schutz für cookie-authentifizierbare API-Mutationen (Issue #60, Security F-04)
+
+- Jede zustandsändernde API-Anfrage ist jetzt entweder Bearer-only oder Antiforgery-geschützt. `CookbooksController`, `ImportTestController` und `UserExportFilesController` akzeptieren kein Auth-Cookie mehr; einzige Ausnahme ist der rein lesende Browser-Download `GET /api/exports/{id}/download`.
+- `POST /api/session/login` und `POST /api/session/logout` verlangen `[ValidateAntiForgeryToken]`; das Logout-Formular im `MainLayout` rendert dafür `<AntiforgeryToken />`. Die benötigten MVC-Filterdienste werden über `AddMvcCore().AddViews()` registriert (mit `AddControllers()` allein warf das Attribut eine `InvalidOperationException`).
+- `POST /api/auth/register` prüft Formular-Posts per `IAntiforgery`, akzeptiert JSON weiterhin und lehnt andere Content-Types mit HTTP 415 ab.
+- Tests: `CookieApiCsrfProtectionTests` (Integrationstests gegen Cookie-only-Mutationen, Login/Logout/Registrierung mit und ohne Token) und `ApiMutationCsrfGuardTests` (prüft alle registrierten API-Endpunkte auf per Cookie erreichbare Mutationen ohne Antiforgery-Prüfung).
+- Dokumentation: `Docs/security.md` dokumentiert das Auth-Schema je API-Endpunkt.
+
 ## 2026-12-09 — `Serilog.Sinks.File` 8.0.0: evidenzbasierte Major-Migration (Issue #256)
 
 - Die direkte NuGet-Abhängigkeit `Serilog.Sinks.File` in `Rezepte.Web` wurde nach Upstream-Analyse von `7.0.0` auf `8.0.0` migriert. Die binäre öffentliche API der v7- und v8-Assets ist mengen- und signaturgleich, die Lizenz bleibt `Apache-2.0`, und die Major-Einstufung geht auf den Umzug in das `serilog/serilog`-Monorepository zurück, nicht auf einen benannten Breaking Change. Der Paketgraph löst `Serilog.Sinks.File` einheitlich als `8.0.0` ohne `7.0.0`-Verbleib auf; `Serilog` bleibt einheitlich `4.4.2`.

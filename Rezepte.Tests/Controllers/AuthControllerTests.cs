@@ -1,5 +1,6 @@
 using System.Text;
 using FluentAssertions;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -33,7 +34,7 @@ public class AuthControllerTests
             }
         };
 
-        var result = await controller.Register(CancellationToken.None);
+        var result = await controller.Register(CreateAntiforgery(isValid: true), CancellationToken.None);
 
         result.Should().BeOfType<LocalRedirectResult>()
             .Which.Url.Should().Be($"/register?error={Uri.EscapeDataString(UsernameValidator.ReservedMessage)}");
@@ -57,7 +58,7 @@ public class AuthControllerTests
             }
         };
 
-        await controller.Register(CancellationToken.None);
+        await controller.Register(CreateAntiforgery(isValid: true), CancellationToken.None);
 
         users.Verify(service => service.RegisterAsync("alice", "password123", true, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -80,7 +81,7 @@ public class AuthControllerTests
             }
         };
 
-        await controller.Register(CancellationToken.None);
+        await controller.Register(CreateAntiforgery(isValid: true), CancellationToken.None);
 
         users.Verify(service => service.RegisterAsync("bob", "password123", false, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -103,9 +104,57 @@ public class AuthControllerTests
             }
         };
 
-        await controller.Register(CancellationToken.None);
+        await controller.Register(CreateAntiforgery(isValid: true), CancellationToken.None);
 
         users.Verify(service => service.RegisterAsync("carol", "password123", true, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Register should reject a form post with a missing or invalid antiforgery token.
+    /// </summary>
+    [Fact]
+    public async Task Register_ShouldRejectFormPost_WhenAntiforgeryTokenIsInvalid()
+    {
+        var users = new Mock<IUserService>();
+        var controller = new AuthController(users.Object)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = CreateFormContext("Username=mallory&Password=password123")
+            }
+        };
+
+        var result = await controller.Register(CreateAntiforgery(isValid: false), CancellationToken.None);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+        users.Verify(service => service.RegisterAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Register should reject content types that are neither form nor JSON.
+    /// </summary>
+    [Fact]
+    public async Task Register_ShouldReturnUnsupportedMediaType_ForPlainTextContent()
+    {
+        var users = new Mock<IUserService>();
+        var context = CreateJsonContext("{ \"username\": \"mallory\", \"password\": \"password123\" }");
+        context.Request.ContentType = "text/plain";
+        var controller = new AuthController(users.Object)
+        {
+            ControllerContext = new ControllerContext { HttpContext = context }
+        };
+
+        var result = await controller.Register(CreateAntiforgery(isValid: true), CancellationToken.None);
+
+        result.Should().BeOfType<StatusCodeResult>().Which.StatusCode.Should().Be(StatusCodes.Status415UnsupportedMediaType);
+        users.Verify(service => service.RegisterAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static IAntiforgery CreateAntiforgery(bool isValid)
+    {
+        var antiforgery = new Mock<IAntiforgery>();
+        antiforgery.Setup(a => a.IsRequestValidAsync(It.IsAny<HttpContext>())).ReturnsAsync(isValid);
+        return antiforgery.Object;
     }
 
     private static DefaultHttpContext CreateFormContext(string formBody)
