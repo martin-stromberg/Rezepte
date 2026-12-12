@@ -1,6 +1,6 @@
 # Abhängigkeits- und Sicherheitsstrategie
 
-Stand: 2026-11-24
+Stand: 2026-12-08
 
 ## Behobene transitive Sicherheitsbefunde
 
@@ -28,16 +28,16 @@ keine verbleibenden verwundbaren Pakete.
 - Neben dem blockierenden Security-Gate und dem wöchentlichen `security-scan.yml`-Lauf erzeugt der Workflow `.github/workflows/review-nuget-packages.yml` wöchentlich ein NuGet-Prüf-Issue (Updates, Schwachstellen, Pflegezustand, Breaking Changes) mit `@softwarewerkstatt`-Prüfauftrag; Details stehen in [help/github-actions.md](help/github-actions.md).
 - Die Nutzung von SQLite bleibt bestehen; ein Datenbank- oder Providerwechsel waere eine fachliche Architekturentscheidung und ist nicht Teil des .NET-11-Upgrades.
 - `Microsoft.*`-Direktreferenzen werden auf einem einheitlichen Stand innerhalb der .NET-11-Linie gehalten (aktuell `11.0.0`); der wöchentliche Review-Lauf gleicht Drift zwischen den Projekten aus.
-- `Serilog.AspNetCore` wurde major-parallel zur .NET-Linie auf `11.0.0` angehoben; die Sinks (`Serilog.Sinks.Console` `6.1.1`, `Serilog.Sinks.File` `7.0.0`) bleiben unverändert.
+- `Serilog.AspNetCore` wurde major-parallel zur .NET-Linie auf `11.0.0` angehoben und liegt nach dem Turnus-Review 2026-12-08 (Issue #251) auf `11.0.1`; `Serilog.Sinks.Console` liegt auf `6.1.2`. `Serilog.Sinks.File` wurde am 2026-12-09 (Issue #256) evidenzbasiert von `7.0.0` auf `8.0.0` migriert. Migrationsnachweise: Die binäre öffentliche API des v7-`net9.0`- und des v8-`net10.0`-Assets ist mengen- und signaturgleich (reflection-basierter Vergleich, 40 Member je Seite, keine Differenz); die dokumentierten XML-API-Member sind ebenfalls identisch (je 41). Unter `net11.0` wird das `lib/net10.0`-Asset NuGet-konform aufgelöst; im Paketgraph verbleibt keine `7.0.0`-Auflösung und `Serilog` bleibt einheitlich `4.4.2` (v8-Untergrenze). Die Major-Einstufung geht auf die Versionierungsentscheidung beim Umzug in das `serilog/serilog`-Monorepository zurück (Release-Tag 2026-12-04), nicht auf einen benannten Breaking Change. Relevante Verhaltensänderung: `Fatal`-Events werden seit v8 zusätzlich mit `FlushToDisk()` bis auf den Underlying Stream geflusht; die produktive Konfiguration (`buffered: false`, tägliche Rollierung, Sieben-Tage-Retention) ist unverändert und wurde über direkte Smoke-Tests verifiziert (Datei-Erzeugung, Rollierung, Retention, `Fatal`-Flush). Beide Paketversionen stehen unter `Apache-2.0`. Betriebliche Hinweise stehen in [help/logging.md](help/logging.md).
 
 ## Test-Stack (xunit.v3/bunit, Issue #228)
 
 Der Test-Stack wurde im Zuge der .NET-11-Migration umgestellt:
 
-- `xunit` `2.9.3` → `xunit.v3` `4.0.3` in `Rezepte.Tests` und `Rezepte.Tests.Browser`; `xunit.runner.visualstudio` `4.0.1` und `Microsoft.NET.Test.Sdk` `18.12.0` bleiben unverändert — `dotnet test` läuft weiterhin über den VSTest-Pfad (bewusst kein `test.runner`-Eintrag in `global.json`, damit die CI-Filter-, TRX- und Coverage-Aufrufe unverändert bleiben).
+- `xunit` `2.9.3` → `xunit.v3` in `Rezepte.Tests` und `Rezepte.Tests.Browser`; nach dem Turnus-Review 2026-12-08 (Issue #251) liegen `xunit.v3` synchron in beiden Testprojekten auf `4.0.4` und `xunit.runner.visualstudio` auf `4.0.2` (letzteres ist laut xunit-Release-Notes für `xunit.v3` ≥ 4.0.3 erforderlich, um einen JSON-Parsing-Fehler des Adapters zu beheben). `Microsoft.NET.Test.Sdk` `18.12.0` bleibt unverändert — `dotnet test` läuft weiterhin über den VSTest-Pfad (bewusst kein `test.runner`-Eintrag in `global.json`, damit die CI-Filter-, TRX- und Coverage-Aufrufe unverändert bleiben).
 - `Xunit.SkippableFact` wurde entfernt; Laufzeit-Skips nutzen das in `xunit.v3` eingebaute `Assert.SkipUnless`.
-- `bunit` `1.40.0` → `2.15.2`; `AngleSharp` bleibt als direkter Pin auf `1.10.5` — dieselbe Minor-Linie wie die von `bunit` 2.x deklarierte `AngleSharp`-Untergrenze (`>= 1.10.1`). Ein Sprung auf `1.11.x` ist bewusst unterblieben, um Binärkompatibilität zur bunit-Build-Basis sicherzustellen.
-- Übrige Test-Pakete unverändert: `coverlet.collector` `10.1.1`, `Microsoft.Playwright` `1.65.1`, `Moq` `4.21.0`, `FluentAssertions` `8.11.0`.
+- `bunit` `1.40.0` → `2.15.2`; `AngleSharp` bleibt als direkter Pin auf `1.10.5` — dieselbe Minor-Linie wie die von `bunit` 2.x deklarierte `AngleSharp`-Untergrenze (`>= 1.10.1`). Ein Sprung auf `1.11.x` ist bewusst unterblieben, um Binärkompatibilität zur bunit-Build-Basis sicherzustellen. Der Hold gilt auch nach dem Review 2026-12-08 fort (verfügbar wäre `1.11.1`).
+- Übrige Test-Pakete: `coverlet.collector` `10.1.1`, `Microsoft.Playwright` `1.65.2` (Turnus-Review 2026-12-08), `Moq` `4.21.0`, `FluentAssertions` `8.11.0`.
 
 ## QuestPDF-Font-Strategie (Issue #229)
 
@@ -49,7 +49,7 @@ Der Test-Stack wurde im Zuge der .NET-11-Migration umgestellt:
 
 ## msTools.Updater
 
-Das lokale Paket `lib/nuget/msTools.Updater.0.10.4.nupkg` enthält ausschließlich ein `lib/net10.0`-Asset. NuGet löst es als nächstniedrigeres kompatibles `netcoreapp`-Asset NuGet-konform für `net11.0` auf (verifiziert über Restore/Build). Bezug in `Rezepte.Web`, `Rezepte.Tests` und `Rezepte.Updater.TestHost`. Bei künftigen Inkompatibilitäten ist ein `net11.0`-Asset vom Paket-Eigentümer anzufordern.
+Das lokale Paket `lib/nuget/msTools.Updater.0.10.4.nupkg` enthält ausschließlich ein `lib/net10.0`-Asset. NuGet löst es als nächstniedrigeres kompatibles `netcoreapp`-Asset NuGet-konform für `net11.0` auf (verifiziert über Restore/Build). Bezug in `Rezepte.Web`, `Rezepte.Tests` und `Rezepte.Updater.TestHost`. Bei künftigen Inkompatibilitäten ist ein `net11.0`-Asset vom Paket-Eigentümer anzufordern. Aktualität und Pflegezustand sind nicht automatisiert bewertbar (lokaler Feed ohne Vergleichsdaten, keine externe Quelle); der Turnus-Review kennzeichnet das Paket daher jeweils als „nicht bewertbar" (Stand Review 2026-12-08: ausschließlich `msTools.Updater.0.10.4.nupkg` im Feed).
 
 ## Risikoakzeptanz
 

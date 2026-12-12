@@ -35,6 +35,26 @@ public class DeploymentDocumentationTests
     }
 
     /// <summary>
+    /// Dependencies documentation should document serilog file sink 8 decision.
+    /// </summary>
+    [Fact]
+    public void DependenciesDocumentation_ShouldDocumentSerilogFileSink8Decision()
+    {
+        var dependencies = RepositoryPaths.ReadRepositoryFile("Docs", "dependencies.md");
+
+        dependencies.Should().Contain("Serilog.Sinks.File");
+        dependencies.Should().Contain("8.0.0");
+        dependencies.Should().NotContain("als Folge-Issue mit Breaking-Change-Analyse aufgeschoben");
+
+        var logging = RepositoryPaths.ReadRepositoryFile("Docs", "help", "logging.md");
+        logging.Should().Contain("app-.log");
+        logging.Should().Contain("Fatal");
+
+        var index = RepositoryPaths.ReadRepositoryFile("Docs", "help", "index.md");
+        index.Should().Contain("logging.md");
+    }
+
+    /// <summary>
     /// Readme deployment section should point to runtime checked deployment options.
     /// </summary>
     [Fact]

@@ -57,7 +57,8 @@ public class ImportFileUploadPathBaseTests
         await page.WaitForURLAsync("**/rezepte/recipes/*", new PageWaitForURLOptions { Timeout = 15000 });
         await Microsoft.Playwright.Assertions.Expect(page.Locator("h1, h2").First)
             .ToContainTextAsync(expectedTitle, new LocatorAssertionsToContainTextOptions { Timeout = 30000 });
-        (await page.Locator("img.img-fluid").CountAsync()).Should().BeGreaterThan(0, "the imported photo must be attached to the recipe");
+        await Microsoft.Playwright.Assertions.Expect(page.Locator("img.img-fluid"))
+            .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30000 });
     }
 
     /// <summary>
@@ -93,8 +94,7 @@ public class ImportFileUploadPathBaseTests
         var cookbookId = await CookbookSeedHelper.CreateCookbookAsync(page, _appFixture.PublicBaseAddress, cookbookName);
 
         await pageObject.GotoAsync($"/cookbooks/{cookbookId}");
-        await page.Locator("button[title='Rezept hinzufügen']").ClickAsync();
-        await page.Locator(".create-overlay").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
+        await ImportFileUploadBrowserSession.OpenCreateDialogWithRetryAsync(page, "button[title='Rezept hinzufügen']");
 
         const string fileName = "photo-import-cookbook-pathbase.png";
         await ImportFileUploadBrowserSession.UploadPhotoAndConfirmAsync(page, ImportPhotoTestFiles.CreatePhotoPng(), fileName);
