@@ -14,7 +14,7 @@ namespace Rezepte.Web.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/exports")]
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme + "," + Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class UserExportFilesController : ApiControllerBase
 {
     private readonly RezepteDbContext _db;
@@ -83,7 +83,9 @@ public class UserExportFilesController : ApiControllerBase
     /// <param>...</param>
     /// <param>...</param>
     /// <returns>The result.</returns>
+    // Downloads are started through a direct browser link, so cookie authentication is accepted for this read-only action.
     [HttpGet("{id}/download")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme + "," + Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)]
     public async Task<IActionResult> Download(string id, CancellationToken ct = default)
     {
         var userId = GetUserId();

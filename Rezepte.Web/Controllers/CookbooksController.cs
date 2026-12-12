@@ -20,8 +20,8 @@ namespace Rezepte.Web.Controllers;
 /// <param name="logger">The logger parameter.</param>
 [ApiController]
 [Route("api/[controller]")]
-// allow either Bearer *or* cookie auth for browser uploads (so fetch with cookies or short-lived JWT works)
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme + "," + Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)]
+// Bearer-only: cookie authentication is not accepted so that cross-site requests cannot mutate data (CSRF).
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class CookbooksController(ICookbookService cookbooks, IRecipeService recipes, IRemoteContentFetcher remoteContent, ILogger<CookbooksController> logger) : ApiControllerBase
 {
     private readonly ICookbookService _cookbooks = cookbooks;
