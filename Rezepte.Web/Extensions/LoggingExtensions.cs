@@ -11,41 +11,77 @@ namespace Rezepte.Web.Extensions;
 public static class LoggingExtensions
 {
     /// <summary>
-    /// Configures Serilog for console (systemd) and rolling file logging.
+    /// Default maximum size per rolling log file (10 MiB).
+    /// </summary>
+    public const long DefaultFileSizeLimitBytes = 10L * 1024 * 1024;
+
+    /// <summary>
+    /// Default maximum number of retained rolling log files (14 files, bounding total size to 140 MiB).
+    /// </summary>
+    public const int DefaultRetainedFileCountLimit = 14;
+
+    /// <summary>
+    /// Default maximum retention age for rolling log files (7 days).
+    /// </summary>
+    public static readonly TimeSpan DefaultRetainedFileTimeLimit = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Configures Serilog for console (systemd) and rolling file logging with bounded retention
+    /// and central sensitive-data redaction.
     /// - Console sink logs Errors (suitable for Linux service journalctl)
-    /// - File sink logs Information+ to ./logs/app-.log (daily rolling), retained for 7 days
+    /// - File sink logs Information+ to ./logs/app-.log (daily and size-based rolling, max 10 MiB/file,
+    ///   max 14 files, max 7 days)
     /// </summary>
     /// <param name="builder">The builder parameter.</param>
-    /// <param>...</param>
-    /// <param>...</param>
-    /// <param>...</param>
     public static void ConfigureSerilog(this WebApplicationBuilder builder)
     {
-        var env = builder.Environment;
         var logDir = Path.Combine(AppContext.BaseDirectory, "logs");
         Directory.CreateDirectory(logDir);
 
-        // Set minimum levels
-        var levelSwitch = new Serilog.Core.LoggingLevelSwitch(env.IsDevelopment() ? LogEventLevel.Information : LogEventLevel.Information);
+        Log.Logger = CreateLoggerConfiguration(logDir).CreateLogger();
 
-        Log.Logger = new LoggerConfiguration()
+        builder.Host.UseSerilog(Log.Logger, dispose: true);
+    }
+
+    /// <summary>
+    /// Builds the production Serilog <see cref="LoggerConfiguration"/> with bounded file retention
+    /// and central sensitive-data redaction.
+    /// </summary>
+    /// <param name="logDirectory">The directory where rolling log files are written.</param>
+    /// <param name="buffered">Whether file writes should be buffered (production uses <c>false</c>).</param>
+    /// <param name="fileSizeLimitBytes">Maximum bytes per log file before rolling.</param>
+    /// <param name="retainedFileCountLimit">Maximum number of retained log files.</param>
+    /// <param name="retainedFileTimeLimit">Maximum age of retained log files.</param>
+    /// <returns>The configured <see cref="LoggerConfiguration"/>.</returns>
+    public static LoggerConfiguration CreateLoggerConfiguration(
+        string logDirectory,
+        bool buffered = false,
+        long fileSizeLimitBytes = DefaultFileSizeLimitBytes,
+        int retainedFileCountLimit = DefaultRetainedFileCountLimit,
+        TimeSpan? retainedFileTimeLimit = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(logDirectory);
+
+        var levelSwitch = new Serilog.Core.LoggingLevelSwitch(LogEventLevel.Information);
+
+        return new LoggerConfiguration()
             .MinimumLevel.ControlledBy(levelSwitch)
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .Enrich.FromLogContext()
             .Enrich.WithProperty("Application", "Rezepte")
+            .Enrich.With<SensitiveDataRedactionEnricher>()
             // Console: only errors for systemd/journalctl
             .WriteTo.Console(restrictedToMinimumLevel: LogEventLevel.Error)
-            // File: daily rolling, keep 7 days by time, non-shared and non-buffered to avoid exceptions
+            // File: daily + size-bounded rolling with count and age retention, non-shared and non-buffered
             .WriteTo.File(
-                path: Path.Combine(logDir, "app-.log"),
+                path: Path.Combine(logDirectory, "app-.log"),
                 rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: null,
-                retainedFileTimeLimit: TimeSpan.FromDays(7),
+                fileSizeLimitBytes: fileSizeLimitBytes,
+                rollOnFileSizeLimit: true,
+                retainedFileCountLimit: retainedFileCountLimit,
+                retainedFileTimeLimit: retainedFileTimeLimit ?? DefaultRetainedFileTimeLimit,
                 restrictedToMinimumLevel: LogEventLevel.Information,
                 shared: false,
-                buffered: false)
-            .CreateLogger();
-
-        builder.Host.UseSerilog(Log.Logger, dispose: true);
+                buffered: buffered);
     }
 }

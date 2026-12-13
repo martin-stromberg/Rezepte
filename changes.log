@@ -1,3 +1,36 @@
+## 2026-12-12 — Log-Injection-Schutz für Request-Pfade und Query-Werte (Follow-up zu Issue #65)
+
+- `LogRedaction.SanitizeQueryString` und `LogRedaction.SanitizeRequestPath` escapen jetzt Zeilenumbrüche (`\r`/`\n`) sowie weitere Steuerzeichen (`EscapeControlCharacters`), sodass decodierte Query-Werte (`%0A`/`%0D`) oder Pfade keine gefälschten Zeilen in den Request-/Incident-Logs erzeugen können.
+- `LoggingSecurityTests.RequestLoggingMiddleware_ShouldEscapeLineBreaksInQueryAndPath` deckt den Fall ab.
+
+## 2026-12-12 — Logging-Retention, zentrale Redaction, Zugriffsschutz und Incident-Alerting (Issue #65, Security F-09)
+
+- `LoggingExtensions` begrenzt das Serilog-Dateilogging (`logs/app-.log`) jetzt nachvollziehbar über Größe (`10 MiB` je Datei mit `rollOnFileSizeLimit: true`), Anzahl (`retainedFileCountLimit: 14`, Obergrenze `140 MiB`) und Alter (`retainedFileTimeLimit: 7 Tage`).
+- Neue zentrale Redaction in `Rezepte.Web/Extensions/LogRedaction.cs`: `SensitiveDataRedactionEnricher` redigiert sensitive strukturierte Log-Properties (auch verschachtelt) sowie Secret-Muster (`Bearer`/`Basic`, JWTs, GitHub-PATs, Google-API-Keys, Share-Tokens, sensitive `key=value`-Paare) über alle Sinks hinweg; `RequestLoggingMiddleware` bereinigt zusätzlich Request-Pfade (`/share/{token}`, `/api/share/{token}/...`) und Query-Strings bereits vor dem Loggen.
+- Dokumentation: `Docs/help/logging.md`, `Docs/install.md` und `Docs/security.md` dokumentieren Retention-Grenzen, Redaction, Dateisystem-Zugriffsschutz (`chmod 750`/`640`, `UMask=0027`, Windows-ACLs) sowie Incident-relevante Ereignisse und Alerting.
+- Tests: `LoggingSecurityTests` verifiziert Größen-, Anzahl- und Alters-Retention gegen `LoggingExtensions.CreateLoggerConfiguration`, die zentrale Redaction (Property-Namen, Muster, verschachtelte Strukturen), die Request-Logging-Bereinigung sowie die Dokumentationsabdeckung.
+
+## 2026-12-12 — Interne Restore-Fehlerdetails nicht mehr an Clients ausgeben (Issue #62, Security F-06)
+
+- `AdminExportsController` gibt in Fehlerantworten (`POST /api/admin/exports/restore` bei `InvalidDataException`/HTTP 400 und unerwarteten Fehlern/HTTP 500 sowie `POST /api/admin/exports` bei HTTP 500) kein `ex.Message` mehr als `ProblemDetails.Detail` zurück, sondern ausschließlich generische Fehlermeldungen.
+- Die vollständigen Ausnahmeinformationen werden weiterhin serverseitig über `ILogger` (`Warning` bei ungültigem Restore-Archiv, `Error` bei internen Fehlern) protokolliert.
+- Neue Unit- und HTTP-Integrationstests in `AdminExportsControllerTests` verifizieren die generischen Client-Antworten, das serverseitige Logging der Original-Exceptions und dass interne Exception-Messages (z. B. Pfade, ZIP-Parser- oder Datenbankdetails) nicht in API-Antworten erscheinen.
+
+## 2026-12-12 — Antiforgery-Cookie `SameAsRequest`, `PathBase`-Auflösung in `backupRestore.js` und Reverse-Proxy-CSRF-Tests (Issue #60)
+
+- `AddAntiforgery` konfiguriert jetzt `Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest` (analog zum Auth-Cookie `rezepte.auth`): Über HTTPS hinter einem Reverse-Proxy (`X-Forwarded-Proto: https`) erhält das Antiforgery-Cookie das `Secure`-Flag, bleibt aber über HTTP im lokalen Netz funktionsfähig.
+- `Rezepte.Web/wwwroot/js/backupRestore.js` löst `api/session/token` und `uploadUrl` jetzt über `document.baseURI` auf statt fest auf `/`, sodass der Helfer auch unter einem `PathBase`-Unterordner funktioniert.
+- `CookieApiCsrfProtectionTests` deckt zusätzlich HTTP (lokales Netz ohne `Secure`), HTTPS an der Domain-Wurzel (Subdomain mit `Secure` und `Path=/`) sowie HTTPS hinter Reverse-Proxy mit `PathBase=/rezepte` (inklusive `X-Forwarded-Proto: https`, `Path=/rezepte`, `Secure`-Flag und Antiforgery-Prüfung für Registrierung, Login und Logout) ab.
+
+## 2026-12-12 — CSRF-Schutz für cookie-authentifizierbare API-Mutationen (Issue #60, Security F-04)
+
+- Jede zustandsändernde API-Anfrage ist jetzt entweder Bearer-only oder Antiforgery-geschützt. `CookbooksController`, `ImportTestController` und `UserExportFilesController` akzeptieren kein Auth-Cookie mehr; einzige Ausnahme ist der rein lesende Browser-Download `GET /api/exports/{id}/download`.
+- `POST /api/session/login` und `POST /api/session/logout` verlangen `[ValidateAntiForgeryToken]`; das Logout-Formular im `MainLayout` rendert dafür `<AntiforgeryToken />`. Die benötigten MVC-Filterdienste werden über `AddMvcCore().AddViews()` registriert (mit `AddControllers()` allein warf das Attribut eine `InvalidOperationException`).
+- `POST /api/auth/register` prüft Formular-Posts per `IAntiforgery`, akzeptiert JSON weiterhin und lehnt andere Content-Types mit HTTP 415 ab.
+- Tests: `CookieApiCsrfProtectionTests` (Integrationstests gegen Cookie-only-Mutationen, Login/Logout/Registrierung mit und ohne Token) und `ApiMutationCsrfGuardTests` (prüft alle registrierten API-Endpunkte auf per Cookie erreichbare Mutationen ohne Antiforgery-Prüfung).
+- Dokumentation: `Docs/security.md` dokumentiert das Auth-Schema je API-Endpunkt.
+- Abhängigkeiten: `Microsoft.Bcl.Cryptography` wird in `Rezepte.Web` direkt auf `11.0.1` gepinnt. `Microsoft.IdentityModel.Tokens` (über `Microsoft.AspNetCore.Authentication.JwtBearer`) zieht bis einschließlich 8.25.0 transitiv die verwundbare Version `10.0.2` (GHSA-jhxf-6qff-p2jg, High).
+
 ## 2026-12-09 — `Serilog.Sinks.File` 8.0.0: evidenzbasierte Major-Migration (Issue #256)
 
 - Die direkte NuGet-Abhängigkeit `Serilog.Sinks.File` in `Rezepte.Web` wurde nach Upstream-Analyse von `7.0.0` auf `8.0.0` migriert. Die binäre öffentliche API der v7- und v8-Assets ist mengen- und signaturgleich, die Lizenz bleibt `Apache-2.0`, und die Major-Einstufung geht auf den Umzug in das `serilog/serilog`-Monorepository zurück, nicht auf einen benannten Breaking Change. Der Paketgraph löst `Serilog.Sinks.File` einheitlich als `8.0.0` ohne `7.0.0`-Verbleib auf; `Serilog` bleibt einheitlich `4.4.2`.

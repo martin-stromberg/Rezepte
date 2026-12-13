@@ -58,7 +58,15 @@ public static class ServiceCollectionExtensions
                 }
             });
 
-        // Controllers (disable antiforgery for APIs globally)
+        // Cookie-authenticated API mutations opt in via [ValidateAntiForgeryToken]; its filter services are
+        // registered by the view features, which AddControllers() alone does not include.
+        services.AddMvcCore().AddViews();
+        services.AddAntiforgery(options =>
+        {
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
+
+        // Controllers: antiforgery is disabled for APIs globally unless an action opts in (see above)
         services.AddControllers(options =>
         {
             options.Filters.Add(new IgnoreAntiforgeryTokenAttribute());

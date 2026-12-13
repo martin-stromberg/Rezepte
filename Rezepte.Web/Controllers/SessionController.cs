@@ -24,7 +24,7 @@ public class SessionController : ControllerBase
     /// <param name="returnUrl">Optional return URL after login.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Redirects to the specified return URL or to '/login?error=1' on failure.</returns>
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     [EnableRateLimiting(RateLimitPolicies.Authentication)]
     [HttpPost("login")] // issues auth cookie + api token
     public async Task<IActionResult> Login([FromServices] IUserService users, [FromServices] ITokenService tokens, [FromForm] LoginDto dto, [FromQuery] string? returnUrl, CancellationToken ct)
@@ -65,7 +65,7 @@ public class SessionController : ControllerBase
     /// <param name="tokens">Token service.</param>
     /// <param name="returnUrl">Optional return URL after logout.</param>
     /// <returns>Redirect to '/login' or provided return URL.</returns>
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     [HttpPost("logout")] // clears auth cookie
     public async Task<IActionResult> Logout([FromServices] ITokenService tokens, [FromQuery] string? returnUrl)
     {

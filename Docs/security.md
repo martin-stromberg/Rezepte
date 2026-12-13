@@ -10,6 +10,26 @@
 - API-Controller sind über JWT abgesichert; Admin-Endpunkte verlangen die Rolle `Admin`. Der Signierschlüssel wird ausschließlich über die Konfiguration (`Jwt:Key`/`Jwt__Key`) bereitgestellt — ohne gültigen Wert startet die Anwendung außerhalb der Entwicklungsumgebung nicht. Die Rotationsprozedur ist in [Docs/install.md](install.md#jwt-signierschlüssel-rotieren) beschrieben. Die Gültigkeitsdauer neu ausgestellter API-Tokens ist über `Jwt:LifetimeMinutes` konfigurierbar (Standard: 480 Minuten = 8 Stunden); `exp`-Claim des Tokens und serverseitige Token-Ablage laufen mit derselben Dauer.
 - Die Registrierung ist nur offen, solange noch kein Benutzer existiert.
 
+### Auth-Schema der API-Endpunkte und CSRF-Schutz
+
+Das Auth-Cookie (`rezepte.auth`, `SameSite=Lax`) wird vom Browser automatisch mitgesendet. Damit fremde Seiten keine Änderungen im Kontext einer angemeldeten Sitzung auslösen können (CSRF), gilt für jede zustandsändernde API-Anfrage (`POST`, `PUT`, `PATCH`, `DELETE`):
+
+- sie akzeptiert ausschließlich ein JWT im `Authorization: Bearer`-Header (Bearer-only), **oder**
+- sie verlangt ein gültiges Antiforgery-Token.
+
+Die Blazor-Oberfläche ruft die API serverseitig mit einem Bearer-Token auf; Browser-Uploads senden ebenfalls einen Bearer-Header: die Backup-Wiederherstellung holt das Token über `GET /api/session/token`, der Bild-Upload erhält es von der Blazor-Komponente. Ein Test (`ApiMutationCsrfGuardTests`) prüft alle registrierten API-Endpunkte und schlägt fehl, sobald eine per Cookie erreichbare Mutation ohne Antiforgery-Prüfung hinzukommt.
+
+| Endpunkte | Auth-Schema | CSRF-Schutz |
+| --- | --- | --- |
+| `/api/cookbooks/**`, `/api/recipes/**` (außer Bildabruf), `/api/calendar/**`, `/api/settings/**`, `/api/users/**`, `/api/userstats/**`, `/api/jobs/**`, `/api/exports/**` (außer Download), `/api/import/**` | Bearer (JWT) | Bearer-only |
+| `/api/admin/**`, `/api/updates/**` | Bearer (JWT), Rolle `Admin` | Bearer-only |
+| `GET /api/recipes/{recipeId}/image/{imageId}` | Bearer oder Cookie | nur lesend |
+| `GET /api/exports/{id}/download` | Bearer oder Cookie (direkter Browser-Download) | nur lesend |
+| `GET /api/session/token` | Cookie | nur lesend; liefert das Bearer-Token für die aktuelle Sitzung |
+| `POST /api/session/login`, `POST /api/session/logout` | anonym bzw. Cookie | Antiforgery-Token erforderlich (Formular rendert `<AntiforgeryToken />`) |
+| `POST /api/auth/register` | anonym | Formular: Antiforgery-Token erforderlich; JSON: nur mit `Content-Type: application/json` (erfordert bei fremden Seiten einen CORS-Preflight); andere Content-Types werden mit HTTP 415 abgelehnt |
+| `GET /api/share/{token}/image/{imageId}`, `/security.txt`, `/.well-known/security.*` | anonym | nur lesend |
+
 ## Daten und Medien
 
 - Rezeptbilder werden nur an den Eigentümer des Rezepts ausgeliefert und mit `Cache-Control: private` gekennzeichnet.
@@ -30,6 +50,12 @@
 - **`UnexpectedFiles` erfordert Vollabdeckung:** Jede Datei eines Plugin-Verzeichnisses muss im `plugin-manifest.json` gelistet sein — nicht nur `.dll`, sondern auch resolver-relevante Dateien wie `*.deps.json`, `*.runtimeconfig.json` und native Bibliotheken, die den `AssemblyDependencyResolver` auf ungeprüfte Assemblies umlenken könnten. Für flache DLLs decken Sidecar bzw. Freigabe-Hash die DLL samt ihrer Resolver-Steuerdateien (`<name>.deps.json`, `<name>.runtimeconfig.json`) ab; eine über ein Sibling-Sidecar gedeckte DLL bindet ihre Steuerdateien manifestseitig auf dieselbe Weise. Zusätzlich beschränkt der `Enforce`-Modus den Auflösungsscope im Load-Callback: Verzeichnis-Plugins laden nur Abhängigkeiten innerhalb des verifizierten Verzeichnisses, flache DLLs nur Abhängigkeiten, die selbst manifest- oder freigabegebunden sind — aufgelöste Pfade außerhalb dieses Scopes schlagen mit `LoadFailed` fehl. Verbleibende Grenzen: eine nach der Verifikation neu in ein Verzeichnis gelegte Datei kann im Fenster zwischen Prüfung und Laden noch aufgelöst werden, und nicht über `Load` aufgelöste Artefakte (z. B. native Bibliotheken) sind von der Scope-Prüfung nicht erfasst (siehe `Docs/help/import-plugins.md`).
 - **`IsKnownDependencyAssembly` ist namensbasiert:** Die Ausnahme für die Vertragsassembly `Rezepte.Import.Abstractions.dll` prüft nur den Dateinamen und ist eine Silent-Drop-Regel, keine Integritätsgrenze. Eine Datei mit diesem Namen würde — flach oder als einziger Kandidat eines Verzeichnisses — unverifiziert geladen. Die eigentliche Integritätsgrenze ist das Manifest der realen Plugin-Verzeichnisse plus die restriktiven Dateirechte auf `plugins/` (siehe `Docs/install.md`).
 - Modus und Verhalten der Verifikation steuert die Konfigurationssektion `PluginIntegrity` (`Mode`: `Enforce`/`Audit`/`Disabled`, `VerifyPermissionsOnStartup`: best-effort Warnung bei zu weiten Unix-Rechten, Default aus). Details zum Manifestformat und zum Betrieb stehen in [Docs/help/import-plugins.md](help/import-plugins.md).
+
+## Logging, Redaction und Incident-Überwachung
+
+- Das serverseitige Dateilogging (`logs/app-.log`) ist über Größe (10 MiB je Datei mit automatischem Rollover), Anzahl (maximal 14 Dateien, Obergrenze 140 MiB) und Alter (7 Tage) begrenzt (`LoggingExtensions`).
+- Eine zentrale Serilog-Redaction (`SensitiveDataRedactionEnricher`) sowie die Vorbereinigung in `RequestLoggingMiddleware` verhindern, dass Passwörter, Tokens, API-Keys, PATs, Cookies, Authorization-Header, Connection-Strings oder Share-Tokens im Klartext geloggt werden.
+- Zugriffsschutz für `logs/` (Linux `750`/`640` + `UMask=0027`, Windows-NTFS-ACLs) sowie Incident-relevante Ereignisse und Alerting-Empfehlungen sind in [Docs/help/logging.md](help/logging.md) und [Docs/install.md](install.md#log-verzeichnis-absichern) dokumentiert.
 
 ## security.txt
 

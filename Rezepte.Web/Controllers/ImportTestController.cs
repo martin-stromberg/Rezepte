@@ -16,7 +16,7 @@ namespace Rezepte.Web.Controllers
     /// </summary>
     [ApiController]
     [Route("api/import")]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme + "," + Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public class ImportTestController : ControllerBase
     {
         private readonly ITestRecipeImportService _testService;
