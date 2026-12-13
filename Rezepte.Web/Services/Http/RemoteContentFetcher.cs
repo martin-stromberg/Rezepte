@@ -129,17 +129,17 @@ public sealed class RemoteContentFetcher(
             }
             catch (HttpRequestException ex) when (FindBlockedAddress(ex) is { } blocked)
             {
-                _logger.LogWarning("Remote request to {Uri} was blocked because host {Host} resolves to an internal address", current, blocked.Host);
+                _logger.LogWarning("Remote request to {Uri} was blocked because host {Host} resolves to an internal address", ForLog(current), blocked.Host);
                 return RemoteContentResult.Failed(RemoteContentFailure.AddressNotAllowed);
             }
             catch (HttpRequestException ex)
             {
-                _logger.LogWarning(ex, "Remote request to {Uri} failed", current);
+                _logger.LogWarning(ex, "Remote request to {Uri} failed", ForLog(current));
                 return RemoteContentResult.Failed(RemoteContentFailure.RequestFailed);
             }
             catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
             {
-                _logger.LogWarning(ex, "Remote request to {Uri} timed out", current);
+                _logger.LogWarning(ex, "Remote request to {Uri} timed out", ForLog(current));
                 return RemoteContentResult.Failed(RemoteContentFailure.RequestFailed);
             }
 
@@ -164,7 +164,7 @@ public sealed class RemoteContentFetcher(
 
                 if (response.Content.Headers.ContentLength > maxResponseBytes)
                 {
-                    _logger.LogWarning("Remote response from {Uri} announced {Length} bytes, exceeding the limit of {Limit} bytes", current, response.Content.Headers.ContentLength, maxResponseBytes);
+                    _logger.LogWarning("Remote response from {Uri} announced {Length} bytes, exceeding the limit of {Limit} bytes", ForLog(current), response.Content.Headers.ContentLength, maxResponseBytes);
                     return RemoteContentResult.Failed(RemoteContentFailure.ResponseTooLarge, response.StatusCode);
                 }
 
@@ -175,7 +175,7 @@ public sealed class RemoteContentFetcher(
                     await using var source = Decompress(remoteStream, response.Content.Headers.ContentEncoding);
                     if (!await CopyWithLimitAsync(source, content, maxResponseBytes, ct).ConfigureAwait(false))
                     {
-                        _logger.LogWarning("Remote response from {Uri} exceeded the limit of {Limit} bytes", current, maxResponseBytes);
+                        _logger.LogWarning("Remote response from {Uri} exceeded the limit of {Limit} bytes", ForLog(current), maxResponseBytes);
                         await content.DisposeAsync().ConfigureAwait(false);
                         return RemoteContentResult.Failed(RemoteContentFailure.ResponseTooLarge, response.StatusCode);
                     }
@@ -226,7 +226,7 @@ public sealed class RemoteContentFetcher(
 
         if (redirects >= _options.MaxRedirects)
         {
-            _logger.LogWarning("Remote request to {Uri} exceeded the limit of {Limit} redirects", current, _options.MaxRedirects);
+            _logger.LogWarning("Remote request to {Uri} exceeded the limit of {Limit} redirects", ForLog(current), _options.MaxRedirects);
             return (null, RemoteContentFailure.TooManyRedirects);
         }
 
@@ -240,12 +240,15 @@ public sealed class RemoteContentFetcher(
         var (allowed, error, validated) = await RemoteUrlGuard.TryValidateAsync(target.AbsoluteUri, ct).ConfigureAwait(false);
         if (!allowed || validated is null)
         {
-            _logger.LogWarning("Redirect from {Uri} to {Target} was rejected: {Reason}", current, target, error);
+            _logger.LogWarning("Redirect from {Uri} to {Target} was rejected: {Reason}", ForLog(current), ForLog(target), error);
             return (null, RemoteContentFailure.AddressNotAllowed);
         }
 
         return (validated, null);
     }
+
+    // Query strings and fragments may carry signatures or tokens, so they are not logged.
+    private static string ForLog(Uri uri) => uri.GetLeftPart(UriPartial.Path);
 
     private static bool IsRedirect(HttpStatusCode statusCode) => statusCode is
         HttpStatusCode.MultipleChoices or
