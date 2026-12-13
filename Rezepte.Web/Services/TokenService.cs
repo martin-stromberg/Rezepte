@@ -25,6 +25,12 @@ public interface ITokenService
     /// <param name="userId">The user id parameter.</param>
     /// <returns>The result.</returns>
     string? GetToken(string userId);
+
+    /// <summary>
+    /// Removes the cached API token of a user.
+    /// </summary>
+    /// <param name="userId">User id.</param>
+    void RemoveToken(string userId);
 }
 
 /// <summary>
@@ -88,6 +94,12 @@ public class TokenService : ITokenService
     public string? GetToken(string userId)
     {
         return _cache.TryGetValue<string>(TokenKey(userId), out var token) ? token : null;
+    }
+
+    /// <inheritdoc />
+    public void RemoveToken(string userId)
+    {
+        _cache.Remove(TokenKey(userId));
     }
 
     private static string TokenKey(string userId) => $"token:{userId}";

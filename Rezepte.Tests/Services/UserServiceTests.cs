@@ -25,10 +25,16 @@ public class UserServiceTests
         return new RezepteDbContext(options);
     }
 
+    private static UserService CreateSut(RezepteDbContext db, IUserSessionValidator sessions)
+    {
+        var queue = new Mock<IBackgroundJobQueue>();
+        return new UserService(db, new UsernameValidator(), queue.Object, sessions);
+    }
+
     private static UserService CreateSut(RezepteDbContext db)
     {
         var queue = new Mock<IBackgroundJobQueue>();
-        return new UserService(db, new UsernameValidator(), queue.Object);
+        return new UserService(db, new UsernameValidator(), queue.Object, Mock.Of<IUserSessionValidator>());
     }
 
     /// <summary>
@@ -285,6 +291,77 @@ public class UserServiceTests
     }
 
     /// <summary>
+    /// Changing the admin flag increments the security version and invalidates sessions.
+    /// </summary>
+    [Fact]
+    public async Task UpdateUserAsync_ShouldInvalidateSessions_WhenAdminFlagChanges()
+    {
+        using var db = CreateDb();
+        var sessions = new Mock<IUserSessionValidator>();
+        var sut = CreateSut(db, sessions.Object);
+        var (_, _, user) = await sut.RegisterAsync("ivy", "pw", true, CancellationToken.None);
+
+        await sut.UpdateUserAsync(user!.Id, user.Username, user.Email, false, CancellationToken.None);
+
+        var reloaded = await sut.GetByIdAsync(user.Id, CancellationToken.None);
+        reloaded!.SecurityVersion.Should().Be(user.SecurityVersion + 1);
+        sessions.Verify(s => s.Invalidate(user.Id), Times.Once);
+    }
+
+    /// <summary>
+    /// Updates that keep the admin flag do not invalidate sessions.
+    /// </summary>
+    [Fact]
+    public async Task UpdateUserAsync_ShouldKeepSessions_WhenAdminFlagIsUnchanged()
+    {
+        using var db = CreateDb();
+        var sessions = new Mock<IUserSessionValidator>();
+        var sut = CreateSut(db, sessions.Object);
+        var (_, _, user) = await sut.RegisterAsync("jack", "pw", false, CancellationToken.None);
+
+        await sut.UpdateUserAsync(user!.Id, "jack2", "jack@example.com", user.IsAdmin, CancellationToken.None);
+
+        var reloaded = await sut.GetByIdAsync(user.Id, CancellationToken.None);
+        reloaded!.SecurityVersion.Should().Be(user.SecurityVersion);
+        sessions.Verify(s => s.Invalidate(It.IsAny<string>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Changing the password increments the security version and invalidates sessions.
+    /// </summary>
+    [Fact]
+    public async Task ChangePasswordAsync_ShouldInvalidateSessions()
+    {
+        using var db = CreateDb();
+        var sessions = new Mock<IUserSessionValidator>();
+        var sut = CreateSut(db, sessions.Object);
+        var (_, _, user) = await sut.RegisterAsync("kate", "oldpass", false, CancellationToken.None);
+
+        var (ok, _) = await sut.ChangePasswordAsync(user!.Id, "oldpass", "newpass", CancellationToken.None);
+
+        ok.Should().BeTrue();
+        var reloaded = await sut.GetByIdAsync(user.Id, CancellationToken.None);
+        reloaded!.SecurityVersion.Should().Be(user.SecurityVersion + 1);
+        sessions.Verify(s => s.Invalidate(user.Id), Times.Once);
+    }
+
+    /// <summary>
+    /// Deleting a user invalidates its sessions.
+    /// </summary>
+    [Fact]
+    public async Task DeleteAsync_ShouldInvalidateSessions()
+    {
+        using var db = CreateDb();
+        var sessions = new Mock<IUserSessionValidator>();
+        var sut = CreateSut(db, sessions.Object);
+        var (_, _, user) = await sut.RegisterAsync("liam", "pw", false, CancellationToken.None);
+
+        await sut.DeleteAsync(user!.Id, CancellationToken.None);
+
+        sessions.Verify(s => s.Invalidate(user.Id), Times.Once);
+    }
+
+    /// <summary>
     /// Delete async should remove user.
     /// </summary>
     [Fact]
@@ -312,7 +389,7 @@ public class UserServiceTests
         var queue = new Mock<IBackgroundJobQueue>();
         queue.Setup(q => q.EnqueueAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Guid.NewGuid());
-        var sut = new UserService(db, new UsernameValidator(), queue.Object);
+        var sut = new UserService(db, new UsernameValidator(), queue.Object, Mock.Of<IUserSessionValidator>());
 
         var (_, _, user) = await sut.RegisterAsync("demoUser", "password123", true, CancellationToken.None);
 
@@ -333,7 +410,7 @@ public class UserServiceTests
     {
         using var db = CreateDb();
         var queue = new Mock<IBackgroundJobQueue>();
-        var sut = new UserService(db, new UsernameValidator(), queue.Object);
+        var sut = new UserService(db, new UsernameValidator(), queue.Object, Mock.Of<IUserSessionValidator>());
 
         await sut.RegisterAsync("plainUser", "password123", false, CancellationToken.None);
 

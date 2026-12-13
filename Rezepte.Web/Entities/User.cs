@@ -30,4 +30,10 @@ public class User
     /// Represents the public class.
     /// </summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Version of the security relevant user state. It is incremented when the password or the admin
+    /// flag changes, which invalidates existing sessions of the user.
+    /// </summary>
+    public int SecurityVersion { get; set; }
 }
