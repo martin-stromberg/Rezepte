@@ -242,6 +242,7 @@ public sealed class RemoteContentFetcher(
     }
 
     private static bool IsRedirect(HttpStatusCode statusCode) => statusCode is
+        HttpStatusCode.MultipleChoices or
         HttpStatusCode.MovedPermanently or
         HttpStatusCode.Found or
         HttpStatusCode.SeeOther or
