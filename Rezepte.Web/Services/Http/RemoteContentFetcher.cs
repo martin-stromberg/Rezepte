@@ -231,6 +231,12 @@ public sealed class RemoteContentFetcher(
         }
 
         var target = location.IsAbsoluteUri ? location : new Uri(current, location);
+        if (current.Scheme == Uri.UriSchemeHttps && target.Scheme == Uri.UriSchemeHttp)
+        {
+            _logger.LogWarning("Redirect from {Uri} to {Target} was rejected because it downgrades HTTPS to HTTP", ForLog(current), ForLog(target));
+            return (null, RemoteContentFailure.HttpError);
+        }
+
         var (allowed, error, validated) = await RemoteUrlGuard.TryValidateAsync(target.AbsoluteUri, ct).ConfigureAwait(false);
         if (!allowed || validated is null)
         {
