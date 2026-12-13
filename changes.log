@@ -1,3 +1,11 @@
+## 2026-12-13 — SSRF-Schutz beim URL-Import vervollständigt (Issue #268)
+
+- Neuer benannter HttpClient `RemoteContent` (`RemoteContentHttpClient`): Der `SocketsHttpHandler` folgt keinen Weiterleitungen automatisch, nutzt keinen Proxy und prüft im `ConnectCallback` die tatsächlich verbundene IP-Adresse gegen dieselbe Sperrliste wie `RemoteUrlGuard` (`RemoteUrlGuard.IsInternalAddress`). DNS-Rebinding zwischen Prüfung und Verbindungsaufbau führt damit zu einer `BlockedRemoteAddressException`.
+- `RemoteContentFetcher` folgt Weiterleitungen manuell (höchstens `RemoteContent:MaxRedirects`, Standard 5) und validiert jedes Ziel erneut mit `RemoteUrlGuard`; Weiterleitungen von HTTPS auf HTTP werden abgelehnt. Die Gesamtzeit inklusive Antwortinhalt ist auf `RemoteContent:RequestTimeout` (Standard 30 s) begrenzt; Logs enthalten keine Query-Strings. Die Antwortgröße ist nach Dekompression auf `RemoteContent:MaxResponseBytes` (Standard 50 MiB) begrenzt. Fehlerantworten werden nicht mehr gelesen; das Ergebnis liefert stattdessen einen `RemoteContentFailure`-Grund.
+- `CookbooksController` gibt bei URL-Importen keine Remote-Fehlerbodies (`detail`) und keine `ex.Message` mehr an Clients aus, sondern feste Meldungen; Details werden protokolliert.
+- `GeminiClient` lädt die von der KI extrahierte Bild-URL nicht mehr mit `new HttpClient()` und `.Result`, sondern asynchron über `IRemoteContentFetcher` nach Prüfung mit `RemoteUrlGuard`, begrenzt auf `Images:MaxSizeBytes` und `Images:AllowedContentTypes`.
+- Tests: `RemoteContentFetcherTests`, `RemoteContentHttpClientTests`, `RemoteUrlGuardTests`, `GeminiClientTests`, `CookbooksControllerRemoteImportTests`.
+
 ## 2026-12-12 — Log-Injection-Schutz für Request-Pfade und Query-Werte (Follow-up zu Issue #65)
 
 - `LogRedaction.SanitizeQueryString` und `LogRedaction.SanitizeRequestPath` escapen jetzt Zeilenumbrüche (`\r`/`\n`) sowie weitere Steuerzeichen (`EscapeControlCharacters`), sodass decodierte Query-Werte (`%0A`/`%0D`) oder Pfade keine gefälschten Zeilen in den Request-/Incident-Logs erzeugen können.
