@@ -1,3 +1,11 @@
+## 2026-12-13 — .NET 11.0.1 Security-Patchstand und Runtime-Prüfung der Release-Artefakte (Issue #269)
+
+- Alle direkten `Microsoft.AspNetCore.*`-, `Microsoft.EntityFrameworkCore.*`- und `Microsoft.Extensions.*`-Referenzen von `11.0.0` auf `11.0.1` angehoben (`Rezepte.Web`, `Rezepte.Tests`, `Rezepte.Updater.TestHost`, `Rezepte.Import.Plugins.AIUrl`, `Rezepte.Import.Plugins.AIFoto`); `global.json` verlangt mindestens SDK `11.0.101`.
+- Neues Skript `scripts/Test-RuntimePatchLevel.ps1`: prüft `runtimeOptions.includedFrameworks` (`Microsoft.NETCore.App`, `Microsoft.AspNetCore.App`) der Publish-Ausgaben semantisch gegen die offiziellen .NET-11-Release-Metadaten. Fehlendes Sicherheits-Release oder nicht abrufbare Metadaten führen im Modus `Enforce` zum Abbruch, ein fehlender Nicht-Sicherheits-Patch nur zu einer Warnung.
+- `.github/actions/build-and-package` ruft die Prüfung nach beiden self-contained Publishes und vor dem Paketieren auf (neuer Input `runtime-check-mode`, Standard `Enforce`); `release.yml` nutzt bei Asset-Reparaturen `Warn` und stellt das Skript dafür aus dem auslösenden Commit wieder her. `security-scan.yml` meldet den Runtime-Stand wöchentlich im Modus `Warn`.
+- Dokumentation: `Docs/install.md` (Patch-Pflicht der Shared Frameworks bei framework-abhängigem Deployment), `Docs/dependencies.md` (Verhalten der Runtime-Prüfung), `Docs/RELEASE_NOTES.md` (Änderungen aus #268, #270 und #269).
+- Tests: `RuntimePatchLevelScriptTests`.
+
 ## 2026-12-13 — Sitzungen nach Rollenentzug, Löschung, Passwortwechsel und Logout ungültig machen (Issue #270)
 
 - Neue Spalte `Users.SecurityVersion` (Migration `AddUserSecurityVersion`). `UserService` erhöht sie bei Passwortwechsel und bei Änderung des Admin-Flags; Login schreibt sie als Claim `rezepte:security_version` ins Cookie.
