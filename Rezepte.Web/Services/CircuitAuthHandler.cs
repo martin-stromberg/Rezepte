@@ -59,10 +59,15 @@ public class CircuitAuthHandler : DelegatingHandler
                 var username = user.Identity?.Name ?? user.FindFirstValue(ClaimTypes.Name) ?? userId;
                 var isAdmin = user.IsInRole("Admin");
 
-                var token = _tokenService.GetToken(userId);
-                if (string.IsNullOrEmpty(token) && await _sessionValidator.ValidateAsync(user, cancellationToken))
+                // The token cache is shared by all sessions of a user; a revoked circuit must not use it.
+                string? token = null;
+                if (await _sessionValidator.ValidateAsync(user, cancellationToken))
                 {
-                    token = _tokenService.CreateToken(userId, username, isAdmin);
+                    token = _tokenService.GetToken(userId);
+                    if (string.IsNullOrEmpty(token))
+                    {
+                        token = _tokenService.CreateToken(userId, username, isAdmin);
+                    }
                 }
 
                 if (!string.IsNullOrEmpty(token))

@@ -2,7 +2,8 @@
 
 - Neue Spalte `Users.SecurityVersion` (Migration `AddUserSecurityVersion`). `UserService` erhöht sie bei Passwortwechsel und bei Änderung des Admin-Flags; Login schreibt sie als Claim `rezepte:security_version` ins Cookie.
 - Neuer `UserSessionValidator`: `CookieAuthenticationEvents.OnValidatePrincipal` und der neue `UserSessionRevalidatingAuthenticationStateProvider` (Blazor-Circuits) prüfen, ob der Benutzer noch existiert, die Security-Version passt und der Admin-Claim dem gespeicherten Admin-Flag entspricht; sonst wird die Sitzung abgewiesen und das Cookie gelöscht. Der Benutzerstand wird für `AuthCookie:ValidationInterval` (Standard 1 Minute) gecacht; Rollenentzug, Löschen und Passwortwechsel leeren den Cache und das gecachte API-Token sofort.
-- Die Cookie-Lebensdauer ist über `AuthCookie:Lifetime` konfigurierbar (Standard 8 Tage, gleitend); das widersprüchliche feste `ExpiresUtc = UtcNow.AddDays(8)` beim Login entfällt.
+- `CircuitAuthHandler` und `ImageCropper` prüfen die Sitzung vor jeder Nutzung eines gecachten oder neuen API-Tokens, da der Token-Cache von allen Sitzungen eines Benutzers geteilt wird.
+- Die Cookie-Lebensdauer ist über `AuthCookie:Lifetime` konfigurierbar (Standard 8 Tage, gleitend); nicht positive Werte für `AuthCookie:Lifetime` oder `AuthCookie:ValidationInterval` verhindern den Start; das widersprüchliche feste `ExpiresUtc = UtcNow.AddDays(8)` beim Login entfällt.
 - `GET /api/session/token` stellt das API-Token aus dem aktuellen Datenbankstand aus statt aus den Cookie-Claims. Logout entfernt das gecachte API-Token sofort (`ITokenService.RemoveToken`).
 - Tests: `UserSessionValidatorTests`, `SessionInvalidationTests`, erweiterte `UserServiceTests` und `TokenServiceTests`.
 

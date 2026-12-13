@@ -179,4 +179,26 @@ public class CircuitAuthHandlerTests
         request.Headers.Authorization.Should().BeNull();
         tokenService.Verify(s => s.CreateToken(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
     }
+
+    /// <summary>
+    /// A revoked circuit does not reuse a token cached by another session of the same user.
+    /// </summary>
+    [Fact]
+    public async Task Does_not_use_cached_token_when_session_is_invalid()
+    {
+        var user = AuthenticatedUser("u5", "Eva");
+        var httpContextAccessor = new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext { User = user }
+        };
+        var tokenService = new Mock<ITokenService>();
+        tokenService.Setup(s => s.GetToken("u5")).Returns("fresh-login-token");
+        var handler = CreateHandler(httpContextAccessor, tokenService: tokenService.Object, sessionValid: false);
+        using var invoker = new HttpMessageInvoker(handler);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/test");
+        await invoker.SendAsync(request, CancellationToken.None);
+
+        request.Headers.Authorization.Should().BeNull();
+    }
 }
