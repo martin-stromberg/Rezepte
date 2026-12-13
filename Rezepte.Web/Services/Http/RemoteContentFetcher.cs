@@ -100,7 +100,6 @@ public sealed class RemoteContentFetcher(
     private const string BrowserAcceptLanguage = "de,de-DE;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6";
     private const int CopyBufferSize = 81920;
     private static readonly Uri Referrer = new("https://www.bing.com/");
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
     private readonly RemoteContentOptions _options = options.Value;
@@ -116,8 +115,24 @@ public sealed class RemoteContentFetcher(
         ArgumentNullException.ThrowIfNull(uri);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxResponseBytes);
 
+        // HttpClient.Timeout ends with the response headers, so the deadline covers redirects and the body as well.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(_options.RequestTimeout);
+        try
+        {
+            return await FetchWithinDeadlineAsync(uri, maxResponseBytes, timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Remote request to {Uri} did not complete within {Timeout}", ForLog(uri), _options.RequestTimeout);
+            return RemoteContentResult.Failed(RemoteContentFailure.RequestFailed);
+        }
+    }
+
+    private async Task<RemoteContentResult> FetchWithinDeadlineAsync(Uri uri, long maxResponseBytes, CancellationToken ct)
+    {
         var client = _httpClientFactory.CreateClient(RemoteContentHttpClient.Name);
-        client.Timeout = RequestTimeout;
+        client.Timeout = Timeout.InfiniteTimeSpan;
 
         var current = uri;
         for (var redirects = 0; ; redirects++)
@@ -135,11 +150,6 @@ public sealed class RemoteContentFetcher(
             catch (HttpRequestException ex)
             {
                 _logger.LogWarning(ex, "Remote request to {Uri} failed", ForLog(current));
-                return RemoteContentResult.Failed(RemoteContentFailure.RequestFailed);
-            }
-            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-            {
-                _logger.LogWarning(ex, "Remote request to {Uri} timed out", ForLog(current));
                 return RemoteContentResult.Failed(RemoteContentFailure.RequestFailed);
             }
 

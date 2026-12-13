@@ -127,7 +127,7 @@ public class RemoteContentFetcherTests
             return Redirect(HttpStatusCode.Found, location);
         });
 
-        var result = await fetcher.FetchAsync(new Uri("https://93.184.216.34/recipe"), CancellationToken.None);
+        var result = await fetcher.FetchAsync(new Uri("http://93.184.216.34/recipe"), CancellationToken.None);
 
         result.Success.Should().BeFalse();
         result.Failure.Should().Be(RemoteContentFailure.AddressNotAllowed);
@@ -273,6 +273,75 @@ public class RemoteContentFetcherTests
         var result = await fetcher.FetchAsync(new Uri("https://example.com/image.png"), CancellationToken.None);
 
         result.ContentType.Should().Be("image/png");
+    }
+
+    /// <summary>
+    /// Redirects from HTTPS to HTTP are not followed.
+    /// </summary>
+    [Fact]
+    public async Task FetchAsync_ShouldRejectHttpsToHttpDowngrade()
+    {
+        var requests = 0;
+        var fetcher = CreateFetcher(_ =>
+        {
+            requests++;
+            return Redirect(HttpStatusCode.Found, "http://93.184.216.34/plain");
+        });
+
+        var result = await fetcher.FetchAsync(new Uri("https://93.184.216.34/secure"), CancellationToken.None);
+
+        result.Failure.Should().Be(RemoteContentFailure.HttpError);
+        result.StatusCode.Should().Be(HttpStatusCode.Found);
+        requests.Should().Be(1);
+    }
+
+    /// <summary>
+    /// HTTP 300 responses with a location are followed like other redirects.
+    /// </summary>
+    [Fact]
+    public async Task FetchAsync_ShouldFollowMultipleChoicesRedirect()
+    {
+        var fetcher = CreateFetcher(request => request.RequestUri!.AbsolutePath == "/start"
+            ? Redirect(HttpStatusCode.MultipleChoices, "/target")
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("final") });
+
+        var result = await fetcher.FetchAsync(new Uri("https://93.184.216.34/start"), CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// A response body that stalls after the headers is aborted by the request timeout.
+    /// </summary>
+    [Fact]
+    public async Task FetchAsync_ShouldTimeOutStalledBody()
+    {
+        var fetcher = CreateFetcher(
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallingStream()) },
+            new RemoteContentOptions { RequestTimeout = TimeSpan.FromMilliseconds(200) });
+
+        var result = await fetcher.FetchAsync(new Uri("https://example.com/image.png"), CancellationToken.None);
+
+        result.Failure.Should().Be(RemoteContentFailure.RequestFailed);
+    }
+
+    private sealed class StallingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private static HttpResponseMessage Redirect(HttpStatusCode statusCode, string location)

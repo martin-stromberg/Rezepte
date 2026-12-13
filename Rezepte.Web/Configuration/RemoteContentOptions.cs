@@ -14,4 +14,9 @@ public sealed class RemoteContentOptions
     /// Maximum number of HTTP redirects that are followed. Every redirect target is validated again.
     /// </summary>
     public int MaxRedirects { get; set; } = 5;
+
+    /// <summary>
+    /// Maximum time for the whole download, including redirects and reading the response body.
+    /// </summary>
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(30);
 }
