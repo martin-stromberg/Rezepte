@@ -144,6 +144,23 @@ public sealed class UserSessionValidatorTests : IDisposable
         _tokens.Verify(t => t.RemoveToken("u1"), Times.Once);
     }
 
+    /// <summary>
+    /// Durations must be positive; zero would break caching and circuit revalidation.
+    /// </summary>
+    /// <param name="lifetime">Cookie lifetime.</param>
+    /// <param name="interval">Validation interval.</param>
+    /// <param name="expected">Expected result.</param>
+    [Theory]
+    [InlineData("08:00:00", "00:01:00", true)]
+    [InlineData("08:00:00", "00:00:00", false)]
+    [InlineData("00:00:00", "00:01:00", false)]
+    [InlineData("08:00:00", "-00:01:00", false)]
+    public void AuthCookieOptions_IsValid_ShouldRequirePositiveDurations(string lifetime, string interval, bool expected)
+    {
+        new AuthCookieOptions { Lifetime = TimeSpan.Parse(lifetime), ValidationInterval = TimeSpan.Parse(interval) }
+            .IsValid().Should().Be(expected);
+    }
+
     private async Task AddUserAsync(string id, bool isAdmin, int securityVersion)
     {
         await using var scope = _services.CreateAsyncScope();

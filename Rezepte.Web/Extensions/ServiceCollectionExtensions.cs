@@ -138,6 +138,10 @@ public static class ServiceCollectionExtensions
         var authCookieSection = configuration.GetSection(AuthCookieOptions.SectionName);
         services.Configure<AuthCookieOptions>(authCookieSection);
         var authCookieOptions = authCookieSection.Get<AuthCookieOptions>() ?? new AuthCookieOptions();
+        if (!authCookieOptions.IsValid())
+        {
+            throw new InvalidOperationException("AuthCookie:Lifetime and AuthCookie:ValidationInterval must be positive.");
+        }
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
