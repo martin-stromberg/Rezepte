@@ -53,6 +53,7 @@ public sealed class UserSessionValidator(
     private readonly IMemoryCache _cache = cache;
     private readonly ITokenService _tokens = tokens;
     private readonly TimeSpan _validationInterval = options.Value.ValidationInterval;
+    private long _invalidationGeneration;
 
     /// <summary>
     /// Creates the claim that records the security version of a user.
@@ -91,6 +92,7 @@ public sealed class UserSessionValidator(
     public void Invalidate(string userId)
     {
         ArgumentException.ThrowIfNullOrEmpty(userId);
+        Interlocked.Increment(ref _invalidationGeneration);
         _cache.Remove(CacheKey(userId));
         _tokens.RemoveToken(userId);
     }
@@ -102,6 +104,8 @@ public sealed class UserSessionValidator(
             return cached;
         }
 
+        // A state read while an invalidation runs may be outdated and must not be cached.
+        var generation = Interlocked.Read(ref _invalidationGeneration);
         await using var scope = _scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
         var state = await db.Users.AsNoTracking()
@@ -110,7 +114,11 @@ public sealed class UserSessionValidator(
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
-        _cache.Set(CacheKey(userId), state, _validationInterval);
+        if (Interlocked.Read(ref _invalidationGeneration) == generation)
+        {
+            _cache.Set(CacheKey(userId), state, _validationInterval);
+        }
+
         return state;
     }
 
