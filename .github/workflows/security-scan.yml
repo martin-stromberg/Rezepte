@@ -33,18 +33,20 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore Rezepte.sln
 
-      - name: Report bundled .NET runtime patch level
-        # Report-only (Warn): publishes linux-x64 self-contained with the current SDK and compares the
-        # bundled runtime against the newest .NET 11 (security) release; findings appear as warnings
-        # and in the job summary. Release and pre-release builds enforce the same check.
-        shell: pwsh
-        run: |
-          dotnet publish Rezepte.Web/Rezepte.Web.csproj --configuration Release --framework net11.0 --runtime linux-x64 --self-contained true --output artifacts/runtime-check
-          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed." }
-          ./scripts/Test-RuntimePatchLevel.ps1 -PublishDirectory artifacts/runtime-check -Mode Warn
-
       - name: Scan for vulnerable packages
         uses: ./.github/actions/security-scan
         with:
           solution-path: Rezepte.sln
           artifact-name: vulnerable-packages-scan
+
+      - name: Report bundled .NET runtime patch level
+        # Report-only (Warn): publishes linux-x64 self-contained with the current SDK and compares the
+        # bundled runtime against the newest .NET 11 (security) release; findings appear as warnings
+        # and in the job summary. Release and pre-release builds enforce the same check. Runs after the
+        # vulnerability scan and regardless of its result, so neither report can suppress the other.
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          dotnet publish Rezepte.Web/Rezepte.Web.csproj --configuration Release --framework net11.0 --runtime linux-x64 --self-contained true --output artifacts/runtime-check
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed." }
+          ./scripts/Test-RuntimePatchLevel.ps1 -PublishDirectory artifacts/runtime-check -Mode Warn
