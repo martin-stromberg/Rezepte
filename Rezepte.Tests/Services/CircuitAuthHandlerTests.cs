@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
 using Moq;
+using Rezepte.Web.Security;
 using Rezepte.Web.Services;
 using Xunit;
 
@@ -33,12 +34,16 @@ public class CircuitAuthHandlerTests
         IHttpContextAccessor? httpContextAccessor = null,
         AuthenticationStateProvider? authProvider = null,
         ITokenService? tokenService = null,
-        HttpMessageHandler? inner = null)
+        HttpMessageHandler? inner = null,
+        bool sessionValid = true)
     {
+        var sessionValidator = new Mock<IUserSessionValidator>();
+        sessionValidator.Setup(v => v.ValidateAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync(sessionValid);
         var handler = new CircuitAuthHandler(
             httpContextAccessor ?? new HttpContextAccessor(),
             authProvider ?? new FakeAuthStateProvider(new AuthenticationState(new ClaimsPrincipal())),
-            tokenService ?? Mock.Of<ITokenService>());
+            tokenService ?? Mock.Of<ITokenService>(),
+            sessionValidator.Object);
         handler.InnerHandler = inner ?? new TestHandler();
         return handler;
     }
@@ -150,5 +155,28 @@ public class CircuitAuthHandlerTests
             LastRequest = request;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
         }
+    }
+
+    /// <summary>
+    /// No new token is issued for a circuit whose user state is outdated (e.g. admin role removed).
+    /// </summary>
+    [Fact]
+    public async Task Does_not_create_token_when_session_is_invalid()
+    {
+        var user = AuthenticatedUser("u4", "Ben", isAdmin: true);
+        var httpContextAccessor = new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext { User = user }
+        };
+        var tokenService = new Mock<ITokenService>();
+        var inner = new TestHandler();
+        var handler = CreateHandler(httpContextAccessor, tokenService: tokenService.Object, inner: inner, sessionValid: false);
+        using var invoker = new HttpMessageInvoker(handler);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/api/test");
+        await invoker.SendAsync(request, CancellationToken.None);
+
+        request.Headers.Authorization.Should().BeNull();
+        tokenService.Verify(s => s.CreateToken(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
     }
 }

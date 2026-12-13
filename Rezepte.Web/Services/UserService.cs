@@ -18,7 +18,8 @@ namespace Rezepte.Web.Services;
 /// <param name="PasswordHash">Hashed password.</param>
 /// <param name="IsAdmin">True if user has admin privileges.</param>
 /// <param name="RegistrationTime">Timestamp of user registration.</param>
-public record User(string Id, string Username, string Email, string PasswordHash, bool IsAdmin, DateTime RegistrationTime);
+/// <param name="SecurityVersion">Version of the security relevant user state; sessions with another version are invalid.</param>
+public record User(string Id, string Username, string Email, string PasswordHash, bool IsAdmin, DateTime RegistrationTime, int SecurityVersion = 0);
 
 /// <summary>
 /// User management service contract.
@@ -121,9 +122,11 @@ public interface IUserService
 /// <param name="db">The db parameter.</param>
 /// <param name="usernameValidator">The username validator parameter.</param>
 /// <param name="backgroundJobQueue">The background job queue parameter.</param>
+/// <param name="sessions">Invalidates cached session states after security relevant changes.</param>
 /// <returns>The result.</returns>
-public class UserService(RezepteDbContext db, IUsernameValidator usernameValidator, IBackgroundJobQueue backgroundJobQueue) : BaseService, IUserService
+public class UserService(RezepteDbContext db, IUsernameValidator usernameValidator, IBackgroundJobQueue backgroundJobQueue, IUserSessionValidator sessions) : BaseService, IUserService
 {
+    private readonly IUserSessionValidator _sessions = sessions;
     private readonly RezepteDbContext _db = db;
     private readonly IUsernameValidator _usernameValidator = usernameValidator;
     private readonly IBackgroundJobQueue _backgroundJobQueue = backgroundJobQueue;
@@ -250,7 +253,9 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
             return (false, "The new password must be at least 6 characters long.");
 
         entity.PasswordHash = PasswordHasher.Hash(newPassword);
+        entity.SecurityVersion++;
         await _db.SaveChangesAsync(ct);
+        _sessions.Invalidate(id);
 
         return (true, null);
     }
@@ -287,8 +292,19 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
 
         entity.Username = normalizedUsername;
         entity.Email = email ?? string.Empty;
+        var adminChanged = entity.IsAdmin != isAdmin;
         entity.IsAdmin = isAdmin;
+        if (adminChanged)
+        {
+            entity.SecurityVersion++;
+        }
+
         await _db.SaveChangesAsync(ct);
+        if (adminChanged)
+        {
+            _sessions.Invalidate(id);
+        }
+
         return (true, null);
     }
 
@@ -299,6 +315,7 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
         if (entity is null) return (false, "User not found.");
         _db.Users.Remove(entity);
         await _db.SaveChangesAsync(ct);
+        _sessions.Invalidate(id);
         return (true, null);
     }
 }

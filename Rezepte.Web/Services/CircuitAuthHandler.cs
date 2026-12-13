@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
+using Rezepte.Web.Security;
 
 namespace Rezepte.Web.Services;
 
@@ -13,6 +14,7 @@ public class CircuitAuthHandler : DelegatingHandler
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly AuthenticationStateProvider _authenticationStateProvider;
     private readonly ITokenService _tokenService;
+    private readonly IUserSessionValidator _sessionValidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CircuitAuthHandler"/> class.
@@ -20,11 +22,13 @@ public class CircuitAuthHandler : DelegatingHandler
     /// <param name="httpContextAccessor">The http context accessor parameter.</param>
     /// <param name="authenticationStateProvider">The authentication state provider parameter.</param>
     /// <param name="tokenService">The token service parameter.</param>
-    public CircuitAuthHandler(IHttpContextAccessor httpContextAccessor, AuthenticationStateProvider authenticationStateProvider, ITokenService tokenService)
+    /// <param name="sessionValidator">Checks the circuit user against the stored user before a new token is issued.</param>
+    public CircuitAuthHandler(IHttpContextAccessor httpContextAccessor, AuthenticationStateProvider authenticationStateProvider, ITokenService tokenService, IUserSessionValidator sessionValidator)
     {
         _httpContextAccessor = httpContextAccessor;
         _authenticationStateProvider = authenticationStateProvider;
         _tokenService = tokenService;
+        _sessionValidator = sessionValidator;
     }
 
     /// <summary>
@@ -56,12 +60,15 @@ public class CircuitAuthHandler : DelegatingHandler
                 var isAdmin = user.IsInRole("Admin");
 
                 var token = _tokenService.GetToken(userId);
-                if (string.IsNullOrEmpty(token))
+                if (string.IsNullOrEmpty(token) && await _sessionValidator.ValidateAsync(user, cancellationToken))
                 {
                     token = _tokenService.CreateToken(userId, username, isAdmin);
                 }
 
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                if (!string.IsNullOrEmpty(token))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
             }
         }
 

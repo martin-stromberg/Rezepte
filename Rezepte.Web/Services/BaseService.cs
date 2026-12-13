@@ -12,6 +12,6 @@ public class BaseService
     /// <returns>The result.</returns>
     protected static User MatchUser(Entities.User entity)
     {
-        return new User(entity.Id, entity.Username, entity.Email, entity.PasswordHash, entity.IsAdmin, entity.CreatedAt);
+        return new User(entity.Id, entity.Username, entity.Email, entity.PasswordHash, entity.IsAdmin, entity.CreatedAt, entity.SecurityVersion);
     }
 }

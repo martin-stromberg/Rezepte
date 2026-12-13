@@ -128,6 +128,22 @@ public class TokenServiceTests
     }
 
     /// <summary>
+    /// Remove token should drop only the cached token of the given user.
+    /// </summary>
+    [Fact]
+    public void RemoveToken_ShouldDropCachedTokenOfUser()
+    {
+        var sut = CreateSut(out _);
+        sut.CreateToken("user-1", "alice");
+        var other = sut.CreateToken("user-2", "bob");
+
+        sut.RemoveToken("user-1");
+
+        sut.GetToken("user-1").Should().BeNull();
+        sut.GetToken("user-2").Should().Be(other);
+    }
+
+    /// <summary>
     /// Get token should return null for unknown user.
     /// </summary>
     [Fact]
