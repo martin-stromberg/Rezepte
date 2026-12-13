@@ -88,7 +88,7 @@ jobs:
         # restore just this one path from the commit that triggered this run rather than the
         # tagged commit.
         if: steps.version.outputs.released == 'true' && steps.version.outputs.release_action == 'upload-existing'
-        run: git checkout "${{ github.sha }}" -- .github/actions/build-and-package
+        run: git checkout "${{ github.sha }}" -- .github/actions/build-and-package scripts/Test-RuntimePatchLevel.ps1
 
       - name: Resolve release commit
         # The commit this release's assets should be built from: the triggering commit for a
@@ -146,6 +146,9 @@ jobs:
         with:
           release-version: ${{ steps.version.outputs.version }}
           release-tag: ${{ steps.version.outputs.tag }}
+          # Asset repairs rebuild an already published release at its tagged commit, whose
+          # package graph may predate the newest .NET security release; only report it there.
+          runtime-check-mode: ${{ steps.version.outputs.release_action == 'upload-existing' && 'Warn' || 'Enforce' }}
 
       - name: Export import plugin contract
         # Rezepte-specific ApiCompat contract export (ci-target-schema.md section 7) - not
