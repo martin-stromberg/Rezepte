@@ -44,6 +44,8 @@ In der Ausgabe müssen beide Shared Frameworks in einer passenden .NET-11-Versio
 - `Microsoft.NETCore.App`
 - `Microsoft.AspNetCore.App`
 
+**Runtime-Patches bei framework-abhängigem Deployment:** Die Shared Frameworks `Microsoft.NETCore.App` und `Microsoft.AspNetCore.App` auf dem Server müssen regelmäßig auf den neuesten .NET-11-Patchstand aktualisiert werden (Paketmanager bzw. erneuter Lauf von `dotnet-install.sh`). Microsoft veröffentlicht Sicherheitskorrekturen als Patch-Releases der Runtime (z. B. `11.0.1`); den aktuellen Stand nennt `latest-runtime` in den offiziellen Release-Metadaten (`https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json`). Ein Update der Anwendung aktualisiert diese Server-Runtimes **nicht** — sie liegen allein in der Verantwortung des Server-Betriebs. Die self-contained Release-Artefakte (`release-linux-x64.zip`, `release-win-x64.zip`) bringen dagegen ihre eigene Runtime mit; die Release-Pipeline prüft vor dem Paketieren, dass diese Runtime dem neuesten .NET-11-Sicherheitsstand entspricht, und ein Anwendungsupdate liefert damit auch die Runtime-Patches aus.
+
 Framework-Assemblies wie `System.Runtime.Serialization.Primitives.dll` müssen bei einem framework-abhängigen Publish nicht im Publish-Verzeichnis liegen. Sie werden aus dem installierten .NET-Shared-Framework des Servers geladen. Fehlt dort eine passende .NET-11-Runtime, kann die Anwendung beim Rendern von Blazor-Komponenten mit `System.IO.FileNotFoundException` abbrechen.
 
 Bei einem self-contained Publish (`--self-contained true`) ist keine .NET-Runtime auf dem Server erforderlich — Schritt 1 kann dann übersprungen werden.

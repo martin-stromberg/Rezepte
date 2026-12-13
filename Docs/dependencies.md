@@ -1,6 +1,6 @@
 # Abhängigkeits- und Sicherheitsstrategie
 
-Stand: 2026-12-08
+Stand: 2026-12-13
 
 ## Behobene transitive Sicherheitsbefunde
 
@@ -10,7 +10,7 @@ Schwere sowie `AngleSharp` `1.2.0` in den Testprojekten gemeldet.
 
 Die direkten Ursprungspakete wurden aktualisiert:
 
-- `Microsoft.EntityFrameworkCore.Sqlite` in `Rezepte.Web`: `11.0.0`
+- `Microsoft.EntityFrameworkCore.Sqlite` in `Rezepte.Web`: `11.0.1`
 - `bunit` in `Rezepte.Tests`: `2.15.2`
 - direkter `AngleSharp`-Pin in `Rezepte.Tests`: `1.10.5`
 
@@ -27,8 +27,23 @@ keine verbleibenden verwundbaren Pakete.
 - `NU1903` wird nicht per Projektdatei unterdrückt. Der Security-Scan bleibt ein blockierender CI-Schritt.
 - Neben dem blockierenden Security-Gate und dem wöchentlichen `security-scan.yml`-Lauf erzeugt der Workflow `.github/workflows/review-nuget-packages.yml` wöchentlich ein NuGet-Prüf-Issue (Updates, Schwachstellen, Pflegezustand, Breaking Changes) mit `@softwarewerkstatt`-Prüfauftrag; Details stehen in [help/github-actions.md](help/github-actions.md).
 - Die Nutzung von SQLite bleibt bestehen; ein Datenbank- oder Providerwechsel waere eine fachliche Architekturentscheidung und ist nicht Teil des .NET-11-Upgrades.
-- `Microsoft.*`-Direktreferenzen werden auf einem einheitlichen Stand innerhalb der .NET-11-Linie gehalten (aktuell `11.0.0`); der wöchentliche Review-Lauf gleicht Drift zwischen den Projekten aus.
+- `Microsoft.*`-Direktreferenzen werden auf einem einheitlichen Stand innerhalb der .NET-11-Linie gehalten (aktuell `11.0.1`, Security-Patchstand vom 2026-12-08, Issue #269); der wöchentliche Review-Lauf gleicht Drift zwischen den Projekten aus. `global.json` verlangt mindestens SDK `11.0.101`, das die Runtime `11.0.1` mitbringt.
 - `Serilog.AspNetCore` wurde major-parallel zur .NET-Linie auf `11.0.0` angehoben und liegt nach dem Turnus-Review 2026-12-08 (Issue #251) auf `11.0.1`; `Serilog.Sinks.Console` liegt auf `6.1.2`. `Serilog.Sinks.File` wurde am 2026-12-09 (Issue #256) evidenzbasiert von `7.0.0` auf `8.0.0` migriert. Migrationsnachweise: Die binäre öffentliche API des v7-`net9.0`- und des v8-`net10.0`-Assets ist mengen- und signaturgleich (reflection-basierter Vergleich, 40 Member je Seite, keine Differenz); die dokumentierten XML-API-Member sind ebenfalls identisch (je 41). Unter `net11.0` wird das `lib/net10.0`-Asset NuGet-konform aufgelöst; im Paketgraph verbleibt keine `7.0.0`-Auflösung und `Serilog` bleibt einheitlich `4.4.2` (v8-Untergrenze). Die Major-Einstufung geht auf die Versionierungsentscheidung beim Umzug in das `serilog/serilog`-Monorepository zurück (Release-Tag 2026-12-04), nicht auf einen benannten Breaking Change. Relevante Verhaltensänderung: `Fatal`-Events werden seit v8 zusätzlich mit `FlushToDisk()` bis auf den Underlying Stream geflusht; die produktive Konfiguration (`buffered: false`, tägliche Rollierung, Sieben-Tage-Retention) ist unverändert und wurde über direkte Smoke-Tests verifiziert (Datei-Erzeugung, Rollierung, Retention, `Fatal`-Flush). Beide Paketversionen stehen unter `Apache-2.0`. Betriebliche Hinweise stehen in [help/logging.md](help/logging.md).
+
+## Runtime-Patchstand der Release-Artefakte (Issue #269)
+
+Die self-contained Artefakte bündeln die .NET-Runtime des Build-SDKs. Paket-Scans (`dotnet list package --vulnerable`) erfassen diese Runtime nicht; deshalb prüft `scripts/Test-RuntimePatchLevel.ps1` nach jedem Publish und vor dem Paketieren die tatsächlich gebündelte Version:
+
+- Geprüft werden `runtimeOptions.includedFrameworks` in `Rezepte.Web.runtimeconfig.json` für `linux-x64` und `win-x64`, jeweils `Microsoft.NETCore.App` und `Microsoft.AspNetCore.App`.
+- Referenz sind die offiziellen Release-Metadaten `https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json`; verglichen wird semantisch (SemVer, Vorabversionen sind älter als die zugehörige stabile Version). Log und Job-Summary zeigen erwartete und tatsächliche Version je Artefakt und Framework.
+- **Sicherheits-Release fehlt** (gebündelte Version älter als das neueste Release mit `security: true`): Releases (`release.yml`) und Release Candidates (`staging-ci.yml`) schlagen fehl.
+- **Nur Nicht-Sicherheits-Patch fehlt** (älter als `latest-runtime`, aber nicht älter als das neueste Sicherheits-Release): nur Warnung, der Build läuft weiter.
+- **Metadaten nicht abrufbar** (Netzwerkfehler, ungültige Antwort): Releases und Release Candidates schlagen fehl (fail-closed); ein erneuter Lauf genügt, sobald die Metadaten erreichbar sind.
+- **Asset-Reparatur** bestehender Releases (`release_action == upload-existing`): Die Prüfung läuft nur im Modus `Warn`, weil das Artefakt bewusst aus dem historischen Tag-Commit neu gebaut wird; Befunde erscheinen als Warnung.
+- **Wöchentlicher Security-Scan** (`security-scan.yml`): publiziert `linux-x64` self-contained mit dem aktuellen SDK und meldet den Runtime-Stand im Modus `Warn` (Warnung und Job-Summary), ohne den Scan fehlschlagen zu lassen.
+- Die SDK-Auswahl ist über `global.json` (`11.0.101`, `rollForward: latestFeature`) nach unten abgesichert; die Artefaktprüfung bleibt die verbindliche Kontrolle, weil sie die tatsächlich ausgelieferte Runtime misst.
+- Framework-abhängige Installationen sind davon nicht abgedeckt; der Server-Betrieb muss die Shared Frameworks selbst patchen (siehe [install.md](install.md), Schritt 1).
+- Tests: `RuntimePatchLevelScriptTests` (positiv/negativ, semantischer Vergleich, Vorabversionen, fehlende Frameworks, nicht abrufbare Metadaten).
 
 ## Test-Stack (xunit.v3/bunit, Issue #228)
 
