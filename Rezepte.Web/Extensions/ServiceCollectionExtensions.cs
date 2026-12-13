@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
     {
         // Bind configuration sections used by the app
         services.Configure<ImageOptions>(configuration.GetSection("Images"));
+        services.Configure<RemoteContentOptions>(configuration.GetSection("RemoteContent"));
         services.Configure<AIOptions>(configuration.GetSection("AI"));
         services.Configure<PluginUpdateOptions>(configuration.GetSection("PluginUpdates"));
         services.Configure<PluginIntegrityOptions>(configuration.GetSection("PluginIntegrity"));
@@ -247,6 +248,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBackgroundJobHandler, ExportAllJobHandler>();
         services.AddScoped<IBackgroundJobHandler, DemoDataSeedingJobHandler>();
         services.AddScoped<IPdfGenerator, PdfGenerator>();
+        services.AddHttpClient(RemoteContentHttpClient.Name)
+            .ConfigurePrimaryHttpMessageHandler(() => RemoteContentHttpClient.CreateHandler());
         services.AddScoped<IRemoteContentFetcher, RemoteContentFetcher>();
         services.AddScoped<IImportedRecipePersister, ImportedRecipePersister>();
         services.AddSingleton<IPluginManager, PluginManager>();

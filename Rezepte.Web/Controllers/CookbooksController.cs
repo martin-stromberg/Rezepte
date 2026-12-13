@@ -595,7 +595,7 @@ public class CookbooksController(ICookbookService cookbooks, IRecipeService reci
         {
             var fetched = await _remoteContent.FetchAsync(uri, ct);
             if (!fetched.Success)
-                return BadRequest(new { message = $"Remote request failed: {fetched.StatusCode}" });
+                return RemoteFetchFailed(fetched);
 
             await using var ms = fetched.Content!;
             var result = await orchestrator.ImportAndWaitAsync(ms, fetched.FileName, uri.ToString(), cookbookId, userId, ct).ConfigureAwait(false);
@@ -610,7 +610,8 @@ public class CookbooksController(ICookbookService cookbooks, IRecipeService reci
         }
         catch (Exception ex)
         {
-            return Problem(title: "Import failed", detail: ex.Message, statusCode: 500);
+            _logger.LogError(ex, "Import from URL {Url} failed", uri);
+            return Problem(title: "Import failed", detail: "The URL could not be imported.", statusCode: 500);
         }
     }
 
@@ -621,13 +622,37 @@ public class CookbooksController(ICookbookService cookbooks, IRecipeService reci
         if (!urlAllowed || uri is null)
             return BadRequest(new { message = urlError });
 
-        var fetched = await _remoteContent.FetchAsync(uri, ct);
+        RemoteContentResult fetched;
+        try
+        {
+            fetched = await _remoteContent.FetchAsync(uri, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return StatusCode(499);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Download of {Url} for an import session failed", uri);
+            return Problem(title: "Start import session failed", detail: "The URL could not be downloaded.", statusCode: 500);
+        }
+
         if (!fetched.Success)
-            return BadRequest(new { message = $"Remote request failed: {fetched.StatusCode}", detail = fetched.ErrorBody });
+            return RemoteFetchFailed(fetched);
 
         await using var ms = fetched.Content!;
         return await StartImportSessionFromStreamAsync(ms, fetched.FileName, uri.ToString(), cookbookId, orchestrator, userId, ct);
     }
+
+    // Maps a failed download to a client response without exposing remote response bodies.
+    private BadRequestObjectResult RemoteFetchFailed(RemoteContentResult fetched) => fetched.Failure switch
+    {
+        RemoteContentFailure.AddressNotAllowed => BadRequest(new { message = "URLs pointing to internal network addresses are not allowed." }),
+        RemoteContentFailure.TooManyRedirects => BadRequest(new { message = "The remote server returned too many redirects." }),
+        RemoteContentFailure.ResponseTooLarge => BadRequest(new { message = "The remote content exceeds the maximum allowed size." }),
+        RemoteContentFailure.RequestFailed => BadRequest(new { message = "The remote server could not be reached." }),
+        _ => BadRequest(new { message = $"Remote request failed: {fetched.StatusCode}" })
+    };
 
     // private helper that centralizes starting an import session from an already-read stream
     private async Task<IActionResult> StartImportSessionFromStreamAsync(Stream ms, string fileName, string? uri, string? cookbookId, ImportOrchestrator orchestrator, string userId, CancellationToken ct)
@@ -649,7 +674,8 @@ public class CookbooksController(ICookbookService cookbooks, IRecipeService reci
         }
         catch (Exception ex)
         {
-            return Problem(title: "Start import session failed", detail: ex.Message, statusCode: 500);
+            _logger.LogError(ex, "Starting an import session for {FileName} failed", fileName);
+            return Problem(title: "Start import session failed", detail: "The import session could not be started.", statusCode: 500);
         }
     }
 

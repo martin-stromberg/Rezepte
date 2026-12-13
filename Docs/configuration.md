@@ -13,6 +13,7 @@ Die wichtigsten Einstellungen liegen in `Rezepte.Web/appsettings.json` und könn
 | `RateLimiting:Authentication:PermitLimit`, `RateLimiting:Authentication:WindowSeconds` | Grenzwerte der Ratenbegrenzung für Login und Registrierung pro Client-IP (Standard: 10 Anfragen pro 60 Sekunden). |
 | `Images:MaxSizeBytes` | Maximale Upload-Grösse für Bilder. |
 | `Images:AllowedContentTypes` | Erlaubte Bildformate. |
+| `RemoteContent:MaxResponseBytes`, `RemoteContent:MaxRedirects` | Grenzen für serverseitige Downloads beim URL-Import: maximale Antwortgröße nach Dekompression in Bytes (Standard: `52428800`, 50 MiB) und maximale Anzahl verfolgter Weiterleitungen (Standard: `5`). Jedes Weiterleitungsziel und die tatsächlich verbundene IP-Adresse werden geprüft; Ziele im Loopback-, Link-Local- oder privaten Netz werden abgelehnt. Von der KI erkannte Rezeptbilder werden zusätzlich auf `Images:MaxSizeBytes` und `Images:AllowedContentTypes` begrenzt. |
 | `AI:Simulate`, `AI:EnableCache`, `AI:CacheDurationHours` | Optionale Einstellungen für KI-Importe und Caching. |
 | `GoogleCredentials:ServiceAccountFilePath`, `GoogleCredentials:GeminiApiKey` | Fallback für Google-Credentials, wenn die Umgebungsvariablen `GOOGLE_APPLICATION_CREDENTIALS` bzw. `GOOGLE_GEMINI_API_KEY` nicht gesetzt sind. |
 | `PluginUpdates:GitHubApiBaseUrl`, `PluginUpdates:TimeoutSeconds`, `PluginUpdates:UserAgent` | Serverseitige GitHub-Kommunikation für die Update-Prüfung konfigurierter Pluginquellen (automatisch beim Start und manuell je Quelle). |

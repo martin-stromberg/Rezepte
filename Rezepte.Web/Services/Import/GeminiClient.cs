@@ -2,6 +2,10 @@
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Rezepte.Web.Configuration;
+using Rezepte.Web.Security;
+using Rezepte.Web.Services.Http;
 using Rezepte.Web.Extensions;
 using System.Net.Http.Headers;
 using System.Text;
@@ -18,6 +22,8 @@ public class GeminiClient : IGeminiClient
     private readonly HttpClient _apiClient;
     private readonly IGoogleCredentialsProvider _provider;
     private readonly ILogger<GeminiClient> _logger;
+    private readonly IRemoteContentFetcher _remoteContent;
+    private readonly ImageOptions _imageOptions;
     private GoogleCredential? _credential;
     private readonly object _initLock = new();
 
@@ -27,11 +33,20 @@ public class GeminiClient : IGeminiClient
     /// <param name="apiClient">The api client parameter.</param>
     /// <param name="provider">The provider parameter.</param>
     /// <param name="logger">The logger parameter.</param>
-    public GeminiClient(System.Net.Http.IHttpClientFactory apiClient, IGoogleCredentialsProvider provider, ILogger<GeminiClient> logger)
+    /// <param name="remoteContent">Downloads recipe images referenced by the extracted recipe.</param>
+    /// <param name="imageOptions">Size and content type limits for downloaded recipe images.</param>
+    public GeminiClient(
+        System.Net.Http.IHttpClientFactory apiClient,
+        IGoogleCredentialsProvider provider,
+        ILogger<GeminiClient> logger,
+        IRemoteContentFetcher remoteContent,
+        IOptions<ImageOptions> imageOptions)
     {
         _apiClient = apiClient.CreateClient();
         _provider = provider;
         _logger = logger;
+        _remoteContent = remoteContent;
+        _imageOptions = imageOptions.Value;
     }
 
     private async Task InitHttpClientAsync()
@@ -189,7 +204,7 @@ OCR-Text:
         if (string.IsNullOrWhiteSpace(text))
             return Array.Empty<AIRecipe>();
 
-        return new AIRecipe[] { ParseRecipe(text) };
+        return new AIRecipe[] { await ParseRecipeAsync(text, ct) };
     }
 
     /// <summary>
@@ -274,10 +289,10 @@ Html-Code:
         if (string.IsNullOrWhiteSpace(text))
             return Array.Empty<AIRecipe>();
 
-        return new AIRecipe[] { ParseRecipe(text) };
+        return new AIRecipe[] { await ParseRecipeAsync(text, ct) };
     }
 
-    private AIRecipe ParseRecipe(string recipeContent)
+    private async Task<AIRecipe> ParseRecipeAsync(string recipeContent, CancellationToken ct)
     {
         var informationSet = ExtractInformation(recipeContent);
         var expectedKeys = new[]
@@ -303,19 +318,50 @@ Html-Code:
             extractedRecipe.Instructions = string.Join("\r\n", informationSet.Where(i => !expectedKeys.Contains(i.Key)).SelectMany(i => new string[] { $"{i.Key}:", i.Value, "\r\n" })).Trim();
         if (!string.IsNullOrWhiteSpace(extractedRecipe.ImageUri))
         {
-            try
-            {
-                using var httpClient = new HttpClient();
-                var imageData = httpClient.GetByteArrayAsync(extractedRecipe.ImageUri).Result;
-                extractedRecipe.ImageData = imageData;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not download recipe image from {ImageUri}", extractedRecipe.ImageUri);
-                extractedRecipe.ImageData = null;
-            }
+            extractedRecipe.ImageData = await TryDownloadImageAsync(extractedRecipe.ImageUri, ct);
         }
         return extractedRecipe;
+    }
+
+    // The image URL is produced by the model from untrusted page content, so it is validated like any
+    // user supplied URL and downloaded with the image size and content type limits.
+    private async Task<byte[]?> TryDownloadImageAsync(string imageUrl, CancellationToken ct)
+    {
+        var (allowed, error, uri) = await RemoteUrlGuard.TryValidateAsync(imageUrl.Trim(), ct);
+        if (!allowed || uri is null)
+        {
+            _logger.LogWarning("Skipping recipe image download from {ImageUri}: {Reason}", imageUrl, error);
+            return null;
+        }
+
+        try
+        {
+            var result = await _remoteContent.FetchAsync(uri, _imageOptions.MaxSizeBytes, ct);
+            if (!result.Success || result.Content is null)
+            {
+                _logger.LogWarning("Could not download recipe image from {ImageUri}: {Failure} ({StatusCode})", uri, result.Failure, (int)result.StatusCode);
+                return null;
+            }
+
+            await using var content = result.Content;
+            if (result.ContentType is null
+                || !_imageOptions.AllowedContentTypes.Contains(result.ContentType, StringComparer.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning("Skipping recipe image from {ImageUri}: content type {ContentType} is not allowed", uri, result.ContentType);
+                return null;
+            }
+
+            return content.ToArray();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not download recipe image from {ImageUri}", uri);
+            return null;
+        }
     }
 
     private int ParseMinutes(string text)
