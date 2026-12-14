@@ -8,6 +8,7 @@
 - The sign-in cookie lifetime is now configured via `AuthCookie:Lifetime` (default 8 days, sliding — the lifetime that was effectively applied before); zero or negative values for `AuthCookie:Lifetime` or `AuthCookie:ValidationInterval` prevent the application from starting.
 - Framework-dependent installations: application updates do not update the server's .NET runtimes — keep `Microsoft.NETCore.App` and `Microsoft.AspNetCore.App` on the latest .NET 11 patch (currently `11.0.1`, a security release). The self-contained release packages already bundle runtime `11.0.1`.
 - Data Protection now uses a persistent key ring in `data-protection-keys/` below the installation directory (`DataProtection:KeyRingPath`) and the fixed application name `Rezepte`. All users have to sign in once more after the update. Stored PATs of private plugin sources are re-protected automatically on the first start; if the previous key ring was not in the platform default location, set `DataProtection:LegacyKeyRingPath`. The application does not start if the key ring directory cannot be created or written, contains unreadable key files or lies inside the web root (`wwwroot/`). Back up the key ring together with `rezepte.db`, but store it separately (see the installation guide).
+- Log lines in the file log and on the console now end with ` TraceId=… SpanId=…` when they are written during a request. Log evaluations that expect the exact end of a message have to account for this suffix; filters on message text such as `status 429` keep working.
 
 ## What's New
 
@@ -26,6 +27,9 @@
 - Updated to the .NET 11.0.1 security patch level: all direct Microsoft .NET 11 packages are on `11.0.1`, and the release pipeline verifies before packaging that both self-contained packages (`linux-x64`, `win-x64`) bundle the newest .NET 11 security runtime.
 - Bootstrap, Bootstrap Icons and Cropper.js are now served by the application itself instead of external CDNs (`cdn.jsdelivr.net`, `unpkg.com`); the browser no longer contacts third-party hosts for scripts, styles or fonts.
 - Persistent, explicitly named Data Protection key ring: sign-ins, antiforgery tokens and stored plugin PATs survive restarts, updates and moving the installation directory; a PAT that can no longer be decrypted is reported in the log and treated as missing instead of failing the update check.
+- Health endpoints for monitoring: `/health/live` (process answers) and `/health/ready` (database and plugin state; HTTP 503 when the database is unavailable or a plugin failed integrity verification, `Degraded` for enabled plugins that failed to load). Both are anonymous, work before the first user exists and behind the `PathBase` sub-path, and return only the status text.
+- Optional OpenTelemetry export of HTTP server traces and metrics via OTLP (`OpenTelemetry:Otlp:Endpoint` or `OTEL_EXPORTER_OTLP_ENDPOINT`); disabled without an endpoint. Share tokens, sensitive query values, client IP addresses and user agents are removed before export.
+- Log lines carry the W3C TraceId and SpanId for correlation with traces.
 
 ## Wichtige Hinweise vor dem Update
 
@@ -35,6 +39,7 @@
 - Die Lebensdauer des Anmelde-Cookies wird jetzt über `AuthCookie:Lifetime` eingestellt (Standard 8 Tage, gleitend — die bisher tatsächlich geltende Dauer); Werte von 0 oder kleiner für `AuthCookie:Lifetime` oder `AuthCookie:ValidationInterval` verhindern den Anwendungsstart.
 - Framework-abhängige Installationen: Ein Anwendungsupdate aktualisiert die .NET-Runtimes des Servers nicht — `Microsoft.NETCore.App` und `Microsoft.AspNetCore.App` auf dem neuesten .NET-11-Patchstand halten (aktuell `11.0.1`, ein Sicherheits-Release). Die self-contained Release-Pakete bringen die Runtime `11.0.1` bereits mit.
 - Data Protection verwendet jetzt einen persistenten Schlüsselring in `data-protection-keys/` unter dem Installationsverzeichnis (`DataProtection:KeyRingPath`) und den festen Anwendungsnamen `Rezepte`. Alle Benutzer müssen sich nach dem Update einmal neu anmelden. Gespeicherte PATs privater Pluginquellen werden beim ersten Start automatisch neu geschützt; lag der bisherige Schlüsselring nicht am Standardort der Plattform, `DataProtection:LegacyKeyRingPath` setzen. Lässt sich das Schlüsselring-Verzeichnis nicht anlegen oder beschreiben, enthält es nicht lesbare Schlüsseldateien oder liegt es im Web-Root (`wwwroot/`), startet die Anwendung nicht. Den Schlüsselring zusammen mit `rezepte.db` sichern, aber getrennt ablegen (siehe Installationsanleitung).
+- Logzeilen in Datei und Konsole enden jetzt mit ` TraceId=… SpanId=…`, wenn sie während eines Requests geschrieben werden. Log-Auswertungen, die das exakte Ende einer Meldung erwarten, müssen diesen Zusatz berücksichtigen; Filter auf Meldungstexte wie `status 429` funktionieren weiter.
 
 ## Neuerungen
 
@@ -53,3 +58,6 @@
 - .NET-11.0.1-Sicherheitspatchstand: Alle direkten Microsoft-.NET-11-Pakete stehen auf `11.0.1`, und die Release-Pipeline prüft vor dem Paketieren, dass beide self-contained Pakete (`linux-x64`, `win-x64`) die neueste .NET-11-Sicherheits-Runtime enthalten.
 - Bootstrap, Bootstrap Icons und Cropper.js werden jetzt von der Anwendung selbst statt von externen CDNs (`cdn.jsdelivr.net`, `unpkg.com`) ausgeliefert; der Browser kontaktiert für Scripts, Styles und Fonts keine Drittanbieter mehr.
 - Persistenter, fest benannter Data-Protection-Schlüsselring: Anmeldungen, Antiforgery-Token und gespeicherte Plugin-PATs überstehen Neustarts, Updates und einen Wechsel des Installationsverzeichnisses; ein nicht mehr entschlüsselbares PAT wird im Log gemeldet und als fehlend behandelt, statt die Update-Prüfung abbrechen zu lassen.
+- Health-Endpunkte für das Monitoring: `/health/live` (Prozess antwortet) und `/health/ready` (Datenbank und Plugin-Status; HTTP 503, wenn die Datenbank nicht erreichbar ist oder ein Plugin die Integritätsprüfung nicht bestanden hat, `Degraded` für aktivierte Plugins, die nicht geladen werden konnten). Beide sind anonym, funktionieren vor dem ersten Benutzer und unter dem `PathBase`-Unterpfad und liefern nur den Statustext.
+- Optionaler OpenTelemetry-Export von HTTP-Server-Traces und -Metriken per OTLP (`OpenTelemetry:Otlp:Endpoint` oder `OTEL_EXPORTER_OTLP_ENDPOINT`); ohne Endpoint deaktiviert. Share-Tokens, sensible Query-Werte, Client-IP-Adressen und User-Agents werden vor dem Export entfernt.
+- Logzeilen enthalten die W3C-TraceId und -SpanId zur Korrelation mit Traces.

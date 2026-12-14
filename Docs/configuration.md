@@ -47,10 +47,17 @@ Die wichtigsten Einstellungen liegen in `Rezepte.Web/appsettings.json` und könn
 | `SecurityTxt.PreferredLanguages` | RFC-9116-Direktive `Preferred-Languages` — kommagetrennte Sprachcodes. Optional. |
 | `SecurityTxt.Policy` | RFC-9116-Direktive `Policy` — URL zur Sicherheitsrichtlinie. Optional. |
 | `SecurityTxt.Hiring` | RFC-9116-Direktive `Hiring` — URL zu Sicherheitsstellen-Ausschreibungen. Optional. |
+| `OpenTelemetry:Otlp:Endpoint` | Basis-URL eines OTLP-Collectors (z. B. `http://127.0.0.1:4317` für gRPC oder `http://127.0.0.1:4318` für `http/protobuf`). Nur wenn dieser Wert oder die Standard-Umgebungsvariable `OTEL_EXPORTER_OTLP_ENDPOINT` gesetzt ist, exportiert die Anwendung Traces und Metriken; ohne Endpoint wird OpenTelemetry nicht registriert und es entsteht keine Netzwerkverbindung. Der anwendungsspezifische Schlüssel hat Vorrang. Ein Wert, der keine absolute `http`-/`https`-URI ist, verhindert den Anwendungsstart. Umgebungsvariable: `OpenTelemetry__Otlp__Endpoint`. Details siehe [Docs/help/logging.md](help/logging.md#opentelemetry-optional). |
+| `OpenTelemetry:Otlp:Protocol` | `grpc` (Standard des Exporters) oder `http/protobuf`. Bei `http/protobuf` hängt die Anwendung an `OpenTelemetry:Otlp:Endpoint` die Pfade `/v1/traces` bzw. `/v1/metrics` an. Ein anderer Wert verhindert den Anwendungsstart. Ohne Wert gilt `OTEL_EXPORTER_OTLP_PROTOCOL`. |
+| `OpenTelemetry:Otlp:Headers` | Optionale Header für den Collector im Format `key1=value1,key2=value2` (z. B. ein API-Key). Secret — nur per Umgebungsvariable `OpenTelemetry__Otlp__Headers` oder `OTEL_EXPORTER_OTLP_HEADERS` setzen, nicht in `appsettings.json`. |
 
 Hinweis: `Canonical` ist nicht admin-konfigurierbar. Die Direktive wird vom Server je Ausgabeformat (Plain-Text/Markdown/HTML) automatisch aus Request-Schema, Host, PathBase und Zielpfad erzeugt.
 
 ## Besondere Konfigurationsbereiche
+
+### Health-Checks
+
+`/health/live` und `/health/ready` sind ohne Konfiguration aktiv und anonym erreichbar; sie haben keine eigenen Einstellungen. Verhalten, Plugin-Semantik und Empfehlungen zur Freigabe am Reverse-Proxy stehen in [Docs/install.md](install.md#health-checks-und-monitoring). `ApplicationUpdates:HealthTimeoutSeconds` hat damit nichts zu tun: Der Wert begrenzt nur die Lock-Bewertung des Updaters.
 
 ### Ladebalken
 
