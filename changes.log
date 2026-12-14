@@ -1,3 +1,12 @@
+## 2026-12-14 — Data-Protection-Schlüsselring persistieren und benennen (Issue #272)
+
+- `AddDataProtection()` mit `SetApplicationName("Rezepte")` und Dateisystem-Schlüsselring `DataProtection:KeyRingPath` (Standard `data-protection-keys` relativ zum Content Root); `DataProtectionKeyRing` legt das Verzeichnis beim Start an (Unix: Modus `700`), prüft die Schreibbarkeit und bricht sonst den Start ab; Warnung bei Gruppen-/Fremdzugriff.
+- `PluginSecretKeyRingMigration`: schützt beim Start PATs, die nur mit dem bisherigen impliziten Kontext (Discriminator aus dem Content Root, Standard-Schlüsselort oder `DataProtection:LegacyKeyRingPath`) lesbar sind, mit dem neuen Schlüsselring neu; nicht lesbare PATs werden protokolliert.
+- `DataProtectionSystemSecretStore.GetAsync`: nicht entschlüsselbare PATs werden protokolliert und als fehlend behandelt.
+- `data-protection-keys/` in `.gitignore` und `DefaultItemExcludes` von `Rezepte.Web.csproj`.
+- Dokumentation: `Docs/configuration.md`, `Docs/install.md` (Rechte, systemd/IIS, Backup/Restore, Umstellung), `Docs/RELEASE_NOTES.md`.
+- Tests: `DataProtectionKeyRingTests` (Pfadauflösung, Startfehler, Neustart mit gleichem Schlüsselring, Migration aus Alt-Schlüsselring).
+
 ## 2026-12-13 — Frontend-Assets lokal statt vom CDN ausliefern (Issue #271)
 
 - Bootstrap `5.3.3` (CSS und Bundle), Bootstrap Icons `1.11.3` (CSS und Fonts) und Cropper.js `1.5.13` (CSS und JS) liegen jetzt unter `Rezepte.Web/wwwroot/lib`; `App.razor` bindet sie über `@Assets[...]` ein statt über `cdn.jsdelivr.net`.

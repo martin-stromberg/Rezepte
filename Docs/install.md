@@ -131,6 +131,22 @@ sudo find /var/www/rezepte/logs -type f -exec chmod 640 {} +
 
 Ergänze in der systemd-Unit `UMask=0027`, damit auch neu gerollte Logdateien automatisch ohne Welt-Leserechte (`0640`) angelegt werden. Unter Windows sollten die NTFS-ACLs auf `logs\` entsprechend auf das Dienstkonto und Administratoren beschränkt werden. Details zu Retention, Redaction und Incident-Alerting stehen in [Docs/help/logging.md](help/logging.md).
 
+#### Data-Protection-Schlüsselring absichern
+
+ASP.NET Core Data Protection schützt Anmelde-Cookies, Antiforgery-Token und die gespeicherten PATs privater Pluginquellen. Der Schlüsselring liegt standardmäßig in `data-protection-keys/` unter dem Content Root, bei dieser Struktur also in `/var/www/rezepte/data-protection-keys` (`DataProtection:KeyRingPath`, siehe [Docs/configuration.md](configuration.md)). Die Anwendung legt das Verzeichnis beim ersten Start mit Modus `700` an und startet nicht, wenn es sich nicht anlegen oder beschreiben lässt, eine Schlüsseldatei nicht lesbar ist oder der Pfad unter `wwwroot/` liegt.
+
+Die Schlüsseldateien (`key-*.xml`) enthalten das Schlüsselmaterial im Klartext; ein Schutz at rest (DPAPI, Zertifikat) ist nicht eingebaut. Wer Schlüsselring und Datenbank zusammen erhält, kann die gespeicherten PATs entschlüsseln. Der Schutz erfolgt über die Dateirechte — nur der Service-Account darf lesen und schreiben:
+
+```bash
+sudo chown -R rezepte:rezepte /var/www/rezepte/data-protection-keys
+sudo chmod 700 /var/www/rezepte/data-protection-keys
+sudo find /var/www/rezepte/data-protection-keys -type f -exec chmod 600 {} +
+```
+
+Die Anwendung warnt beim Start im Log, wenn Gruppe oder andere Zugriff auf das Verzeichnis haben. Legst du den Schlüsselring außerhalb von `/var/www/rezepte` ab (z. B. `/var/lib/rezepte/keys`), setze `Environment=DataProtection__KeyRingPath=/var/lib/rezepte/keys` und ergänze das Verzeichnis in der systemd-Unit unter `ReadWritePaths=`. Programmupdates ersetzen nur die Anwendungsdateien; `data-protection-keys/` bleibt erhalten.
+
+**Windows/IIS:** Der Content Root ist das physische Verzeichnis der Site. Die Identität des App-Pools bzw. das Dienstkonto braucht Änderungsrechte auf `data-protection-keys`; beschränke die ACL auf dieses Konto und die Administratoren, z. B. `icacls C:\inetpub\rezepte\data-protection-keys /inheritance:r /grant:r "IIS AppPool\Rezepte:(OI)(CI)M" "Administrators:(OI)(CI)F"`.
+
 ### 5. JWT-Signierschlüssel erzeugen
 
 Die Anwendung benötigt in Production einen JWT-Signierschlüssel; ohne ihn schlägt der Start mit einer `InvalidOperationException` fehl. Erzeuge einen zufälligen Schlüssel auf dem Server:
@@ -406,6 +422,20 @@ sudo systemctl start rezepte.service
 ```
 
 Datenbank-Migrationen laufen beim Start automatisch. Verifiziere den Erfolg wie in Schritt A.3 bzw. B.7 (`systemctl status`, `curl`).
+
+### Schlüsselring sichern und wiederherstellen
+
+Datenbank und Data-Protection-Schlüsselring gehören zusammen: Die PATs privater Pluginquellen in `rezepte.db` lassen sich nur mit dem Schlüsselring entschlüsseln, mit dem sie geschützt wurden. Sichere beide bei gestopptem Dienst zum selben Zeitpunkt, lege die Schlüsselring-Sicherung aber getrennt und mit eigenen Rechten ab — nicht zusammen mit allgemein zugänglichen Exporten oder Backups:
+
+```bash
+(umask 077 && sudo tar -C /var/www/rezepte -czf - data-protection-keys > ~/rezepte-keys-$(date +%F).tar.gz)
+```
+
+Das Archiv schreibt deine eigene Shell mit `umask 077`; es gehört dir und ist nur für dich lesbar (`600`). Die Systemexporte und Update-Backups der Anwendung (`exports/`, `update-backups/`) enthalten den Schlüsselring nicht. Spielst du einen Systemexport aus einer Version vor dem expliziten Schlüsselring zurück, starte den Dienst danach neu: Die darin enthaltenen PATs werden erst beim Start mit dem neuen Schlüsselring neu geschützt.
+
+**Wiederherstellen:** Bei gestopptem Dienst `rezepte.db` und das passende `data-protection-keys/` zurückspielen, Rechte wie in Schritt 4 setzen und den Dienst starten. Fehlt der Schlüsselring oder passt er nicht zur Datenbank, startet die Anwendung trotzdem: Benutzer müssen sich neu anmelden, und gespeicherte PATs sind nicht mehr lesbar. Das Log nennt die betroffenen Pluginquellen; trage deren PAT in der Pluginverwaltung neu ein.
+
+**Umstellung bestehender Installationen:** Versionen vor diesem Schlüsselring haben den Standardort von ASP.NET Core verwendet (unter Linux `$HOME/.aspnet/DataProtection-Keys`, bei dieser Struktur `/var/www/rezepte/.aspnet/DataProtection-Keys`; unter Windows das Benutzerprofil oder die Registry) und den Anwendungsnamen aus dem Installationspfad abgeleitet. Beim ersten Start nach dem Update werden gespeicherte PATs automatisch mit dem neuen Schlüsselring neu geschützt; lag der alte Schlüsselring woanders, gib ihn über `DataProtection:LegacyKeyRingPath` an. Anmelde-Cookies und Antiforgery-Token werden bei der Umstellung einmalig ungültig — Benutzer melden sich einmal neu an. Den alten Schlüsselring kannst du entfernen, sobald das Log keine nicht lesbaren PATs mehr meldet.
 
 ## JWT-Signierschlüssel rotieren
 
