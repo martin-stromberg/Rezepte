@@ -85,6 +85,8 @@ Für kleinere Self-Hosting-Installationen genügt als Minimal-Alerting die Über
 
 ## OpenTelemetry (optional)
 
+> **Experimentell:** Die OpenTelemetry-Anbindung ist experimentell. Getestet ist sie bisher nur mit einem lokalen OTLP-Testempfänger, nicht mit einem echten Backend (z. B. Jaeger, Grafana oder einem OpenTelemetry Collector im Dauerbetrieb). Konfigurationsschlüssel, erfasste Signale und Attribute können sich in späteren Versionen ohne Übergangsfrist ändern.
+
 Zusätzlich zum Serilog-Logging kann die Anwendung Traces und Metriken per OTLP an einen selbst betriebenen Collector senden. Logs werden nicht per OpenTelemetry exportiert; Serilog bleibt der einzige Log-Kanal.
 
 **Aktivierung:** Nur wenn `OpenTelemetry:Otlp:Endpoint` (Umgebungsvariable `OpenTelemetry__Otlp__Endpoint`) oder die Standard-Variable `OTEL_EXPORTER_OTLP_ENDPOINT` gesetzt ist. Ohne Endpoint wird OpenTelemetry nicht registriert: kein Exporter, keine Netzwerkverbindung. Weitere Schlüssel: `OpenTelemetry:Otlp:Protocol` (`grpc` oder `http/protobuf`) und `OpenTelemetry:Otlp:Headers` (siehe [Konfiguration](../configuration.md)). Die übrigen `OTEL_EXPORTER_OTLP_*`-Variablen wertet der Exporter selbst aus.

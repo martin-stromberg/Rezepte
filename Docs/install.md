@@ -452,6 +452,8 @@ Läuft das Monitoring auf dem Server selbst, genügt der direkte Aufruf über Lo
 
 ### OpenTelemetry (optional)
 
+> **Experimentell:** Die OpenTelemetry-Anbindung ist experimentell. Getestet ist sie bisher nur mit einem lokalen OTLP-Testempfänger, nicht mit einem echten Backend (z. B. Jaeger, Grafana oder einem OpenTelemetry Collector im Dauerbetrieb). Konfigurationsschlüssel, erfasste Signale und Attribute können sich in späteren Versionen ohne Übergangsfrist ändern.
+
 Standardmäßig ist OpenTelemetry aus. Wird ein OTLP-Endpoint gesetzt, exportiert die Anwendung Traces und Metriken an einen eigenen Collector; Konfiguration, erfasste Signale und Datenschutz stehen in [Docs/help/logging.md](help/logging.md#opentelemetry-optional). Beispiel für die systemd-Unit:
 
 ```ini
