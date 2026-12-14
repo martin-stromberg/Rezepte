@@ -30,6 +30,7 @@
 - Health endpoints for monitoring: `/health/live` (process answers) and `/health/ready` (database and plugin state; HTTP 503 when the database is unavailable or a plugin failed integrity verification, `Degraded` for enabled plugins that failed to load). Both are anonymous, work before the first user exists and behind the `PathBase` sub-path, and return only the status text.
 - Experimental: optional OpenTelemetry export of HTTP server traces and metrics via OTLP (`OpenTelemetry:Otlp:Endpoint` or `OTEL_EXPORTER_OTLP_ENDPOINT`); disabled without an endpoint. Share tokens, sensitive query values, client IP addresses and user agents are removed before export. So far only tested against a local OTLP test receiver, not a real telemetry backend; configuration keys and exported signals may change.
 - Log lines carry the W3C TraceId and SpanId for correlation with traces.
+- Hardened the CI supply chain: all external GitHub Actions are pinned to full commit SHAs (checked in CI) and updated monthly by Dependabot; workflow token permissions are reduced to the minimum required.
 
 ## Wichtige Hinweise vor dem Update
 
@@ -61,3 +62,4 @@
 - Health-Endpunkte für das Monitoring: `/health/live` (Prozess antwortet) und `/health/ready` (Datenbank und Plugin-Status; HTTP 503, wenn die Datenbank nicht erreichbar ist oder ein Plugin die Integritätsprüfung nicht bestanden hat, `Degraded` für aktivierte Plugins, die nicht geladen werden konnten). Beide sind anonym, funktionieren vor dem ersten Benutzer und unter dem `PathBase`-Unterpfad und liefern nur den Statustext.
 - Experimentell: optionaler OpenTelemetry-Export von HTTP-Server-Traces und -Metriken per OTLP (`OpenTelemetry:Otlp:Endpoint` oder `OTEL_EXPORTER_OTLP_ENDPOINT`); ohne Endpoint deaktiviert. Share-Tokens, sensible Query-Werte, Client-IP-Adressen und User-Agents werden vor dem Export entfernt. Bisher nur mit einem lokalen OTLP-Testempfänger getestet, nicht mit einem echten Telemetrie-Backend; Konfigurationsschlüssel und exportierte Signale können sich noch ändern.
 - Logzeilen enthalten die W3C-TraceId und -SpanId zur Korrelation mit Traces.
+- CI-Lieferkette gehärtet: Alle externen GitHub Actions sind auf vollständige Commit-SHAs gepinnt (in der CI geprüft) und werden monatlich per Dependabot aktualisiert; die Token-Rechte der Workflows sind auf das Nötige reduziert.
