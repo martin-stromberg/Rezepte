@@ -78,8 +78,12 @@ var app = builder.Build();
 
 Log.Information("Application starting. Version: {Version}", ApplicationVersion.Current);
 
+// Persistent Data Protection key ring (auth cookies, antiforgery tokens, stored plugin PATs)
+app.EnsureDataProtectionKeyRing();
+
 // Apply migrations / ensure database (extension handles logging/errors)
 await app.ApplyDatabaseMigrationsAsync();
+await app.MigratePluginSecretsToKeyRingAsync();
 
 // Optional PathBase support for deployments that put this application behind a reverse
 // proxy under a URL sub-path (e.g. https://example.com/rezepte/) instead of its own

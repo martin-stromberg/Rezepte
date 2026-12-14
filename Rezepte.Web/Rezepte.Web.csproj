@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsAsErrors>CS1591</WarningsAsErrors>
+    <!-- Runtime Data Protection key ring (DataProtection:KeyRingPath default); never part of build or publish output -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);data-protection-keys/**</DefaultItemExcludes>
     <ExternalImportPluginsPath>$(MSBuildProjectDirectory)\..\external\rezepte-import-plugins-private\artifacts\plugins</ExternalImportPluginsPath>
   </PropertyGroup>
 

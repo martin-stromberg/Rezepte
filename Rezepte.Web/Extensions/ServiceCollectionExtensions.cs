@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -215,7 +218,13 @@ public static class ServiceCollectionExtensions
 
         // Infrastructure
         services.AddMemoryCache();
-        services.AddDataProtection();
+        services.Configure<DataProtectionKeyRingOptions>(configuration.GetSection(DataProtectionKeyRingOptions.SectionName));
+        services.AddSingleton<DataProtectionKeyRing>();
+        services.AddDataProtection().SetApplicationName(DataProtectionKeyRingOptions.ApplicationName);
+        services.AddOptions<KeyManagementOptions>()
+            .Configure<DataProtectionKeyRing, ILoggerFactory>((options, keyRing, loggerFactory) =>
+                options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(keyRing.DirectoryPath), loggerFactory));
+        services.AddScoped<PluginSecretKeyRingMigration>();
         services.AddSingleton<ITokenService, TokenService>();
         services.AddSingleton<IUserSessionValidator, UserSessionValidator>();
         services.AddSingleton<IGoogleCredentialsProvider, GoogleCredentialsProvider>();

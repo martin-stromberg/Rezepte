@@ -8,8 +8,8 @@ namespace Rezepte.Tests.TestSupport;
 
 /// <summary>
 /// A <see cref="WebApplicationFactory{TEntryPoint}"/> that runs the application in the
-/// Production environment against a temporary SQLite database file. The database file is
-/// deleted when the factory is disposed.
+/// Production environment against a temporary SQLite database file and a Data Protection key ring
+/// next to it. Both are deleted when the factory is disposed.
 /// </summary>
 public class SqliteFileWebApplicationFactory : WebApplicationFactory<Program>
 {
@@ -22,7 +22,19 @@ public class SqliteFileWebApplicationFactory : WebApplicationFactory<Program>
     public SqliteFileWebApplicationFactory(string databasePath)
     {
         _databasePath = databasePath;
+        KeyRingPath = databasePath + ".keys";
     }
+
+    /// <summary>
+    /// Gets the Data Protection key ring directory used by the application.
+    /// </summary>
+    public string KeyRingPath { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the database file and key ring are deleted on dispose.
+    /// Derived factories that restart the application on the same files return <c>false</c>.
+    /// </summary>
+    protected virtual bool DeleteFilesOnDispose => true;
 
     /// <summary>
     /// Creates a client that does not follow redirects.
@@ -37,6 +49,7 @@ public class SqliteFileWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseSetting(WebHostDefaults.EnvironmentKey, "Production");
         builder.UseSetting("Jwt:Key", "integration-test-signing-key-0123456789");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={_databasePath}");
+        builder.UseSetting("DataProtection:KeyRingPath", KeyRingPath);
     }
 
     /// <inheritdoc />
@@ -49,6 +62,12 @@ public class SqliteFileWebApplicationFactory : WebApplicationFactory<Program>
         }
 
         SqliteConnection.ClearAllPools();
+        if (!DeleteFilesOnDispose)
+        {
+            return;
+        }
+
         TempDirectoryCleanup.DeleteFileBestEffort(_databasePath);
+        TempDirectoryCleanup.DeleteBestEffort(KeyRingPath);
     }
 }

@@ -422,3 +422,6 @@ Rezepte.Web/google.gemini.api-key.json
 
 # Per-attempt child-process logs written by RezepteAppFixture (uploaded as CI artifacts)
 /browser-app-logs/
+
+# ASP.NET Core Data Protection key ring (DataProtection:KeyRingPath default, created at runtime)
+data-protection-keys/
