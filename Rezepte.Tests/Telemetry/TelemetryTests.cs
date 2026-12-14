@@ -101,6 +101,22 @@ public sealed class TelemetryTests
     }
 
     /// <summary>
+    /// The signal path is appended to the path of the base URL, keeping its query.
+    /// </summary>
+    [Fact]
+    public void Apply_ShouldAppendSignalPathBeforeQuery()
+    {
+        var settings = TelemetryExtensions.OtlpSettings.Resolve(Config(
+            (TelemetryExtensions.EndpointKey, "https://collector.example.test/otlp?tenant=a"),
+            (TelemetryExtensions.ProtocolKey, "http/protobuf")))!;
+        var options = new OtlpExporterOptions();
+
+        settings.Apply(options, "v1/metrics");
+
+        options.Endpoint.Should().Be(new Uri("https://collector.example.test/otlp/v1/metrics?tenant=a"));
+    }
+
+    /// <summary>
     /// Share tokens and sensitive query values are removed from exported server spans.
     /// </summary>
     [Fact]

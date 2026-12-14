@@ -118,9 +118,16 @@ public static class TelemetryExtensions
             // verbatim, so the signal path is appended here to keep both keys equivalent.
             if (ApplicationEndpoint is not null)
             {
-                options.Endpoint = options.Protocol == OtlpExportProtocol.HttpProtobuf
-                    ? new Uri(ApplicationEndpoint.AbsoluteUri.TrimEnd('/') + "/" + signalPath)
-                    : ApplicationEndpoint;
+                if (options.Protocol == OtlpExportProtocol.HttpProtobuf)
+                {
+                    var builder = new UriBuilder(ApplicationEndpoint);
+                    builder.Path = builder.Path.TrimEnd('/') + "/" + signalPath;
+                    options.Endpoint = builder.Uri;
+                }
+                else
+                {
+                    options.Endpoint = ApplicationEndpoint;
+                }
             }
         }
 
