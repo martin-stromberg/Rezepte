@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using Rezepte.Web.Configuration;
@@ -30,6 +31,12 @@ public sealed class DataProtectionKeyRing
         LegacyDirectoryPath = _options.LegacyKeyRingPath is null
             ? null
             : ResolvePath(_options.LegacyKeyRingPath, "DataProtection:LegacyKeyRingPath");
+
+        if (environment is IWebHostEnvironment { WebRootPath: { Length: > 0 } webRoot } && IsSameOrBelow(DirectoryPath, webRoot))
+        {
+            throw new InvalidOperationException(
+                $"DataProtection:KeyRingPath '{DirectoryPath}' must not be inside the web root '{webRoot}', where static files are served.");
+        }
     }
 
     /// <summary>
@@ -43,10 +50,11 @@ public sealed class DataProtectionKeyRing
     public string? LegacyDirectoryPath { get; }
 
     /// <summary>
-    /// Creates the key ring directory (owner-only on Unix) when missing and verifies that it is writable.
+    /// Creates the key ring directory (owner-only on Unix) when missing and verifies that it is writable and that
+    /// existing key files are readable.
     /// </summary>
     /// <param name="logger">The logger used for the startup diagnostics.</param>
-    /// <exception cref="InvalidOperationException">The directory cannot be created or written.</exception>
+    /// <exception cref="InvalidOperationException">The directory cannot be created or written, or a key file cannot be read.</exception>
     public void EnsureWritable(ILogger logger)
     {
         try
@@ -66,11 +74,16 @@ public sealed class DataProtectionKeyRing
             var probePath = Path.Combine(DirectoryPath, $".write-test-{Guid.NewGuid():N}");
             File.WriteAllBytes(probePath, []);
             File.Delete(probePath);
+
+            foreach (var keyFile in Directory.EnumerateFiles(DirectoryPath, "*.xml"))
+            {
+                using var _ = File.OpenRead(keyFile);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new InvalidOperationException(
-                $"The Data Protection key ring directory '{DirectoryPath}' (DataProtection:KeyRingPath) cannot be created or is not writable: {ex.Message}",
+                $"The Data Protection key ring directory '{DirectoryPath}' (DataProtection:KeyRingPath) cannot be created, is not writable or contains unreadable key files: {ex.Message}",
                 ex);
         }
 
@@ -102,6 +115,15 @@ public sealed class DataProtectionKeyRing
 
         var serviceProvider = services.BuildServiceProvider();
         return (serviceProvider.GetRequiredService<IDataProtectionProvider>(), serviceProvider);
+    }
+
+    private static bool IsSameOrBelow(string path, string root)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var relative = Path.GetRelativePath(Path.GetFullPath(root), path);
+        return !Path.IsPathRooted(relative)
+            && !relative.Equals("..", comparison)
+            && !relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison);
     }
 
     private string ResolvePath(string configuredPath, string settingName)

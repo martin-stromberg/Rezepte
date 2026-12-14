@@ -107,6 +107,52 @@ public sealed class DataProtectionKeyRingTests : IDisposable
     }
 
     /// <summary>
+    /// The key ring must not be placed where static file middleware would serve it.
+    /// </summary>
+    /// <param name="configured">The configured value.</param>
+    [Theory]
+    [InlineData("wwwroot")]
+    [InlineData("wwwroot/keys")]
+    public void Constructor_RejectsPathInsideWebRoot(string configured)
+    {
+        var act = () => CreateKeyRing(new DataProtectionKeyRingOptions { KeyRingPath = configured });
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*web root*");
+    }
+
+    /// <summary>
+    /// Sibling directories whose name only starts with the web root name are allowed.
+    /// </summary>
+    [Fact]
+    public void Constructor_AllowsSiblingOfWebRoot()
+    {
+        CreateKeyRing(new DataProtectionKeyRingOptions { KeyRingPath = "wwwroot-keys" })
+            .DirectoryPath.Should().Be(Path.Combine(_root, "wwwroot-keys"));
+    }
+
+    /// <summary>
+    /// A restored key file the service account cannot read stops the start instead of failing sign-ins later.
+    /// </summary>
+    [Fact]
+    public void EnsureWritable_FailsWhenKeyFileIsUnreadable()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+        {
+            return;
+        }
+
+        var keyRing = CreateKeyRing(new DataProtectionKeyRingOptions());
+        keyRing.EnsureWritable(NullLogger.Instance);
+        var keyFile = Path.Combine(keyRing.DirectoryPath, "key-restored.xml");
+        File.WriteAllText(keyFile, "<key />");
+        File.SetUnixFileMode(keyFile, UnixFileMode.None);
+
+        var act = () => keyRing.EnsureWritable(NullLogger.Instance);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*unreadable key files*");
+    }
+
+    /// <summary>
     /// A secret protected by one host is readable by a second host with the same key ring after the first one stopped,
     /// and the key ring is bound to the application name instead of the content root.
     /// </summary>
@@ -225,8 +271,12 @@ public sealed class DataProtectionKeyRingTests : IDisposable
         }
     }
 
-    private sealed class TestHostEnvironment(string contentRoot) : IHostEnvironment
+    private sealed class TestHostEnvironment(string contentRoot) : IWebHostEnvironment
     {
+        public string WebRootPath { get; set; } = Path.Combine(contentRoot, "wwwroot");
+
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+
         public string EnvironmentName { get; set; } = Environments.Production;
 
         public string ApplicationName { get; set; } = "Rezepte.Web";
