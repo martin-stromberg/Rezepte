@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Rezepte.Web.Data;
+using Rezepte.Web.Extensions;
 using Rezepte.Web.Services.Import.Plugins;
 
 namespace Rezepte.Web.Health;
@@ -20,6 +21,8 @@ public sealed class PluginHealthCheck(RezepteDbContext db) : IHealthCheck
     /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
+        // SQLite busy waits are synchronous and ignore the cancellation token; bound them explicitly.
+        db.Database.SetCommandTimeout(HealthCheckExtensions.ReadinessCheckTimeout);
         var statuses = await db.PluginSettings
             .AsNoTracking()
             .Where(p => p.Status == PluginStatus.IntegrityFailed || (p.Enabled && p.Status != PluginStatus.Loaded))
