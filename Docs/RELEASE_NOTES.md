@@ -23,6 +23,7 @@
 - The image URL recognized by the AI import is validated like user-provided URLs and limited to `Images:MaxSizeBytes` and `Images:AllowedContentTypes`; URL import errors no longer return remote error bodies or internal exception messages to the client.
 - Sessions are invalidated after admin role removal, user deletion or password change; logout removes the cached API token immediately, and API tokens are issued from the current user data instead of the cookie claims.
 - Updated to the .NET 11.0.1 security patch level: all direct Microsoft .NET 11 packages are on `11.0.1`, and the release pipeline verifies before packaging that both self-contained packages (`linux-x64`, `win-x64`) bundle the newest .NET 11 security runtime.
+- Bootstrap, Bootstrap Icons and Cropper.js are now served by the application itself instead of external CDNs (`cdn.jsdelivr.net`, `unpkg.com`); the browser no longer contacts third-party hosts for scripts, styles or fonts.
 
 ## Wichtige Hinweise vor dem Update
 
@@ -47,3 +48,4 @@
 - Die vom KI-Import erkannte Bild-URL wird wie eine Benutzer-URL geprüft und auf `Images:MaxSizeBytes` und `Images:AllowedContentTypes` begrenzt; Fehler beim URL-Import geben keine Fehlertexte der Gegenseite oder interne Exception-Meldungen mehr an den Client aus.
 - Sitzungen werden nach Entzug der Admin-Rolle, Löschen des Benutzers oder Passwortwechsel ungültig; Logout entfernt das gecachte API-Token sofort, und API-Tokens werden aus dem aktuellen Benutzerstand statt aus den Cookie-Claims ausgestellt.
 - .NET-11.0.1-Sicherheitspatchstand: Alle direkten Microsoft-.NET-11-Pakete stehen auf `11.0.1`, und die Release-Pipeline prüft vor dem Paketieren, dass beide self-contained Pakete (`linux-x64`, `win-x64`) die neueste .NET-11-Sicherheits-Runtime enthalten.
+- Bootstrap, Bootstrap Icons und Cropper.js werden jetzt von der Anwendung selbst statt von externen CDNs (`cdn.jsdelivr.net`, `unpkg.com`) ausgeliefert; der Browser kontaktiert für Scripts, Styles und Fonts keine Drittanbieter mehr.

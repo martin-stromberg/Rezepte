@@ -1,3 +1,12 @@
+## 2026-12-13 — Frontend-Assets lokal statt vom CDN ausliefern (Issue #271)
+
+- Bootstrap `5.3.3` (CSS und Bundle), Bootstrap Icons `1.11.3` (CSS und Fonts) und Cropper.js `1.5.13` (CSS und JS) liegen jetzt unter `Rezepte.Web/wwwroot/lib`; `App.razor` bindet sie über `@Assets[...]` ein statt über `cdn.jsdelivr.net`.
+- `imageCropper.js` lädt Cropper.js nicht mehr per dynamischem Import von `unpkg.com` nach.
+- Neues Manifest `scripts/frontend-assets.json` (Version, npm-Integrität, SHA-256 je Datei) und Skript `scripts/Update-FrontendAssets.ps1` zum Aktualisieren und Prüfen (`-Verify`); `.gitattributes` hält `wwwroot/lib` byte-identisch.
+- Lizenzhinweise: `THIRD-PARTY-NOTICES.md` und `LICENSE` je Paket unter `wwwroot/lib`.
+- Dokumentation: `Docs/dependencies.md`, `Docs/RELEASE_NOTES.md`.
+- Tests: `FrontendAssetsTests`.
+
 ## 2026-12-13 — .NET 11.0.1 Security-Patchstand und Runtime-Prüfung der Release-Artefakte (Issue #269)
 
 - Alle direkten `Microsoft.AspNetCore.*`-, `Microsoft.EntityFrameworkCore.*`- und `Microsoft.Extensions.*`-Referenzen von `11.0.0` auf `11.0.1` angehoben (`Rezepte.Web`, `Rezepte.Tests`, `Rezepte.Updater.TestHost`, `Rezepte.Import.Plugins.AIUrl`, `Rezepte.Import.Plugins.AIFoto`); `global.json` verlangt mindestens SDK `11.0.101`.

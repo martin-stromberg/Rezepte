@@ -45,6 +45,22 @@ Die self-contained Artefakte bündeln die .NET-Runtime des Build-SDKs. Paket-Sca
 - Framework-abhängige Installationen sind davon nicht abgedeckt; der Server-Betrieb muss die Shared Frameworks selbst patchen (siehe [install.md](install.md), Schritt 1).
 - Tests: `RuntimePatchLevelScriptTests` (positiv/negativ, semantischer Vergleich, Vorabversionen, fehlende Frameworks, nicht abrufbare Metadaten).
 
+## Frontend-Assets (Issue #271)
+
+Bootstrap, Bootstrap Icons und Cropper.js werden nicht mehr von `cdn.jsdelivr.net`/`unpkg.com` geladen, sondern versionsgepinnt lokal unter `Rezepte.Web/wwwroot/lib` ausgeliefert (Build- und Publish-Output, über `MapStaticAssets` mit Fingerprint via `@Assets[...]` eingebunden). Zur Laufzeit lädt die Anwendung damit keine Scripts, Styles oder Fonts von Drittanbietern; die CSP aus #66 kommt ohne externe Quellen aus.
+
+| Paket | Version | Dateien |
+|---|---|---|
+| `bootstrap` | `5.3.3` | `dist/css/bootstrap.min.css`, `dist/js/bootstrap.bundle.min.js` (für Navbar-Collapse, Dropdowns und Accordions nötig) |
+| `bootstrap-icons` | `1.11.3` | `font/bootstrap-icons.min.css`, `font/fonts/bootstrap-icons.woff2`/`.woff` |
+| `cropperjs` | `1.5.13` | `dist/cropper.min.css`, `dist/cropper.min.js` (UMD, globales `Cropper`) |
+
+- **Quelle und Prüfsummen:** `scripts/frontend-assets.json` pinnt je Paket Version, npm-Tarball-Integrität (`sha512`) und die SHA-256-Hashes der übernommenen Dateien. Die Bootstrap-Dateien sind byte-identisch mit den bisher per SRI (`sha384`) geprüften CDN-Dateien. `.gitattributes` schließt `wwwroot/lib` von der Zeilenende-Normalisierung aus.
+- **Aktualisierung:** Version und `integrity` (`npm view <paket>@<version> dist.integrity`) im Manifest ändern, ggf. die Dateiliste anpassen und `pwsh scripts/Update-FrontendAssets.ps1` ausführen. Das Skript lädt den Tarball von `registry.npmjs.org`, bricht bei abweichender Integrität ab, ersetzt `wwwroot/lib/<paket>` und schreibt die neuen SHA-256-Hashes ins Manifest. `pwsh scripts/Update-FrontendAssets.ps1 -Verify` prüft den Stand ohne Netzwerkzugriff. `package.json` bleibt dem Release-Prozess vorbehalten.
+- **Lizenzen:** Alle drei Pakete stehen unter MIT; der Lizenztext liegt je Paket unter `wwwroot/lib/<paket>/LICENSE`, die Übersicht in `THIRD-PARTY-NOTICES.md`.
+- **Cropper-Fallback:** Der dynamische Import von `unpkg.com` in `imageCropper.js` entfällt; ist `window.Cropper` nicht geladen, wird ein Fehler protokolliert und der Zuschnitt meldet `false`.
+- **Tests:** `FrontendAssetsTests` sucht in `Components/**/*.razor` und `wwwroot/**/*.js|css|html` nach externen `<script src>`, `<link href>`, `import(...)`, `@import` und `url(...)`, prüft die Hashes gegen das Manifest und die Auflösung der Icon-Fonts.
+
 ## Test-Stack (xunit.v3/bunit, Issue #228)
 
 Der Test-Stack wurde im Zuge der .NET-11-Migration umgestellt:
