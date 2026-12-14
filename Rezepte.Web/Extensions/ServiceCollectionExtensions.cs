@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.Configure<ApplicationUpdateOptions>(configuration.GetSection("ApplicationUpdates"));
         services.Configure<GoogleCredentialsOptions>(configuration.GetSection("GoogleCredentials"));
         services.Configure<LoadingBarOptions>(configuration.GetSection("LoadingBar"));
+        services.AddRezepteHealthChecks();
         // Razor Components
         services.AddRazorComponents()
             .AddInteractiveServerComponents(options =>
