@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Rezepte.Web.Configuration;
 using Rezepte.Web.Data;
@@ -219,7 +220,10 @@ public static class ServiceCollectionExtensions
         // Infrastructure
         services.AddMemoryCache();
         services.Configure<DataProtectionKeyRingOptions>(configuration.GetSection(DataProtectionKeyRingOptions.SectionName));
-        services.AddSingleton<DataProtectionKeyRing>();
+        // The generic host registers IHostEnvironment without the web root; prefer the web environment.
+        services.AddSingleton(sp => new DataProtectionKeyRing(
+            sp.GetRequiredService<IOptions<DataProtectionKeyRingOptions>>(),
+            sp.GetService<IWebHostEnvironment>() ?? sp.GetRequiredService<IHostEnvironment>()));
         services.AddDataProtection().SetApplicationName(DataProtectionKeyRingOptions.ApplicationName);
         services.AddOptions<KeyManagementOptions>()
             .Configure<DataProtectionKeyRing, ILoggerFactory>((options, keyRing, loggerFactory) =>
