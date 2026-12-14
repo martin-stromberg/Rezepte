@@ -1,3 +1,8 @@
+## 2026-12-14 — Web-Root-Prüfung des Data-Protection-Schlüsselrings im echten Host wirksam (Issue #272)
+
+- `DataProtectionKeyRing` wird mit `IWebHostEnvironment` erzeugt (Fallback `IHostEnvironment`); der generische Host registriert `IHostEnvironment` ohne `WebRootPath`, sodass ein `DataProtection:KeyRingPath` unter `wwwroot/` bisher nicht abgewiesen wurde.
+- Tests: `DataProtectionKeyRingTests.Startup_FailsWhenKeyRingIsInsideWebRoot` startet den echten Host.
+
 ## 2026-12-14 — Data-Protection-Schlüsselring persistieren und benennen (Issue #272)
 
 - `AddDataProtection()` mit `SetApplicationName("Rezepte")` und Dateisystem-Schlüsselring `DataProtection:KeyRingPath` (Standard `data-protection-keys` relativ zum Content Root); `DataProtectionKeyRing` legt das Verzeichnis beim Start an (Unix: Modus `700`), prüft die Schreibbarkeit und bricht sonst den Start ab; Warnung bei Gruppen-/Fremdzugriff.

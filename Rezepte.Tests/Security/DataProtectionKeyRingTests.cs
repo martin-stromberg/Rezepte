@@ -121,6 +121,33 @@ public sealed class DataProtectionKeyRingTests : IDisposable
     }
 
     /// <summary>
+    /// The web root check also applies to the environment the real host registers in DI.
+    /// </summary>
+    [Fact]
+    public async Task Startup_FailsWhenKeyRingIsInsideWebRoot()
+    {
+        var keyRingPath = Path.Combine("wwwroot", $"test-keys-{Guid.NewGuid():N}");
+        var settings = new Dictionary<string, string?> { ["DataProtection:KeyRingPath"] = keyRingPath };
+        var factory = new KeyRingWebApplicationFactory(Path.Combine(_root, "webroot.db"), settings);
+        string? contentRoot = null;
+        try
+        {
+            var act = () =>
+            {
+                contentRoot = factory.Server.Services.GetRequiredService<IHostEnvironment>().ContentRootPath;
+            };
+
+            act.Should().Throw<InvalidOperationException>().WithMessage("*web root*");
+        }
+        finally
+        {
+            await factory.DisposeAsync();
+            var created = Path.Combine(contentRoot ?? AppContext.BaseDirectory, keyRingPath);
+            TempDirectoryCleanup.DeleteBestEffort(created);
+        }
+    }
+
+    /// <summary>
     /// Sibling directories whose name only starts with the web root name are allowed.
     /// </summary>
     [Fact]
