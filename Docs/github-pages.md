@@ -44,7 +44,7 @@ Der `paths`-Filter (`site/**`, `Docs/screenshots/**`, `Rezepte.Web/wwwroot/icons
 
 - Top-Level-Permissions: `contents: read`. Der `deploy`-Job deklariert explizit `contents: read`, `pages: write`, `id-token: write` und läuft im Environment `github-pages`.
 - `actions/configure-pages` wird **nicht** verwendet: Die Action ruft die Pages-REST-API auf und bräuchte die `pages`-Permission bereits im Build-Job, wo sie in PR-Läufen mit 403 scheitern würde. Für eine handgebaute statische Seite mit relativen Pfaden liefert sie ohnehin keinen Mehrwert.
-- Versionsstand der Pages-Actions (bei Umsetzung verifiziert): `actions/upload-pages-artifact@v5` (v5.0.0), `actions/deploy-pages@v5` (v5.0.1). Die ursprüngliche Planung ging von `@v4` aus; die verifiziert aktuellen Majors sind `v5`. `checkout@v7`/`setup-node@v7` folgen der Repo-Konvention.
+- Versionsstand der Pages-Actions: `actions/upload-pages-artifact` v5.0.0 und `actions/deploy-pages` v5.0.1, wie alle externen Actions per Commit-SHA gepinnt und über Dependabot aktualisiert (siehe [Daten und Sicherheit](security.md#ci-lieferkette-github-actions)).
 
 ## Lokale Vorschau
 

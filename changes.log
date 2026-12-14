@@ -1,3 +1,10 @@
+## 2026-12-14 — CI-Lieferkette: Actions-SHA-Pinning, Dependabot, Workflow-Permissions (Issue #274)
+
+- 43 externe `uses:`-Referenzen (6 Actions) in Workflows und Composite Actions auf Commit-SHA + exakten Versionskommentar gepinnt; SHAs per `git ls-remote` gegen die Release-Tags geprüft. `scripts/Test-ActionPinning.ps1` erzwingt das im Job `static checks` (PR- und Staging-CI).
+- `.github/dependabot.yml`: nur `github-actions` (Root + `.github/actions/*`), monatlich, eine Gruppe, Ziel `staging`, Präfix `ci(deps)`. NuGet bewusst nicht (wöchentliches NuGet-Review + Security-Scan), Begründung in der Datei.
+- Permissions: `security-scan.yml` neu `contents: read`; `pr-staging-ci.yml` ohne ungenutztes `checks: write`; `staging-ci.yml` workflowweit `contents: read`, `contents: write` nur für `version`/`prerelease`, ungenutztes `pull-requests: write` entfernt. `verify-pr-source.yml` übergibt `github.head_ref` per `env` statt inline (actionlint-Befund Script-Injection).
+- Doku: `Docs/security.md` (Abschnitt „CI-Lieferkette“ mit Rechte-Tabelle), `Docs/github-pages.md`.
+
 ## 2026-12-14 — Health-Checks, optionales OpenTelemetry und Trace-Korrelation im Log (Issue #273)
 
 - `/health/live` (keine Checks) und `/health/ready` (`DatabaseHealthCheck`, `PluginHealthCheck`; je 5 s Timeout) als anonyme GET/HEAD-Endpunkte; `RedirectToRegisterMiddleware` nimmt `/health` aus. `IntegrityFailed` → `Unhealthy` (503), aktivierte Plugins mit `Missing`/`Incompatible`/`LoadFailed`/`RuntimeFailed` → `Degraded` (200).

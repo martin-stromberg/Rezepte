@@ -57,6 +57,24 @@ Die Blazor-Oberfläche ruft die API serverseitig mit einem Bearer-Token auf; Bro
 - Eine zentrale Serilog-Redaction (`SensitiveDataRedactionEnricher`) sowie die Vorbereinigung in `RequestLoggingMiddleware` verhindern, dass Passwörter, Tokens, API-Keys, PATs, Cookies, Authorization-Header, Connection-Strings oder Share-Tokens im Klartext geloggt werden.
 - Zugriffsschutz für `logs/` (Linux `750`/`640` + `UMask=0027`, Windows-NTFS-ACLs) sowie Incident-relevante Ereignisse und Alerting-Empfehlungen sind in [Docs/help/logging.md](help/logging.md) und [Docs/install.md](install.md#log-verzeichnis-absichern) dokumentiert.
 
+## CI-Lieferkette (GitHub Actions)
+
+- **SHA-Pinning:** Externe Actions in `.github/workflows/` und `.github/actions/` sind auf den vollständigen Commit-SHA gepinnt, mit der exakten Version als Kommentar (`actions/checkout@<sha> # v7.0.1`). Ein verschobener oder manipulierter Tag ändert damit nicht mehr, welcher Code in der CI läuft. Lokale Composite Actions (`./.github/actions/...`) sind Teil des Repositories und werden nicht gepinnt.
+- **Prüfung in der CI:** `scripts/Test-ActionPinning.ps1` läuft im Job `static checks` von PR- und Staging-CI und schlägt fehl, wenn eine externe Action ohne SHA oder ohne Versionskommentar eingebunden wird. Neue Actions deshalb immer direkt gepinnt aufnehmen: Commit-SHA des Release-Tags ermitteln (`git ls-remote https://github.com/<owner>/<action> refs/tags/vX.Y.Z`) und `# vX.Y.Z` anhängen.
+- **Updates:** `.github/dependabot.yml` aktualisiert SHA und Versionskommentar aller Actions in einem gruppierten PR pro Monat gegen `staging` (Commit-Präfix `ci(deps):`, löst allein kein Release aus). Der PR durchläuft die normale CI und wird nicht automatisch gemergt. NuGet ist bewusst nicht in Dependabot konfiguriert: Das wöchentliche NuGet-Review und der wöchentliche Security-Scan decken NuGet-Updates und Schwachstellen bereits ab.
+- **Berechtigungen des `GITHUB_TOKEN`:** Jeder Workflow setzt `permissions:` explizit, standardmäßig `contents: read`. Schreibrechte haben nur die Stellen, die sie brauchen:
+
+| Workflow | Rechte | Wofür |
+|---|---|---|
+| `pr-staging-ci.yml` | `contents: read`, `pull-requests: read` | `gh pr list` für offene Back-Merges |
+| `staging-ci.yml` | `contents: read`; Jobs `version` und `prerelease`: `contents: write` | Push-Prüfung von semantic-release, RC-Tag und Pre-Release |
+| `release.yml` | `contents: write` | Release, Tag und Assets |
+| `pages.yml` | `contents: read`; Job `deploy`: `pages: write`, `id-token: write` | Deployment nach GitHub Pages |
+| `review-*.yml` | `contents: read`, `issues: write` | Label und Review-Issue anlegen |
+| `staging-to-main-promotion.yml`, `sync-staging-with-main.yml` | `contents: read`, `pull-requests: write`, `issues: write` | PR und Label anlegen |
+| `security-scan.yml` | `contents: read` | Checkout, Scan, Artefakt-Upload |
+| `verify-pr-source.yml` | keine | Prüft nur den Quellbranch |
+
 ## security.txt
 
 - Die Pfade `/security.txt`, `/.well-known/security.txt`, `/.well-known/security.md` und `/.well-known/security.html` sind explizit von der Authentifizierungspflicht ausgenommen und öffentlich erreichbar; bei deaktivierter Funktion (`SecurityTxt.Enabled = false`) antworten alle vier Endpunkte mit HTTP 404.
