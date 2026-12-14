@@ -26,6 +26,16 @@ public static class LoggingExtensions
     public static readonly TimeSpan DefaultRetainedFileTimeLimit = TimeSpan.FromDays(7);
 
     /// <summary>
+    /// File output template; appends trace and span id when an activity exists.
+    /// </summary>
+    public const string FileOutputTemplate = "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{TraceContext:l}{NewLine}{Exception}";
+
+    /// <summary>
+    /// Console output template; appends trace and span id when an activity exists.
+    /// </summary>
+    public const string ConsoleOutputTemplate = "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{TraceContext:l}{NewLine}{Exception}";
+
+    /// <summary>
     /// Configures Serilog for console (systemd) and rolling file logging with bounded retention
     /// and central sensitive-data redaction.
     /// - Console sink logs Errors (suitable for Linux service journalctl)
@@ -70,11 +80,13 @@ public static class LoggingExtensions
             .Enrich.FromLogContext()
             .Enrich.WithProperty("Application", "Rezepte")
             .Enrich.With<SensitiveDataRedactionEnricher>()
+            .Enrich.With<TraceContextEnricher>()
             // Console: only errors for systemd/journalctl
-            .WriteTo.Console(restrictedToMinimumLevel: LogEventLevel.Error)
+            .WriteTo.Console(restrictedToMinimumLevel: LogEventLevel.Error, outputTemplate: ConsoleOutputTemplate)
             // File: daily + size-bounded rolling with count and age retention, non-shared and non-buffered
             .WriteTo.File(
                 path: Path.Combine(logDirectory, "app-.log"),
+                outputTemplate: FileOutputTemplate,
                 rollingInterval: RollingInterval.Day,
                 fileSizeLimitBytes: fileSizeLimitBytes,
                 rollOnFileSizeLimit: true,

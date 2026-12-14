@@ -155,6 +155,7 @@ app.MapRazorComponents<App>()
 
 // Map API controllers
 app.MapControllers();
+app.MapRezepteHealthChecks();
 
 // Redirect middleware to /register or /login depending on user state
 app.UseRedirectToRegisterWhenNoUsers();

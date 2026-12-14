@@ -89,6 +89,11 @@ public class RedirectToRegisterMiddleware
             path.Equals("/.well-known/security.html", StringComparison.OrdinalIgnoreCase))
             return true;
 
+        // Health probes must answer without login or registration redirects, also before the first user exists
+        if (path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/health/", StringComparison.OrdinalIgnoreCase))
+            return true;
+
         // Allow anonymous access to public shared-recipe links (segment-safe)
         if (path.Equals("/share", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/share/", StringComparison.OrdinalIgnoreCase))

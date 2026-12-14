@@ -11,6 +11,18 @@ Serverseitiges Logging der Anwendung über Serilog. Die Konfiguration liegt fest
 
 Das Logverzeichnis `logs` wird beim Start automatisch erzeugt, falls es fehlt (`Directory.CreateDirectory`). Der übergebene Dateipfad ist absolut aus `AppContext.BaseDirectory` gebildet — es wird kein relatives Logverzeichnis verwendet.
 
+### Format und Trace-Korrelation
+
+Beide Sinks verwenden das Standardformat von Serilog und hängen bei vorhandener `Activity` die W3C-Trace- und Span-ID an das Zeilenende der Meldung an:
+
+```text
+2026-12-14 11:45:02.123 +01:00 [INF] Request GET /api/recipes completed with status 200 in 12ms (responseContentType: application/json) TraceId=4bf92f3577b34da6a3ce929d0e0e4736 SpanId=00f067aa0ba902b7
+```
+
+- Alle Requests laufen in einer `Activity` von ASP.NET Core; Requestmeldungen tragen damit die IDs auch ohne OpenTelemetry-Export. Meldungen außerhalb eines Requests (z. B. beim Start) bleiben unverändert.
+- Ist OpenTelemetry aktiv, entsprechen die IDs denen der exportierten Spans; eine Logzeile lässt sich so dem Trace im Backend zuordnen.
+- Der Zusatz steht hinter der Meldung und vor einer Exception. Auswertungen, die auf Meldungstexte wie `status 429` filtern, funktionieren weiter; Auswertungen, die das Zeilenende einer Meldung exakt erwarten, müssen den Zusatz berücksichtigen.
+
 ## Datei-Rollierung und Retention
 
 Das Dateilogging begrenzt Wachstum nachweisbar über **Größe, Anzahl und Alter** (Security F-09, Issue #65):
@@ -70,6 +82,30 @@ Die folgende Tabelle definiert sicherheits- und betriebskritische Ereignisse, di
 | **Anwendungsfehler & Abstürze** | Console (`journalctl`) & Datei (`Error` / `Fatal`) | Alle `Error`-/`Fatal`-Einträge (u. a. fehlgeschlagene Update-Backups, unhandled Exceptions, Prozessabstürze) | Alert auf `journalctl -u rezepte.service -p err`; Ursache in `logs/app-*.log` korrelieren |
 
 Für kleinere Self-Hosting-Installationen genügt als Minimal-Alerting die Überwachung von `journalctl -u rezepte.service -p err` (alle `Error`/`Fatal`-Ereignisse) kombiniert mit einer täglichen oder periodischen Auswertung von `logs/app-*.log` auf `status 429`, `Destructive restore`, `Restore failed` und `IntegrityFailed`.
+
+## OpenTelemetry (optional)
+
+> **Experimentell:** Die OpenTelemetry-Anbindung ist experimentell. Getestet ist sie bisher nur mit einem lokalen OTLP-Testempfänger, nicht mit einem echten Backend (z. B. Jaeger, Grafana oder einem OpenTelemetry Collector im Dauerbetrieb). Konfigurationsschlüssel, erfasste Signale und Attribute können sich in späteren Versionen ohne Übergangsfrist ändern.
+
+Zusätzlich zum Serilog-Logging kann die Anwendung Traces und Metriken per OTLP an einen selbst betriebenen Collector senden. Logs werden nicht per OpenTelemetry exportiert; Serilog bleibt der einzige Log-Kanal.
+
+**Aktivierung:** Nur wenn `OpenTelemetry:Otlp:Endpoint` (Umgebungsvariable `OpenTelemetry__Otlp__Endpoint`) oder die Standard-Variable `OTEL_EXPORTER_OTLP_ENDPOINT` gesetzt ist. Ohne Endpoint wird OpenTelemetry nicht registriert: kein Exporter, keine Netzwerkverbindung. Weitere Schlüssel: `OpenTelemetry:Otlp:Protocol` (`grpc` oder `http/protobuf`) und `OpenTelemetry:Otlp:Headers` (siehe [Konfiguration](../configuration.md)). Die übrigen `OTEL_EXPORTER_OTLP_*`-Variablen wertet der Exporter selbst aus.
+
+**Erfasste Signale:**
+
+| Signal | Quelle | Inhalt |
+|--------|--------|--------|
+| Traces | ActivitySource `Microsoft.AspNetCore` | Ein Span je HTTP-Request (Methode, Route-Template, Statuscode, bereinigter Pfad und Query, Server-Adresse) |
+| Metriken | Meter `Microsoft.AspNetCore.Hosting` | `http.server.request.duration`, `http.server.active_requests` (Attribute: Methode, Route-Template, Statuscode) |
+| Metriken | Meter `Microsoft.AspNetCore.Server.Kestrel` | Verbindungs- und TLS-Metriken von Kestrel |
+
+Ressourcenattribute: `service.name=Rezepte` und `service.version` (Anwendungsversion).
+
+Bewusst nicht erfasst: Blazor-Komponenten (`Microsoft.AspNetCore.Components`), SignalR und Rate-Limiting. Blazor-Spans enthalten Komponenten-Typnamen je Navigation und Ereignis und erzeugen bei interaktiven Seiten viele Spans ohne Mehrwert für den Betrieb; SignalR liefert für Blazor Server nur eine lang laufende Verbindung je Browser-Tab; Rate-Limiting-Ablehnungen sind über den Statuscode `429` in den HTTP-Metriken und im Request-Log sichtbar. Ausgehende HTTP-Aufrufe (URL-Import, Updates) werden ebenfalls nicht exportiert, weil ihre Ziel-URLs Benutzereingaben enthalten.
+
+**Datenschutz:** Vor dem Export werden `url.path` und `url.query` der Spans mit derselben Redaction wie das Request-Log bereinigt: Share-Tokens in `/share/...`, Werte sensibler Query-Parameter (z. B. `token`, `pat`, `key`) und erkannte Secret-Muster werden durch `[REDACTED]` ersetzt. Client-IP-Adressen (`client.address`, `network.peer.address`, `network.peer.port`) und der User-Agent (`user_agent.original`) werden entfernt. Weitere Header, Cookies und `Authorization` erfasst die eingebaute Instrumentierung nicht. Spans der Health-Endpunkte werden verworfen.
+
+**Fehlerverhalten:** Ein Endpoint, der keine absolute `http`-/`https`-URI ist, oder ein unbekanntes Protokoll verhindert den Anwendungsstart (Fehlkonfiguration fällt sofort auf). Ist der Collector nicht erreichbar, läuft die Anwendung unverändert weiter; der Exporter verwirft die betroffenen Daten nach seinem Timeout. Solche Exportfehler meldet das OpenTelemetry-SDK nur über seine interne Diagnose (EventSource), nicht im Anwendungslog.
 
 ## Verhalten bei `Fatal`-Ereignissen (seit `Serilog.Sinks.File` 8.0.0)
 
