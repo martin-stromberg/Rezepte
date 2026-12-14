@@ -103,17 +103,20 @@ public sealed class TelemetryTests
     /// <summary>
     /// The signal path is appended to the path of the base URL, keeping its query.
     /// </summary>
-    [Fact]
-    public void Apply_ShouldAppendSignalPathBeforeQuery()
+    [Theory]
+    [InlineData("https://collector.example.test/otlp?tenant=a", "https://collector.example.test/otlp/v1/metrics?tenant=a")]
+    [InlineData("https://:secret@collector.example.test/", "https://:secret@collector.example.test/v1/metrics")]
+    [InlineData("https://user:secret@collector.example.test/otlp/", "https://user:secret@collector.example.test/otlp/v1/metrics")]
+    public void Apply_ShouldAppendSignalPathToEndpointPath(string endpoint, string expected)
     {
         var settings = TelemetryExtensions.OtlpSettings.Resolve(Config(
-            (TelemetryExtensions.EndpointKey, "https://collector.example.test/otlp?tenant=a"),
+            (TelemetryExtensions.EndpointKey, endpoint),
             (TelemetryExtensions.ProtocolKey, "http/protobuf")))!;
         var options = new OtlpExporterOptions();
 
         settings.Apply(options, "v1/metrics");
 
-        options.Endpoint.Should().Be(new Uri("https://collector.example.test/otlp/v1/metrics?tenant=a"));
+        options.Endpoint.Should().Be(new Uri(expected));
     }
 
     /// <summary>
