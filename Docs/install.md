@@ -133,7 +133,7 @@ Ergänze in der systemd-Unit `UMask=0027`, damit auch neu gerollte Logdateien au
 
 #### Data-Protection-Schlüsselring absichern
 
-ASP.NET Core Data Protection schützt Anmelde-Cookies, Antiforgery-Token und die gespeicherten PATs privater Pluginquellen. Der Schlüsselring liegt standardmäßig in `data-protection-keys/` unter dem Content Root, bei dieser Struktur also in `/var/www/rezepte/data-protection-keys` (`DataProtection:KeyRingPath`, siehe [Docs/configuration.md](configuration.md)). Die Anwendung legt das Verzeichnis beim ersten Start mit Modus `700` an und startet nicht, wenn es sich nicht anlegen oder beschreiben lässt.
+ASP.NET Core Data Protection schützt Anmelde-Cookies, Antiforgery-Token und die gespeicherten PATs privater Pluginquellen. Der Schlüsselring liegt standardmäßig in `data-protection-keys/` unter dem Content Root, bei dieser Struktur also in `/var/www/rezepte/data-protection-keys` (`DataProtection:KeyRingPath`, siehe [Docs/configuration.md](configuration.md)). Die Anwendung legt das Verzeichnis beim ersten Start mit Modus `700` an und startet nicht, wenn es sich nicht anlegen oder beschreiben lässt, eine Schlüsseldatei nicht lesbar ist oder der Pfad unter `wwwroot/` liegt.
 
 Die Schlüsseldateien (`key-*.xml`) enthalten das Schlüsselmaterial im Klartext; ein Schutz at rest (DPAPI, Zertifikat) ist nicht eingebaut. Wer Schlüsselring und Datenbank zusammen erhält, kann die gespeicherten PATs entschlüsseln. Der Schutz erfolgt über die Dateirechte — nur der Service-Account darf lesen und schreiben:
 
@@ -428,11 +428,10 @@ Datenbank-Migrationen laufen beim Start automatisch. Verifiziere den Erfolg wie 
 Datenbank und Data-Protection-Schlüsselring gehören zusammen: Die PATs privater Pluginquellen in `rezepte.db` lassen sich nur mit dem Schlüsselring entschlüsseln, mit dem sie geschützt wurden. Sichere beide bei gestopptem Dienst zum selben Zeitpunkt, lege die Schlüsselring-Sicherung aber getrennt und mit eigenen Rechten ab — nicht zusammen mit allgemein zugänglichen Exporten oder Backups:
 
 ```bash
-sudo tar -C /var/www/rezepte -czf ~/rezepte-keys-$(date +%F).tar.gz data-protection-keys
-chmod 600 ~/rezepte-keys-$(date +%F).tar.gz
+(umask 077 && sudo tar -C /var/www/rezepte -czf - data-protection-keys > ~/rezepte-keys-$(date +%F).tar.gz)
 ```
 
-Die Systemexporte und Update-Backups der Anwendung (`exports/`, `update-backups/`) enthalten den Schlüsselring nicht.
+Das Archiv schreibt deine eigene Shell mit `umask 077`; es gehört dir und ist nur für dich lesbar (`600`). Die Systemexporte und Update-Backups der Anwendung (`exports/`, `update-backups/`) enthalten den Schlüsselring nicht. Spielst du einen Systemexport aus einer Version vor dem expliziten Schlüsselring zurück, starte den Dienst danach neu: Die darin enthaltenen PATs werden erst beim Start mit dem neuen Schlüsselring neu geschützt.
 
 **Wiederherstellen:** Bei gestopptem Dienst `rezepte.db` und das passende `data-protection-keys/` zurückspielen, Rechte wie in Schritt 4 setzen und den Dienst starten. Fehlt der Schlüsselring oder passt er nicht zur Datenbank, startet die Anwendung trotzdem: Benutzer müssen sich neu anmelden, und gespeicherte PATs sind nicht mehr lesbar. Das Log nennt die betroffenen Pluginquellen; trage deren PAT in der Pluginverwaltung neu ein.
 
