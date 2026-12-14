@@ -20,9 +20,10 @@ concurrency:
   group: staging-ci
   cancel-in-progress: true
 
+# Read-only by default; only the jobs that verify push access (semantic-release) or create
+# the RC tag and pre-release get contents: write.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   detect-backmerge:
@@ -76,12 +77,12 @@ jobs:
       - name: Restore
         run: dotnet restore Rezepte.sln
 
-      - name: Format check
       - name: Action pinning check
         # External actions must be pinned to a full commit SHA with a version comment (#274).
         shell: pwsh
         run: ./scripts/Test-ActionPinning.ps1
 
+      - name: Format check
         run: dotnet format Rezepte.sln --verify-no-changes --no-restore --severity error
 
       - name: Security scan
@@ -307,6 +308,9 @@ jobs:
 
   version:
     name: version
+    permissions:
+      # semantic-release verifies push access (git push --dry-run) even in dry-run mode.
+      contents: write
     needs: [detect-backmerge, static-checks, build-and-test]
     if: needs.detect-backmerge.outputs.is_backmerge != 'true'
     runs-on: ubuntu-latest
@@ -375,6 +379,9 @@ jobs:
 
   prerelease:
     name: prerelease
+    permissions:
+      # gh release create creates the RC tag and pre-release.
+      contents: write
     needs: [detect-backmerge, version]
     if: needs.detect-backmerge.outputs.is_backmerge != 'true' && needs.version.outputs.changed == 'true'
     runs-on: ubuntu-latest

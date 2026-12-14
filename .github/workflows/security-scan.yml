@@ -12,6 +12,10 @@ on:
     - cron: '0 4 * * 1'
   workflow_dispatch:
 
+# Checkout, restore and artifact upload only; no write access to the repository.
+permissions:
+  contents: read
+
 concurrency:
   group: security-scan-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

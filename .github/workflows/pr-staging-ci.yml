@@ -23,7 +23,7 @@ concurrency:
 
 permissions:
   contents: read
-  checks: write
+  # gh pr list in no-pending-backmerge.
   pull-requests: read
 
 jobs:
