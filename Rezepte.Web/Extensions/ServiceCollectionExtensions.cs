@@ -1,12 +1,18 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Rezepte.Web.Configuration;
 using Rezepte.Web.Data;
@@ -41,6 +47,7 @@ public static class ServiceCollectionExtensions
     {
         // Bind configuration sections used by the app
         services.Configure<ImageOptions>(configuration.GetSection("Images"));
+        services.Configure<RemoteContentOptions>(configuration.GetSection("RemoteContent"));
         services.Configure<AIOptions>(configuration.GetSection("AI"));
         services.Configure<PluginUpdateOptions>(configuration.GetSection("PluginUpdates"));
         services.Configure<PluginIntegrityOptions>(configuration.GetSection("PluginIntegrity"));
@@ -48,6 +55,8 @@ public static class ServiceCollectionExtensions
         services.Configure<ApplicationUpdateOptions>(configuration.GetSection("ApplicationUpdates"));
         services.Configure<GoogleCredentialsOptions>(configuration.GetSection("GoogleCredentials"));
         services.Configure<LoadingBarOptions>(configuration.GetSection("LoadingBar"));
+        services.AddRezepteHealthChecks();
+        services.AddRezepteTelemetry(configuration);
         // Razor Components
         services.AddRazorComponents()
             .AddInteractiveServerComponents(options =>
@@ -132,6 +141,13 @@ public static class ServiceCollectionExtensions
         });
 
         // Authentication (Cookie + JWT)
+        var authCookieSection = configuration.GetSection(AuthCookieOptions.SectionName);
+        services.Configure<AuthCookieOptions>(authCookieSection);
+        var authCookieOptions = authCookieSection.Get<AuthCookieOptions>() ?? new AuthCookieOptions();
+        if (!authCookieOptions.IsValid())
+        {
+            throw new InvalidOperationException("AuthCookie:Lifetime and AuthCookie:ValidationInterval must be positive.");
+        }
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
@@ -143,9 +159,23 @@ public static class ServiceCollectionExtensions
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                 options.SlidingExpiration = true;
-                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                options.ExpireTimeSpan = authCookieOptions.Lifetime;
                 options.Events = new CookieAuthenticationEvents
                 {
+                    OnValidatePrincipal = async ctx =>
+                    {
+                        if (ctx.Principal is null)
+                        {
+                            return;
+                        }
+
+                        var validator = ctx.HttpContext.RequestServices.GetRequiredService<IUserSessionValidator>();
+                        if (!await validator.ValidateAsync(ctx.Principal, ctx.HttpContext.RequestAborted))
+                        {
+                            ctx.RejectPrincipal();
+                            await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                        }
+                    },
                     OnRedirectToLogin = ctx =>
                     {
                         if (ctx.Request.Path.StartsWithSegments("/api"))
@@ -187,11 +217,22 @@ public static class ServiceCollectionExtensions
         // <CascadingAuthenticationState> wrapper in App.razor only covers the
         // static SSR tree.
         services.AddCascadingAuthenticationState();
+        services.AddScoped<AuthenticationStateProvider, UserSessionRevalidatingAuthenticationStateProvider>();
 
         // Infrastructure
         services.AddMemoryCache();
-        services.AddDataProtection();
+        services.Configure<DataProtectionKeyRingOptions>(configuration.GetSection(DataProtectionKeyRingOptions.SectionName));
+        // The generic host registers IHostEnvironment without the web root; prefer the web environment.
+        services.AddSingleton(sp => new DataProtectionKeyRing(
+            sp.GetRequiredService<IOptions<DataProtectionKeyRingOptions>>(),
+            sp.GetService<IWebHostEnvironment>() ?? sp.GetRequiredService<IHostEnvironment>()));
+        services.AddDataProtection().SetApplicationName(DataProtectionKeyRingOptions.ApplicationName);
+        services.AddOptions<KeyManagementOptions>()
+            .Configure<DataProtectionKeyRing, ILoggerFactory>((options, keyRing, loggerFactory) =>
+                options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(keyRing.DirectoryPath), loggerFactory));
+        services.AddScoped<PluginSecretKeyRingMigration>();
         services.AddSingleton<ITokenService, TokenService>();
+        services.AddSingleton<IUserSessionValidator, UserSessionValidator>();
         services.AddSingleton<IGoogleCredentialsProvider, GoogleCredentialsProvider>();
         services.AddHttpContextAccessor();
         services.AddTransient<AntiForgeryHandler>();
@@ -247,6 +288,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBackgroundJobHandler, ExportAllJobHandler>();
         services.AddScoped<IBackgroundJobHandler, DemoDataSeedingJobHandler>();
         services.AddScoped<IPdfGenerator, PdfGenerator>();
+        services.AddHttpClient(RemoteContentHttpClient.Name)
+            .ConfigurePrimaryHttpMessageHandler(() => RemoteContentHttpClient.CreateHandler());
         services.AddScoped<IRemoteContentFetcher, RemoteContentFetcher>();
         services.AddScoped<IImportedRecipePersister, ImportedRecipePersister>();
         services.AddSingleton<IPluginManager, PluginManager>();

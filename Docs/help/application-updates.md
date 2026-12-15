@@ -75,7 +75,7 @@ Für Windows muss zusätzlich ein Installationstyp konfiguriert werden. `msTools
 - `DownloadPath`: lokaler Arbeitsordner für Updatepakete, Statusdateien und Locks.
 - `HostedServicesEnabled`: aktiviert die Hintergrunddienste von `msTools.Updater`.
 - `StopHostAfterScriptStart`: beendet den Host, nachdem das Installationsskript gestartet wurde. Auf Linux muss dieser Wert `true` sein, damit der Hostprozess das Update-Paket nicht weiter blockiert.
-- `HealthTimeoutSeconds`: Timeout für Health-/Lock-Bewertungen des Updaters.
+- `HealthTimeoutSeconds`: Timeout für die Bewertung des Update-Locks durch den Updater (Erkennung veralteter Locks). Der Wert gilt nicht für die HTTP-Endpunkte `/health/live` und `/health/ready`; der Updater ruft diese nicht auf.
 - `UpdateUnitName`: eindeutiger Name für die systemd-Update-Unit auf Linux. Die Unit muss existieren und im Systemd-Ziel aktiviert sein, sonst startet das Skript nicht.
 - `ServiceName`: Windows: Name des Dienstes, der gestoppt und neu gestartet wird.
 - `ExecutablePath`: Windows: Pfad zur ausführbaren Datei, falls kein Dienst verwendet wird.

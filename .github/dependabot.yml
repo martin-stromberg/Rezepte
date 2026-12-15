@@ -1,0 +1,29 @@
+# Dependabot version updates (issue #274).
+#
+# github-actions: every external action is pinned to a full commit SHA with the exact version
+# as a comment (scripts/Test-ActionPinning.ps1 enforces this in CI). Dependabot keeps SHA and
+# comment up to date; all action updates arrive as one grouped PR per month against staging
+# (PRs against main are only allowed from staging, see verify-pr-source.yml). The "ci" commit
+# prefix keeps the PR title a valid Conventional Commit for semantic-release without
+# triggering a release on its own.
+#
+# NuGet is deliberately not configured: the weekly NuGet package review
+# (review-nuget-packages.yml, with risk assessment and breaking-change analysis) and the weekly
+# vulnerability scan (security-scan.yml) already cover NuGet updates; Dependabot NuGet PRs
+# would duplicate that review without its assessment.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    target-branch: staging
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci
+      include: scope

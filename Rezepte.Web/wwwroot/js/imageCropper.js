@@ -1,6 +1,5 @@
 ﻿// Robust JS-Interop for Cropper.js
-// - checks global UMD variant
-// - fallback: dynamic import of ESM build if global not present
+// - uses the global UMD build served locally from lib/cropperjs (see App.razor)
 // - registers onload/onerror before setting src
 // Ergänze aussagekräftige Logs (nur Debug, später entfernen)
 window.imageCropper = (function () {
@@ -9,15 +8,7 @@ window.imageCropper = (function () {
         console.debug("imageCropper: resolveCropperCtor start");
         if (typeof window.Cropper === "function") { console.debug("imageCropper: found window.Cropper"); return window.Cropper; }
         if (window.Cropper && typeof window.Cropper.default === "function") { console.debug("imageCropper: found window.Cropper.default"); return window.Cropper.default; }
-        try {
-            console.debug("imageCropper: trying dynamic import cropper.esm.js");
-            const module = await import('https://unpkg.com/cropperjs@1.5.13/dist/cropper.esm.js');
-            console.debug("imageCropper: dynamic import result:", module);
-            return module.default ?? module.Cropper;
-        } catch (e) {
-            console.warn("imageCropper: dynamic import failed", e);
-        }
-        console.debug("imageCropper: resolveCropperCtor end -> null");
+        console.error("imageCropper: Cropper.js is not loaded (lib/cropperjs/dist/cropper.min.js)");
         return null;
     }
 

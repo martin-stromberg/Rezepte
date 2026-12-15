@@ -1,3 +1,4 @@
+﻿using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
@@ -9,11 +10,24 @@ namespace Rezepte.Web.Services.Import.Plugins;
 /// </summary>
 /// <param name="db">The db parameter.</param>
 /// <param name="dataProtectionProvider">The data protection provider parameter.</param>
+/// <param name="logger">The logger.</param>
 /// <returns>The result.</returns>
-public sealed class DataProtectionSystemSecretStore(RezepteDbContext db, IDataProtectionProvider dataProtectionProvider) : ISystemSecretStore
+public sealed class DataProtectionSystemSecretStore(
+    RezepteDbContext db,
+    IDataProtectionProvider dataProtectionProvider,
+    ILogger<DataProtectionSystemSecretStore> logger) : ISystemSecretStore
 {
-    private const string Prefix = "plugin-secret:";
-    private readonly IDataProtector _protector = dataProtectionProvider.CreateProtector("Rezepte.PluginSources.Pat");
+    /// <summary>
+    /// Key prefix of the stored secrets in the application settings.
+    /// </summary>
+    public const string Prefix = "plugin-secret:";
+
+    /// <summary>
+    /// Data Protection purpose of the stored secrets.
+    /// </summary>
+    public const string Purpose = "Rezepte.PluginSources.Pat";
+
+    private readonly IDataProtector _protector = dataProtectionProvider.CreateProtector(Purpose);
 
     /// <summary>
     /// stores the async.
@@ -48,11 +62,24 @@ public sealed class DataProtectionSystemSecretStore(RezepteDbContext db, IDataPr
     /// </summary>
     /// <param name="name">The name parameter.</param>
     /// <param name="ct">The ct parameter.</param>
-    /// <returns>The result.</returns>
+    /// <returns>The secret, or <c>null</c> when it is missing or cannot be decrypted.</returns>
     public async Task<string?> GetAsync(string name, CancellationToken ct = default)
     {
         var setting = await db.AppSettings.FindAsync([Prefix + name], ct).ConfigureAwait(false);
-        return setting is null ? null : _protector.Unprotect(setting.Value);
+        if (setting is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return _protector.Unprotect(setting.Value);
+        }
+        catch (CryptographicException ex)
+        {
+            logger.LogWarning(ex, "Stored secret {SecretName} cannot be decrypted with the current Data Protection key ring and must be entered again.", name);
+            return null;
+        }
     }
 
     /// <summary>

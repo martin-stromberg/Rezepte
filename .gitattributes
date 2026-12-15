@@ -20,3 +20,5 @@
 *.ico binary
 *.pdf binary
 *.zip binary
+# Vendored frontend assets are kept byte-identical to the npm packages (hashes in scripts/frontend-assets.json)
+Rezepte.Web/wwwroot/lib/** -text

@@ -39,7 +39,8 @@ public class SessionController : ControllerBase
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
-            new(ClaimTypes.Name, user.Username)
+            new(ClaimTypes.Name, user.Username),
+            UserSessionValidator.CreateSecurityVersionClaim(user.SecurityVersion)
         };
         if (user.IsAdmin)
         {
@@ -49,8 +50,7 @@ public class SessionController : ControllerBase
         var principal = new ClaimsPrincipal(identity);
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, new AuthenticationProperties
         {
-            IsPersistent = dto.RememberMe,
-            ExpiresUtc = DateTimeOffset.UtcNow.AddDays(8)
+            IsPersistent = dto.RememberMe
         });
 
         // Issue API token (JWT) and cache by user; include role claim if present
@@ -60,7 +60,7 @@ public class SessionController : ControllerBase
     }
 
     /// <summary>
-    /// Logs the current user out by clearing the auth cookie (and effectively invalidating future API auth through cache expiration).
+    /// Logs the current user out by clearing the auth cookie and removing the cached API token.
     /// </summary>
     /// <param name="tokens">Token service.</param>
     /// <param name="returnUrl">Optional return URL after logout.</param>
@@ -69,6 +69,12 @@ public class SessionController : ControllerBase
     [HttpPost("logout")] // clears auth cookie
     public async Task<IActionResult> Logout([FromServices] ITokenService tokens, [FromQuery] string? returnUrl)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(userId))
+        {
+            tokens.RemoveToken(userId);
+        }
+
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return LocalRedirect(Request.PathBase + (string.IsNullOrWhiteSpace(returnUrl) ? "/login" : returnUrl));
     }

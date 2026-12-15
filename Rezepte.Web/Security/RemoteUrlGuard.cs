@@ -56,7 +56,7 @@ public static class RemoteUrlGuard
             return (false, "The host name could not be resolved.", null);
         }
 
-        if (addresses.Any(IsInternal))
+        if (addresses.Any(IsInternalAddress))
         {
             return (false, "URLs pointing to internal network addresses are not allowed.", null);
         }
@@ -64,8 +64,16 @@ public static class RemoteUrlGuard
         return (true, null, uri);
     }
 
-    private static bool IsInternal(IPAddress address)
+    /// <summary>
+    /// Determines whether the address belongs to a loopback, link local, private, shared,
+    /// multicast or otherwise non-public range that the server must not connect to.
+    /// </summary>
+    /// <param name="address">Address to check.</param>
+    /// <returns><c>true</c> when the address is not publicly routable; otherwise <c>false</c>.</returns>
+    public static bool IsInternalAddress(IPAddress address)
     {
+        ArgumentNullException.ThrowIfNull(address);
+
         if (address.IsIPv4MappedToIPv6)
         {
             address = address.MapToIPv4();

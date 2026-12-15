@@ -44,6 +44,8 @@ In der Ausgabe müssen beide Shared Frameworks in einer passenden .NET-11-Versio
 - `Microsoft.NETCore.App`
 - `Microsoft.AspNetCore.App`
 
+**Runtime-Patches bei framework-abhängigem Deployment:** Die Shared Frameworks `Microsoft.NETCore.App` und `Microsoft.AspNetCore.App` auf dem Server müssen regelmäßig auf den neuesten .NET-11-Patchstand aktualisiert werden (Paketmanager bzw. erneuter Lauf von `dotnet-install.sh`). Microsoft veröffentlicht Sicherheitskorrekturen als Patch-Releases der Runtime (z. B. `11.0.1`); den aktuellen Stand nennt `latest-runtime` in den offiziellen Release-Metadaten (`https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json`). Ein Update der Anwendung aktualisiert diese Server-Runtimes **nicht** — sie liegen allein in der Verantwortung des Server-Betriebs. Die self-contained Release-Artefakte (`release-linux-x64.zip`, `release-win-x64.zip`) bringen dagegen ihre eigene Runtime mit; die Release-Pipeline prüft vor dem Paketieren, dass diese Runtime dem neuesten .NET-11-Sicherheitsstand entspricht, und ein Anwendungsupdate liefert damit auch die Runtime-Patches aus.
+
 Framework-Assemblies wie `System.Runtime.Serialization.Primitives.dll` müssen bei einem framework-abhängigen Publish nicht im Publish-Verzeichnis liegen. Sie werden aus dem installierten .NET-Shared-Framework des Servers geladen. Fehlt dort eine passende .NET-11-Runtime, kann die Anwendung beim Rendern von Blazor-Komponenten mit `System.IO.FileNotFoundException` abbrechen.
 
 Bei einem self-contained Publish (`--self-contained true`) ist keine .NET-Runtime auf dem Server erforderlich — Schritt 1 kann dann übersprungen werden.
@@ -128,6 +130,22 @@ sudo find /var/www/rezepte/logs -type f -exec chmod 640 {} +
 ```
 
 Ergänze in der systemd-Unit `UMask=0027`, damit auch neu gerollte Logdateien automatisch ohne Welt-Leserechte (`0640`) angelegt werden. Unter Windows sollten die NTFS-ACLs auf `logs\` entsprechend auf das Dienstkonto und Administratoren beschränkt werden. Details zu Retention, Redaction und Incident-Alerting stehen in [Docs/help/logging.md](help/logging.md).
+
+#### Data-Protection-Schlüsselring absichern
+
+ASP.NET Core Data Protection schützt Anmelde-Cookies, Antiforgery-Token und die gespeicherten PATs privater Pluginquellen. Der Schlüsselring liegt standardmäßig in `data-protection-keys/` unter dem Content Root, bei dieser Struktur also in `/var/www/rezepte/data-protection-keys` (`DataProtection:KeyRingPath`, siehe [Docs/configuration.md](configuration.md)). Die Anwendung legt das Verzeichnis beim ersten Start mit Modus `700` an und startet nicht, wenn es sich nicht anlegen oder beschreiben lässt, eine Schlüsseldatei nicht lesbar ist oder der Pfad unter `wwwroot/` liegt.
+
+Die Schlüsseldateien (`key-*.xml`) enthalten das Schlüsselmaterial im Klartext; ein Schutz at rest (DPAPI, Zertifikat) ist nicht eingebaut. Wer Schlüsselring und Datenbank zusammen erhält, kann die gespeicherten PATs entschlüsseln. Der Schutz erfolgt über die Dateirechte — nur der Service-Account darf lesen und schreiben:
+
+```bash
+sudo chown -R rezepte:rezepte /var/www/rezepte/data-protection-keys
+sudo chmod 700 /var/www/rezepte/data-protection-keys
+sudo find /var/www/rezepte/data-protection-keys -type f -exec chmod 600 {} +
+```
+
+Die Anwendung warnt beim Start im Log, wenn Gruppe oder andere Zugriff auf das Verzeichnis haben. Legst du den Schlüsselring außerhalb von `/var/www/rezepte` ab (z. B. `/var/lib/rezepte/keys`), setze `Environment=DataProtection__KeyRingPath=/var/lib/rezepte/keys` und ergänze das Verzeichnis in der systemd-Unit unter `ReadWritePaths=`. Programmupdates ersetzen nur die Anwendungsdateien; `data-protection-keys/` bleibt erhalten.
+
+**Windows/IIS:** Der Content Root ist das physische Verzeichnis der Site. Die Identität des App-Pools bzw. das Dienstkonto braucht Änderungsrechte auf `data-protection-keys`; beschränke die ACL auf dieses Konto und die Administratoren, z. B. `icacls C:\inetpub\rezepte\data-protection-keys /inheritance:r /grant:r "IIS AppPool\Rezepte:(OI)(CI)M" "Administrators:(OI)(CI)F"`.
 
 ### 5. JWT-Signierschlüssel erzeugen
 
@@ -229,6 +247,15 @@ curl -I http://localhost:5000
 ```
 
 Erwartet wird eine Antwort mit HTTP 200 oder 302. Im Browser sollte `http://<server>:5000` die Registrierungs-/Login-Seite der Anwendung zeigen.
+
+Health-Checks (siehe [Health-Checks und Monitoring](#health-checks-und-monitoring)):
+
+```bash
+curl -i http://localhost:5000/health/live
+curl -i http://localhost:5000/health/ready
+```
+
+Erwartet wird jeweils HTTP 200 mit dem Text `Healthy`, auch bevor der erste Benutzer registriert ist.
 
 ## Pfad B: Betrieb hinter einem Reverse-Proxy (Caddy)
 
@@ -363,6 +390,7 @@ Funktionsprüfung:
 ```bash
 curl -I http://127.0.0.1:5000/rezepte
 curl -I https://rezepte.example.com/rezepte
+curl -i http://127.0.0.1:5000/rezepte/health/ready
 ```
 
 Erwartet wird auf Loopback HTTP 200 oder 302 sowie über die Domain eine Antwort mit gültigem TLS (von Caddy automatisch ausgestellt) und HTTP 200 oder 302; bei einem Redirect ist der `Location`-Header relativ (`/rezepte/...`) und löst sich auf `https://rezepte.example.com/rezepte/...` auf. Im Browser sollte `https://rezepte.example.com/rezepte` die Registrierungs-/Login-Seite laden und die Anmeldung funktionieren (die interaktive Blazor-Verbindung per WebSocket steht). Zur Fehlersuche gelten `sudo journalctl -u rezepte.service` und `sudo tail /var/www/rezepte/logs/app-*.log` wie in Pfad A.
@@ -387,6 +415,56 @@ Durchführung (je einmal für Pfad A ohne Pfad-Präfix und für Pfad B mit `Path
 
 Nach der Verifikation das Test-only-Plugin und die `PluginIntegrity__Mode`-Einstellung wieder entfernen.
 
+## Health-Checks und Monitoring
+
+Die Anwendung stellt zwei anonyme GET-Endpunkte bereit. Sie leiten weder zur Anmeldung noch zur Registrierung um und funktionieren auch bei der Erstinstallation ohne Benutzer.
+
+| Endpunkt | Prüft | Antwort |
+|----------|-------|---------|
+| `/health/live` | Nur, dass der Prozess läuft und HTTP beantwortet; keine Abhängigkeiten | Immer `200 Healthy`, solange der Prozess antwortet |
+| `/health/ready` | SQLite-Datenbank (Lesezugriff auf `AppSettings`) und Status der Import-Plugins | `200 Healthy`, `200 Degraded` oder `503 Unhealthy` |
+
+Plugin-Semantik von `/health/ready`:
+
+- **`503 Unhealthy`:** Die Datenbank ist nicht erreichbar oder nicht lesbar, oder ein Plugin hat den Status `IntegrityFailed` – auch wenn es deaktiviert ist, weil das auf ein manipuliertes Plugin-Artefakt hindeuten kann. Erst eine Admin-Freigabe oder das Entfernen des Plugins hebt den Zustand auf.
+- **`200 Degraded`:** Ein **aktiviertes** Plugin hat den Status `Missing`, `Incompatible`, `LoadFailed` oder `RuntimeFailed`. Die Anwendung ist nutzbar, nur der betroffene Import fehlt. Deaktivierte Plugins in diesen Zuständen zählen nicht.
+- Alle Plugins sind gleich gewichtet; es gibt keine Liste kritischer Plugins.
+
+Weitere Eigenschaften:
+
+- **Minimale Antworten:** Der Body enthält nur `Healthy`, `Degraded` oder `Unhealthy` (`text/plain`), ohne Fehlertexte, Pfade, Plugin-Namen oder Konfiguration. Ursachen stehen im Anwendungslog. Die Antworten werden mit `Cache-Control: no-store, no-cache` ausgeliefert.
+- **Zeitlimit:** Jede Prüfung von `/health/ready` ist auf 5 Sekunden begrenzt; eine längere Prüfung gilt als `Unhealthy`.
+- **Last:** `/health/ready` führt je Aufruf zwei kleine Leseabfragen auf der lokalen SQLite-Datenbank aus; Plugins werden dabei nicht geladen. Ein Abfrageintervall von 15 bis 60 Sekunden ist unkritisch.
+- **Logging:** Jeder Aufruf erscheint wie jeder andere Request im Request-Log (`Information`). Abfragen der Endpunkte werden nicht als Traces exportiert (siehe OpenTelemetry unten).
+- **Reverse-Proxy:** Hinter dem Proxy aus Pfad B lauten die Pfade `/rezepte/health/live` und `/rezepte/health/ready`.
+
+**Empfehlung zur Erreichbarkeit:** Die Endpunkte geben keine vertraulichen Daten preis, sind aber für die Öffentlichkeit nicht nötig. Am Reverse-Proxy sollten sie auf interne Monitoring-Clients beschränkt werden. Beispiel für Caddy (innerhalb von `handle @rezepte`, vor `reverse_proxy`):
+
+```text
+    @health_external {
+        path /rezepte/health/*
+        not remote_ip private_ranges
+    }
+    respond @health_external 404
+```
+
+Läuft das Monitoring auf dem Server selbst, genügt der direkte Aufruf über Loopback (`http://127.0.0.1:5000/rezepte/health/ready`).
+
+### OpenTelemetry (optional)
+
+> **Experimentell:** Die OpenTelemetry-Anbindung ist experimentell. Getestet ist sie bisher nur mit einem lokalen OTLP-Testempfänger, nicht mit einem echten Backend (z. B. Jaeger, Grafana oder einem OpenTelemetry Collector im Dauerbetrieb). Konfigurationsschlüssel, erfasste Signale und Attribute können sich in späteren Versionen ohne Übergangsfrist ändern.
+
+Standardmäßig ist OpenTelemetry aus. Wird ein OTLP-Endpoint gesetzt, exportiert die Anwendung Traces und Metriken an einen eigenen Collector; Konfiguration, erfasste Signale und Datenschutz stehen in [Docs/help/logging.md](help/logging.md#opentelemetry-optional). Beispiel für die systemd-Unit:
+
+```ini
+Environment=OpenTelemetry__Otlp__Endpoint=http://127.0.0.1:4317
+# optional, z. B. für einen Collector mit Authentifizierung:
+# Environment=OpenTelemetry__Otlp__Protocol=http/protobuf
+# Environment=OpenTelemetry__Otlp__Headers=api-key=<secret>
+```
+
+Alternativ wird die Standard-Variable `OTEL_EXPORTER_OTLP_ENDPOINT` ausgewertet. Header können Secrets enthalten; die Unit-Datei ist deshalb wie in Schritt A.1 beschrieben nur für root und den Service-Account lesbar zu halten.
+
 ## Update und Backup
 
 Bei einem Update der Anwendung sicherst du zuerst die Datenbank bei gestopptem Dienst, spielst dann das neue Publish ein und startest neu:
@@ -404,6 +482,20 @@ sudo systemctl start rezepte.service
 ```
 
 Datenbank-Migrationen laufen beim Start automatisch. Verifiziere den Erfolg wie in Schritt A.3 bzw. B.7 (`systemctl status`, `curl`).
+
+### Schlüsselring sichern und wiederherstellen
+
+Datenbank und Data-Protection-Schlüsselring gehören zusammen: Die PATs privater Pluginquellen in `rezepte.db` lassen sich nur mit dem Schlüsselring entschlüsseln, mit dem sie geschützt wurden. Sichere beide bei gestopptem Dienst zum selben Zeitpunkt, lege die Schlüsselring-Sicherung aber getrennt und mit eigenen Rechten ab — nicht zusammen mit allgemein zugänglichen Exporten oder Backups:
+
+```bash
+(umask 077 && sudo tar -C /var/www/rezepte -czf - data-protection-keys > ~/rezepte-keys-$(date +%F).tar.gz)
+```
+
+Das Archiv schreibt deine eigene Shell mit `umask 077`; es gehört dir und ist nur für dich lesbar (`600`). Die Systemexporte und Update-Backups der Anwendung (`exports/`, `update-backups/`) enthalten den Schlüsselring nicht. Spielst du einen Systemexport aus einer Version vor dem expliziten Schlüsselring zurück, starte den Dienst danach neu: Die darin enthaltenen PATs werden erst beim Start mit dem neuen Schlüsselring neu geschützt.
+
+**Wiederherstellen:** Bei gestopptem Dienst `rezepte.db` und das passende `data-protection-keys/` zurückspielen, Rechte wie in Schritt 4 setzen und den Dienst starten. Fehlt der Schlüsselring oder passt er nicht zur Datenbank, startet die Anwendung trotzdem: Benutzer müssen sich neu anmelden, und gespeicherte PATs sind nicht mehr lesbar. Das Log nennt die betroffenen Pluginquellen; trage deren PAT in der Pluginverwaltung neu ein.
+
+**Umstellung bestehender Installationen:** Versionen vor diesem Schlüsselring haben den Standardort von ASP.NET Core verwendet (unter Linux `$HOME/.aspnet/DataProtection-Keys`, bei dieser Struktur `/var/www/rezepte/.aspnet/DataProtection-Keys`; unter Windows das Benutzerprofil oder die Registry) und den Anwendungsnamen aus dem Installationspfad abgeleitet. Beim ersten Start nach dem Update werden gespeicherte PATs automatisch mit dem neuen Schlüsselring neu geschützt; lag der alte Schlüsselring woanders, gib ihn über `DataProtection:LegacyKeyRingPath` an. Anmelde-Cookies und Antiforgery-Token werden bei der Umstellung einmalig ungültig — Benutzer melden sich einmal neu an. Den alten Schlüsselring kannst du entfernen, sobald das Log keine nicht lesbaren PATs mehr meldet.
 
 ## JWT-Signierschlüssel rotieren
 

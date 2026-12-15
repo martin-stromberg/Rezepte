@@ -30,18 +30,18 @@ namespace Rezepte.Web.Controllers
         /// <returns>The result.</returns>
         [HttpGet("token")]
         [Authorize]
-        public IActionResult GetToken()
+        public async Task<IActionResult> GetToken([FromServices] IUserService users, CancellationToken ct)
         {
-            var user = HttpContext.User;
-            var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)
-                         ?? user.FindFirstValue(ClaimTypes.Name);
+            var userId = HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(userId))
                 return Unauthorized();
 
-            var username = user.Identity?.Name ?? userId;
-            var isAdmin = user.IsInRole("Admin");
+            // Claims from the cookie may be stale; the token reflects the stored user.
+            var user = await users.GetByIdAsync(userId, ct);
+            if (user is null)
+                return Unauthorized();
 
-            var token = _tokenService.CreateToken(userId, username, isAdmin);
+            var token = _tokenService.CreateToken(user.Id, user.Username, user.IsAdmin);
             return Ok(new { token });
         }
     }

@@ -11,9 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Only allow PRs from staging
+        # The branch name is attacker-controlled; pass it via env instead of inline expansion.
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          if [ "${{ github.head_ref }}" != "staging" ]; then
-            echo "::error::PRs against main are only allowed from staging (source: ${{ github.head_ref }})."
+          if [ "$HEAD_REF" != "staging" ]; then
+            echo "::error::PRs against main are only allowed from staging (source: $HEAD_REF)."
             echo "Please create your PR: feature branch -> staging -> main"
             exit 1
           fi

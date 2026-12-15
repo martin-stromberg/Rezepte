@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @inject IJSRuntime JS
 @inject Rezepte.Web.Services.ITokenService TokenService
+@inject Rezepte.Web.Security.IUserSessionValidator SessionValidator
 @inject ILogger<Rezepte.Web.Components.Shared.ImageCropper> Logger
 @inject IStringLocalizer<UiStrings> Localizer
 @rendermode InteractiveServer
@@ -116,7 +117,7 @@
                 var userName = user.Identity?.Name ?? user.FindFirst(ClaimTypes.Name)?.Value ?? userId;
                 var isAdmin = user.IsInRole("Admin");
 
-                if (!string.IsNullOrEmpty(userId))
+                if (!string.IsNullOrEmpty(userId) && await SessionValidator.ValidateAsync(user))
                 {
                     token = TokenService.GetToken(userId);
                     if (string.IsNullOrEmpty(token))

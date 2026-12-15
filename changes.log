@@ -1,3 +1,67 @@
+## 2026-12-14 — CI-Lieferkette: Actions-SHA-Pinning, Dependabot, Workflow-Permissions (Issue #274)
+
+- 43 externe `uses:`-Referenzen (6 Actions) in Workflows und Composite Actions auf Commit-SHA + exakten Versionskommentar gepinnt; SHAs per `git ls-remote` gegen die Release-Tags geprüft. `scripts/Test-ActionPinning.ps1` erzwingt das im Job `static checks` (PR- und Staging-CI).
+- `.github/dependabot.yml`: nur `github-actions` (Root + `.github/actions/*`), monatlich, eine Gruppe, Ziel `staging`, Präfix `ci(deps)`. NuGet bewusst nicht (wöchentliches NuGet-Review + Security-Scan), Begründung in der Datei.
+- Permissions: `security-scan.yml` neu `contents: read`; `pr-staging-ci.yml` ohne ungenutztes `checks: write`; `staging-ci.yml` workflowweit `contents: read`, `contents: write` nur für `version`/`prerelease`, ungenutztes `pull-requests: write` entfernt. `verify-pr-source.yml` übergibt `github.head_ref` per `env` statt inline (actionlint-Befund Script-Injection).
+- Doku: `Docs/security.md` (Abschnitt „CI-Lieferkette“ mit Rechte-Tabelle), `Docs/github-pages.md`.
+
+## 2026-12-14 — Health-Checks, optionales OpenTelemetry und Trace-Korrelation im Log (Issue #273)
+
+- `/health/live` (keine Checks) und `/health/ready` (`DatabaseHealthCheck`, `PluginHealthCheck`; je 5 s Timeout) als anonyme GET/HEAD-Endpunkte; `RedirectToRegisterMiddleware` nimmt `/health` aus. `IntegrityFailed` → `Unhealthy` (503), aktivierte Plugins mit `Missing`/`Incompatible`/`LoadFailed`/`RuntimeFailed` → `Degraded` (200).
+- `TelemetryExtensions.AddRezepteTelemetry`: OTLP-Export von Traces (`Microsoft.AspNetCore`) und Metriken (`Microsoft.AspNetCore.Hosting`, `Microsoft.AspNetCore.Server.Kestrel`) nur bei gesetztem `OpenTelemetry:Otlp:Endpoint`/`OTEL_EXPORTER_OTLP_ENDPOINT`; ungültiger Endpoint/Protokoll bricht den Start ab. `TelemetryRedactionProcessor` bereinigt `url.path`/`url.query`/`url.full`, entfernt Client-IP und User-Agent und verwirft Health-Spans.
+- OpenTelemetry ist als experimentell gekennzeichnet (Doku und Release Notes): bisher nur gegen einen lokalen OTLP-Testempfänger geprüft, kein echtes Backend.
+- `TraceContextEnricher`: Datei- und Konsolen-Log hängen ` TraceId=… SpanId=…` an, wenn eine Activity existiert.
+- Pakete: `OpenTelemetry.Extensions.Hosting` und `OpenTelemetry.Exporter.OpenTelemetryProtocol` `1.21.0`.
+- Dokumentation: `Docs/install.md`, `Docs/configuration.md`, `Docs/help/logging.md`, `Docs/help/application-updates.md`, `Docs/dependencies.md`, `Docs/RELEASE_NOTES.md`.
+
+## 2026-12-14 — Web-Root-Prüfung des Data-Protection-Schlüsselrings im echten Host wirksam (Issue #272)
+
+- `DataProtectionKeyRing` wird mit `IWebHostEnvironment` erzeugt (Fallback `IHostEnvironment`); der generische Host registriert `IHostEnvironment` ohne `WebRootPath`, sodass ein `DataProtection:KeyRingPath` unter `wwwroot/` bisher nicht abgewiesen wurde.
+- Tests: `DataProtectionKeyRingTests.Startup_FailsWhenKeyRingIsInsideWebRoot` startet den echten Host.
+
+## 2026-12-14 — Data-Protection-Schlüsselring persistieren und benennen (Issue #272)
+
+- `AddDataProtection()` mit `SetApplicationName("Rezepte")` und Dateisystem-Schlüsselring `DataProtection:KeyRingPath` (Standard `data-protection-keys` relativ zum Content Root); `DataProtectionKeyRing` legt das Verzeichnis beim Start an (Unix: Modus `700`), prüft die Schreibbarkeit und bricht sonst den Start ab; Warnung bei Gruppen-/Fremdzugriff.
+- `PluginSecretKeyRingMigration`: schützt beim Start PATs, die nur mit dem bisherigen impliziten Kontext (Discriminator aus dem Content Root, Standard-Schlüsselort oder `DataProtection:LegacyKeyRingPath`) lesbar sind, mit dem neuen Schlüsselring neu; nicht lesbare PATs werden protokolliert.
+- `DataProtectionSystemSecretStore.GetAsync`: nicht entschlüsselbare PATs werden protokolliert und als fehlend behandelt.
+- `data-protection-keys/` in `.gitignore` und `DefaultItemExcludes` von `Rezepte.Web.csproj`.
+- Dokumentation: `Docs/configuration.md`, `Docs/install.md` (Rechte, systemd/IIS, Backup/Restore, Umstellung), `Docs/RELEASE_NOTES.md`.
+- Tests: `DataProtectionKeyRingTests` (Pfadauflösung, Startfehler, Neustart mit gleichem Schlüsselring, Migration aus Alt-Schlüsselring).
+
+## 2026-12-13 — Frontend-Assets lokal statt vom CDN ausliefern (Issue #271)
+
+- Bootstrap `5.3.3` (CSS und Bundle), Bootstrap Icons `1.11.3` (CSS und Fonts) und Cropper.js `1.5.13` (CSS und JS) liegen jetzt unter `Rezepte.Web/wwwroot/lib`; `App.razor` bindet sie über `@Assets[...]` ein statt über `cdn.jsdelivr.net`.
+- `imageCropper.js` lädt Cropper.js nicht mehr per dynamischem Import von `unpkg.com` nach.
+- Neues Manifest `scripts/frontend-assets.json` (Version, npm-Integrität, SHA-256 je Datei) und Skript `scripts/Update-FrontendAssets.ps1` zum Aktualisieren und Prüfen (`-Verify`); `.gitattributes` hält `wwwroot/lib` byte-identisch.
+- Lizenzhinweise: `THIRD-PARTY-NOTICES.md` und `LICENSE` je Paket unter `wwwroot/lib`.
+- Dokumentation: `Docs/dependencies.md`, `Docs/RELEASE_NOTES.md`.
+- Tests: `FrontendAssetsTests`.
+
+## 2026-12-13 — .NET 11.0.1 Security-Patchstand und Runtime-Prüfung der Release-Artefakte (Issue #269)
+
+- Alle direkten `Microsoft.AspNetCore.*`-, `Microsoft.EntityFrameworkCore.*`- und `Microsoft.Extensions.*`-Referenzen von `11.0.0` auf `11.0.1` angehoben (`Rezepte.Web`, `Rezepte.Tests`, `Rezepte.Updater.TestHost`, `Rezepte.Import.Plugins.AIUrl`, `Rezepte.Import.Plugins.AIFoto`); `global.json` verlangt mindestens SDK `11.0.101`.
+- Neues Skript `scripts/Test-RuntimePatchLevel.ps1`: prüft `runtimeOptions.includedFrameworks` (`Microsoft.NETCore.App`, `Microsoft.AspNetCore.App`) der Publish-Ausgaben semantisch gegen die offiziellen .NET-11-Release-Metadaten. Fehlendes Sicherheits-Release oder nicht abrufbare Metadaten führen im Modus `Enforce` zum Abbruch, ein fehlender Nicht-Sicherheits-Patch nur zu einer Warnung.
+- `.github/actions/build-and-package` ruft die Prüfung nach beiden self-contained Publishes und vor dem Paketieren auf (neuer Input `runtime-check-mode`, Standard `Enforce`); `release.yml` nutzt bei Asset-Reparaturen `Warn` und stellt das Skript dafür aus dem auslösenden Commit wieder her. `security-scan.yml` meldet den Runtime-Stand wöchentlich im Modus `Warn`.
+- Dokumentation: `Docs/install.md` (Patch-Pflicht der Shared Frameworks bei framework-abhängigem Deployment), `Docs/dependencies.md` (Verhalten der Runtime-Prüfung), `Docs/RELEASE_NOTES.md` (Änderungen aus #268, #270 und #269).
+- Tests: `RuntimePatchLevelScriptTests`.
+
+## 2026-12-13 — Sitzungen nach Rollenentzug, Löschung, Passwortwechsel und Logout ungültig machen (Issue #270)
+
+- Neue Spalte `Users.SecurityVersion` (Migration `AddUserSecurityVersion`). `UserService` erhöht sie bei Passwortwechsel und bei Änderung des Admin-Flags; Login schreibt sie als Claim `rezepte:security_version` ins Cookie.
+- Neuer `UserSessionValidator`: `CookieAuthenticationEvents.OnValidatePrincipal` und der neue `UserSessionRevalidatingAuthenticationStateProvider` (Blazor-Circuits) prüfen, ob der Benutzer noch existiert, die Security-Version passt und der Admin-Claim dem gespeicherten Admin-Flag entspricht; sonst wird die Sitzung abgewiesen und das Cookie gelöscht. Der Benutzerstand wird für `AuthCookie:ValidationInterval` (Standard 1 Minute) gecacht; Rollenentzug, Löschen und Passwortwechsel leeren den Cache und das gecachte API-Token sofort.
+- `CircuitAuthHandler` und `ImageCropper` prüfen die Sitzung vor jeder Nutzung eines gecachten oder neuen API-Tokens, da der Token-Cache von allen Sitzungen eines Benutzers geteilt wird.
+- Die Cookie-Lebensdauer ist über `AuthCookie:Lifetime` konfigurierbar (Standard 8 Tage, gleitend); nicht positive Werte für `AuthCookie:Lifetime` oder `AuthCookie:ValidationInterval` verhindern den Start; das widersprüchliche feste `ExpiresUtc = UtcNow.AddDays(8)` beim Login entfällt.
+- `GET /api/session/token` stellt das API-Token aus dem aktuellen Datenbankstand aus statt aus den Cookie-Claims. Logout entfernt das gecachte API-Token sofort (`ITokenService.RemoveToken`).
+- Tests: `UserSessionValidatorTests`, `SessionInvalidationTests`, erweiterte `UserServiceTests` und `TokenServiceTests`.
+
+## 2026-12-13 — SSRF-Schutz beim URL-Import vervollständigt (Issue #268)
+
+- Neuer benannter HttpClient `RemoteContent` (`RemoteContentHttpClient`): Der `SocketsHttpHandler` folgt keinen Weiterleitungen automatisch, nutzt keinen Proxy und prüft im `ConnectCallback` die tatsächlich verbundene IP-Adresse gegen dieselbe Sperrliste wie `RemoteUrlGuard` (`RemoteUrlGuard.IsInternalAddress`). DNS-Rebinding zwischen Prüfung und Verbindungsaufbau führt damit zu einer `BlockedRemoteAddressException`.
+- `RemoteContentFetcher` folgt Weiterleitungen manuell (höchstens `RemoteContent:MaxRedirects`, Standard 5) und validiert jedes Ziel erneut mit `RemoteUrlGuard`; Weiterleitungen von HTTPS auf HTTP werden abgelehnt. Die Gesamtzeit inklusive Antwortinhalt ist auf `RemoteContent:RequestTimeout` (Standard 30 s) begrenzt; Logs enthalten keine Query-Strings. Die Antwortgröße ist nach Dekompression auf `RemoteContent:MaxResponseBytes` (Standard 50 MiB) begrenzt. Fehlerantworten werden nicht mehr gelesen; das Ergebnis liefert stattdessen einen `RemoteContentFailure`-Grund.
+- `CookbooksController` gibt bei URL-Importen keine Remote-Fehlerbodies (`detail`) und keine `ex.Message` mehr an Clients aus, sondern feste Meldungen; Details werden protokolliert.
+- `GeminiClient` lädt die von der KI extrahierte Bild-URL nicht mehr mit `new HttpClient()` und `.Result`, sondern asynchron über `IRemoteContentFetcher` nach Prüfung mit `RemoteUrlGuard`, begrenzt auf `Images:MaxSizeBytes` und `Images:AllowedContentTypes`.
+- Tests: `RemoteContentFetcherTests`, `RemoteContentHttpClientTests`, `RemoteUrlGuardTests`, `GeminiClientTests`, `CookbooksControllerRemoteImportTests`.
+
 ## 2026-12-12 — Log-Injection-Schutz für Request-Pfade und Query-Werte (Follow-up zu Issue #65)
 
 - `LogRedaction.SanitizeQueryString` und `LogRedaction.SanitizeRequestPath` escapen jetzt Zeilenumbrüche (`\r`/`\n`) sowie weitere Steuerzeichen (`EscapeControlCharacters`), sodass decodierte Query-Werte (`%0A`/`%0D`) oder Pfade keine gefälschten Zeilen in den Request-/Incident-Logs erzeugen können.

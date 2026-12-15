@@ -71,4 +71,28 @@ public class RemoteUrlGuardTests
         error.Should().BeNull();
         uri!.Host.Should().Be("93.184.216.34");
     }
+
+    /// <summary>
+    /// Internal address detection covers private, loopback, link local, shared and mapped ranges.
+    /// </summary>
+    /// <param name="address">Address to check.</param>
+    /// <param name="expected">Expected result.</param>
+    [Theory]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("10.1.2.3", true)]
+    [InlineData("172.31.0.1", true)]
+    [InlineData("192.168.0.1", true)]
+    [InlineData("169.254.169.254", true)]
+    [InlineData("100.64.0.1", true)]
+    [InlineData("0.0.0.0", true)]
+    [InlineData("::1", true)]
+    [InlineData("fe80::1", true)]
+    [InlineData("fd00::1", true)]
+    [InlineData("::ffff:127.0.0.1", true)]
+    [InlineData("93.184.216.34", false)]
+    [InlineData("2606:2800:220:1:248:1893:25c8:1946", false)]
+    public void IsInternalAddress_ClassifiesAddresses(string address, bool expected)
+    {
+        RemoteUrlGuard.IsInternalAddress(System.Net.IPAddress.Parse(address)).Should().Be(expected);
+    }
 }

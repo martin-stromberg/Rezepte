@@ -20,9 +20,10 @@ concurrency:
   group: staging-ci
   cancel-in-progress: true
 
+# Read-only by default; only the jobs that verify push access (semantic-release) or create
+# the RC tag and pre-release get contents: write.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   detect-backmerge:
@@ -31,7 +32,7 @@ jobs:
       is_backmerge: ${{ steps.check.outputs.is_backmerge }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -67,15 +68,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
 
       - name: Restore
         run: dotnet restore Rezepte.sln
+
+      - name: Action pinning check
+        # External actions must be pinned to a full commit SHA with a version comment (#274).
+        shell: pwsh
+        run: ./scripts/Test-ActionPinning.ps1
 
       - name: Format check
         run: dotnet format Rezepte.sln --verify-no-changes --no-restore --severity error
@@ -97,10 +102,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
 
@@ -174,7 +178,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report-staging
           path: coverage-report/
@@ -182,7 +186,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-staging-a${{ github.run_attempt }}
           path: |
@@ -202,10 +206,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
 
@@ -277,7 +280,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-browser-staging-a${{ github.run_attempt }}
           path: |
@@ -288,7 +291,7 @@ jobs:
       - name: Upload Playwright traces
         # See pr-staging-ci.yml's equivalent step for why this is needed.
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-traces-staging-a${{ github.run_attempt }}
           path: playwright-traces/
@@ -297,7 +300,7 @@ jobs:
       - name: Upload application logs
         # Full child-process output captured by RezepteAppFixture (browser-app-logs/).
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-app-logs-staging-a${{ github.run_attempt }}
           path: browser-app-logs/
@@ -305,6 +308,9 @@ jobs:
 
   version:
     name: version
+    permissions:
+      # semantic-release verifies push access (git push --dry-run) even in dry-run mode.
+      contents: write
     needs: [detect-backmerge, static-checks, build-and-test]
     if: needs.detect-backmerge.outputs.is_backmerge != 'true'
     runs-on: ubuntu-latest
@@ -316,13 +322,13 @@ jobs:
       rc_version: ${{ steps.rc.outputs.rc_version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -373,14 +379,16 @@ jobs:
 
   prerelease:
     name: prerelease
+    permissions:
+      # gh release create creates the RC tag and pre-release.
+      contents: write
     needs: [detect-backmerge, version]
     if: needs.detect-backmerge.outputs.is_backmerge != 'true' && needs.version.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build and package release candidate
         uses: ./.github/actions/build-and-package
         with:

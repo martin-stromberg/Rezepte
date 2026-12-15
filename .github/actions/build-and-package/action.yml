@@ -18,12 +18,20 @@ inputs:
   release-tag:
     description: Release tag (e.g. v1.2.3 or v1.2.3-rc.1), used to build each asset's download URL.
     required: true
+  runtime-check-mode:
+    description: >
+      Enforce (default) fails the build when a published artifact bundles a .NET runtime older than
+      the newest .NET 11 security release or when the release metadata cannot be loaded; Warn only
+      reports it (used for asset repairs of already published releases). See
+      scripts/Test-RuntimePatchLevel.ps1.
+    required: false
+    default: Enforce
 
 runs:
   using: composite
   steps:
     - name: Setup .NET 11
-      uses: actions/setup-dotnet@v6
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: '11.0.x'
 
@@ -66,6 +74,15 @@ runs:
         --no-restore
         --output artifacts/publish-win-x64
       shell: bash
+
+    - name: Verify bundled .NET runtime patch level
+      # Checks the runtime that is actually bundled into both self-contained artifacts (issue #269)
+      # before anything is packaged or uploaded, instead of trusting whichever SDK the runner has.
+      shell: pwsh
+      run: >
+        ./scripts/Test-RuntimePatchLevel.ps1
+        -PublishDirectory artifacts/publish, artifacts/publish-win-x64
+        -Mode ${{ inputs.runtime-check-mode }}
 
     - name: Write release metadata
       # msTools.Updater's default IInstalledVersionProvider (ReleaseMetadataInstalledVersionProvider)
