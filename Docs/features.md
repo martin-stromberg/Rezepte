@@ -7,7 +7,7 @@ Rezepte ist eine deutschsprachige Webanwendung zur Verwaltung von Kochbüchern, 
 - Benutzerregistrierung, Login und Logout mit Cookie-Authentifizierung für die Weboberfläche.
 - Serverseitige Username-Validierung für Registrierung, Profil und Admin-Benutzerverwaltung.
 - JWT-Authentifizierung für API-Aufrufe.
-- Optionaler Demo-Daten bei der Registrierung: fünf vorbefüllte Kochbücher mit 43 Rezepten, fünf Kalendereinträge für die nächsten fünf Tage und Einkaufslisteneinträge.
+- Optionaler Demo-Daten bei der Registrierung: fünf vorbefüllte Kochbücher mit 43 Rezepten, fünf Kalendereinträge in den kommenden Tagen des laufenden Monats und Einkaufslisteneinträge.
 - Erster registrierter Benutzer wird automatisch Administrator.
 - Admin-Bereich für Benutzerverwaltung und globale Einstellungen.
 
