@@ -120,12 +120,13 @@ public sealed class CalendarEventDialogTests : IDisposable
     }
 
     /// <summary>
-    /// Selecting a weekday without checking "repeat weekly" must show an error and must not
-    /// submit; before the fix, this silently created a single, non-recurring event and ignored
-    /// the weekday selection.
+    /// Selecting a weekday without checking "repeat weekly" must save a single, non-recurring
+    /// event, ignoring the leftover weekday selection, instead of showing an error; before this
+    /// fix, it showed a validation message that told the user to re-enable "Wöchentlich
+    /// wiederholen", which is counterproductive when ending a series is exactly what they want.
     /// </summary>
     [Fact]
-    public async Task SubmitForm_WithWeekDaySelectedAndWeeklyToggleUnchecked_ShouldShowErrorAndNotSubmit()
+    public async Task SubmitForm_WithWeekDaySelectedAndWeeklyToggleUnchecked_ShouldSaveAsSingleEventIgnoringTheWeekDay()
     {
         var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
         var cut = RenderDialog(factory, editingId: null, initialEvent: null);
@@ -133,11 +134,12 @@ public sealed class CalendarEventDialogTests : IDisposable
         await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[0].Change(true)); // Monday, the first WeekDays flag
         await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
 
-        // The exact, hardcoded message, not just "some error" and not a lookup of the same
-        // resx key the component itself uses: either of those would not catch the code
-        // assigning the wrong (but still existing) message to this branch.
-        cut.Find(".alert-danger").TextContent.Should().Be("Bitte „Wöchentlich wiederholen\" aktivieren, um die ausgewählten Wochentage zu übernehmen.");
-        factory.Requests.Should().BeEmpty("no request may be sent while the form is in an invalid state");
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Post), TimeSpan.FromSeconds(5));
+        var postRequest = factory.Requests.First(r => r.Method == HttpMethod.Post && r.RequestUri!.AbsolutePath == "/api/calendar");
+        var body = await postRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain("\"recurrence\":0", "RecurrenceType.None must be saved while the toggle is unchecked");
+        body.Should().Contain("\"recurrenceDays\":0", "the leftover weekday selection must be ignored, not saved");
+        cut.FindAll(".alert-danger").Should().BeEmpty();
     }
 
     /// <summary>

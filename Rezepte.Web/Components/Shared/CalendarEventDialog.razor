@@ -402,17 +402,19 @@ else
     private async Task SubmitForm()
     {
         submitError = null;
-        var selectedWeekDays = bindWeekDays.Where(p => p.Value).Select(p => p.Key).Aggregate(WeekDays.None, (acc, d) => acc | d);
+
+        // Unchecking "Wöchentlich wiederholen" always ends up a single event, regardless of
+        // which weekday checkboxes still happen to be checked from before: ending a series must
+        // never fail validation just because the now-irrelevant weekday selection was not
+        // cleared first, which would force the user to re-enable weekly recurrence just to be
+        // allowed to turn it back off.
+        var selectedWeekDays = isWeeklyRecurrence
+            ? bindWeekDays.Where(p => p.Value).Select(p => p.Key).Aggregate(WeekDays.None, (acc, d) => acc | d)
+            : WeekDays.None;
 
         if (isWeeklyRecurrence && selectedWeekDays == WeekDays.None)
         {
             submitError = Localizer["WeeklyRecurrenceRequiresWeekDay"];
-            return;
-        }
-
-        if (!isWeeklyRecurrence && selectedWeekDays != WeekDays.None)
-        {
-            submitError = Localizer["WeekDaySelectedWithoutWeeklyRecurrence"];
             return;
         }
 
