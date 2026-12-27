@@ -9,6 +9,21 @@ namespace Rezepte.Tests.Browser.Infrastructure;
 /// artifacts (<c>%AppData%\Microsoft\Windows\Recent\CustomDestinations</c>) for the started
 /// process (issue #287).
 /// </summary>
+/// <remarks>
+/// <para>
+/// Evidence for <c>--test-type</c>: in Chromium's source, <c>JumpListUpdater::IsEnabled()</c>
+/// (<c>chrome/browser/win/jumplist_updater.cc</c>) returns <see langword="false"/> whenever
+/// <c>switches::kTestType</c> is set, for both Chromium revisions this repository's Playwright
+/// packages install (1255 for Microsoft.Playwright 1.65.2, 1234 for the npm package 1.62.0 used
+/// by <c>scripts/screenshots</c>).
+/// </para>
+/// <para>
+/// <c>--disable-custom-jumplist</c>, the switch originally proposed for issue #287, was rejected:
+/// it does not occur anywhere in either revision's Chromium or headless-shell binary, so it has no
+/// effect on the builds actually in use (confirmed by a binary string search; see
+/// <c>Docs/testing.md</c> for the verification result).
+/// </para>
+/// </remarks>
 internal static class ChromiumLauncher
 {
     /// <summary>
@@ -41,7 +56,7 @@ internal static class ChromiumLauncher
     /// <param name="userDataDir">The persistent user-data directory.</param>
     /// <param name="fullChromium">Whether to start the full Chromium build in its new headless mode.</param>
     /// <returns>The launched persistent browser context.</returns>
-    internal static Task<IBrowserContext> LaunchPersistentContextAsync(IPlaywright playwright, string userDataDir, bool fullChromium = false)
+    internal static Task<IBrowserContext> LaunchPersistentContextAsync(IPlaywright playwright, string userDataDir, bool fullChromium)
     {
         return playwright.Chromium.LaunchPersistentContextAsync(userDataDir, new BrowserTypeLaunchPersistentContextOptions
         {

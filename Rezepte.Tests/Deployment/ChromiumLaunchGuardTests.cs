@@ -40,6 +40,14 @@ public sealed class ChromiumLaunchGuardTests
     private static readonly Regex JavaScriptArgsArrayPattern = new(
         @"ARGS\s*=\s*\[(?<items>[^\]]*)\]", RegexOptions.Compiled);
     private static readonly Regex StringLiteralPattern = new(@"[""'](?<value>[^""']*)[""']", RegexOptions.Compiled);
+    private static readonly Regex DotNetLaunchCallPattern = new(
+        @"\.Chromium\.Launch(?:PersistentContext)?Async\s*\(", RegexOptions.Compiled);
+    private static readonly Regex DotNetArgsPassPattern = new(
+        @"Args\s*=\s*Args\.ToList\(\)", RegexOptions.Compiled);
+    private static readonly Regex JavaScriptLaunchCallPattern = new(
+        @"chromium\.launch(?:PersistentContext)?\s*\(", RegexOptions.Compiled);
+    private static readonly Regex JavaScriptArgsPassPattern = new(
+        @"args\s*:\s*ARGS\b", RegexOptions.Compiled);
 
     /// <summary>
     /// No C#, JavaScript or TypeScript source file other than the two central launchers starts
@@ -70,7 +78,9 @@ public sealed class ChromiumLaunchGuardTests
     }
 
     /// <summary>
-    /// Both central launchers contain the verified switch and use the same argument list (R4).
+    /// Both central launchers contain the verified switch, use the same argument list, and pass
+    /// it at every Chromium start they make (R4): the number of Chromium start calls must equal
+    /// the number of places the central argument list is actually passed to one, in both stacks.
     /// </summary>
     [Fact]
     public void CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks()
@@ -84,8 +94,15 @@ public sealed class ChromiumLaunchGuardTests
         var dotNetArgs = ExtractStringArray(DotNetArgsArrayPattern, dotNetContent);
         var jsArgs = ExtractStringArray(JavaScriptArgsArrayPattern, jsContent);
 
-        Regex.Matches(dotNetContent, @"Args\s*=\s*Args\.ToList\(\)").Count.Should().Be(2,
-            "both LaunchAsync and LaunchPersistentContextAsync must pass the central argument list");
+        var dotNetLaunchCallCount = DotNetLaunchCallPattern.Matches(dotNetContent).Count;
+        var jsLaunchCallCount = JavaScriptLaunchCallPattern.Matches(jsContent).Count;
+        dotNetLaunchCallCount.Should().BeGreaterThan(0, "the .NET launcher must actually start Chromium");
+        jsLaunchCallCount.Should().BeGreaterThan(0, "the JavaScript launcher must actually start Chromium");
+
+        DotNetArgsPassPattern.Matches(dotNetContent).Count.Should().Be(dotNetLaunchCallCount,
+            "every .NET Chromium start must pass the central argument list");
+        JavaScriptArgsPassPattern.Matches(jsContent).Count.Should().Be(jsLaunchCallCount,
+            "every JavaScript Chromium start must pass the central argument list");
 
         dotNetArgs.Should().Contain(VerifiedSwitch);
         jsArgs.Should().Contain(VerifiedSwitch);
@@ -93,7 +110,9 @@ public sealed class ChromiumLaunchGuardTests
     }
 
     /// <summary>
-    /// The known-ineffective <c>--disable-custom-jumplist</c> switch is not used anywhere (R5).
+    /// The known-ineffective <c>--disable-custom-jumplist</c> switch is not used anywhere as an
+    /// actual argument (R5); mentioning it in a comment (e.g. to document why it was rejected) is
+    /// allowed.
     /// </summary>
     [Fact]
     public void RepositorySources_IneffectiveJumpListSwitch_IsNotUsed()
@@ -103,7 +122,7 @@ public sealed class ChromiumLaunchGuardTests
         files.Should().NotBeEmpty();
 
         var findings = files
-            .SelectMany(file => ChromiumLaunchScanner.FindIneffectiveSwitchUsages(File.ReadAllText(file))
+            .SelectMany(file => ChromiumLaunchScanner.FindIneffectiveSwitchUsages(File.ReadAllText(file), IsJavaScriptFile(file))
                 .Select(violation => Describe(root, file, violation)))
             .ToList();
 
@@ -111,34 +130,58 @@ public sealed class ChromiumLaunchGuardTests
     }
 
     /// <summary>
-    /// The scanner reports every documented example of an unprotected launch.
+    /// The scanner reports every documented example of an unprotected C# launch, including ones a
+    /// receiver-name allowlist would miss (an indexer, a null-conditional access, a call
+    /// expression), and keeps reporting even when a preceding string literal contains <c>/*</c> or
+    /// <c>//</c> (e.g. a glob pattern or a URL).
     /// </summary>
-    /// <param name="content">The source snippet to scan.</param>
-    /// <param name="isJavaScript">Whether the snippet is JavaScript instead of C#.</param>
+    /// <param name="content">The C# source snippet to scan.</param>
     [Theory]
-    [InlineData("playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions());", false)]
-    [InlineData("playwright.Chromium.LaunchPersistentContextAsync(dir, new BrowserTypeLaunchPersistentContextOptions());", false)]
-    [InlineData("IBrowserType browserType = playwright.Chromium; browserType.LaunchAsync(new BrowserTypeLaunchOptions());", false)]
-    [InlineData("IBrowserType browserType = playwright.Chromium; browserType.LaunchPersistentContextAsync(dir, new BrowserTypeLaunchPersistentContextOptions());", false)]
-    [InlineData("var type = playwright.Chromium;", false)]
-    [InlineData("browserType\n    .LaunchAsync(options);", false)]
-    [InlineData("const { chromium } = require('playwright');", true)]
-    [InlineData("import { chromium } from 'playwright';", true)]
-    [InlineData("const { chromium } = await import('playwright');", true)]
-    public void FindViolations_UnprotectedLaunch_IsReported(string content, bool isJavaScript)
+    [InlineData("playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions());")]
+    [InlineData("playwright.Chromium.LaunchPersistentContextAsync(dir, new BrowserTypeLaunchPersistentContextOptions());")]
+    [InlineData("IBrowserType browserType = playwright.Chromium; browserType.LaunchAsync(new BrowserTypeLaunchOptions());")]
+    [InlineData("IBrowserType browserType = playwright.Chromium; browserType.LaunchPersistentContextAsync(dir, new BrowserTypeLaunchPersistentContextOptions());")]
+    [InlineData("var type = playwright.Chromium;")]
+    [InlineData("browserType\n    .LaunchAsync(options);")]
+    [InlineData("playwright[\"chromium\"].LaunchAsync(new BrowserTypeLaunchOptions());")]
+    [InlineData("browserType?.LaunchAsync(new BrowserTypeLaunchOptions());")]
+    [InlineData("browserType!.LaunchPersistentContextAsync(dir, new BrowserTypeLaunchPersistentContextOptions());")]
+    [InlineData("GetBrowserType().LaunchAsync(new BrowserTypeLaunchOptions());")]
+    [InlineData("var pattern = \"**/recipes/*\"; playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions());")]
+    [InlineData("var url = \"https://example.invalid/path\"; playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions());")]
+    public void FindViolations_UnprotectedLaunch_IsReported_CSharp(string content)
     {
-        var violations = isJavaScript
-            ? ChromiumLaunchScanner.FindJavaScriptViolations(content)
-            : ChromiumLaunchScanner.FindCSharpViolations(content);
+        ChromiumLaunchScanner.FindCSharpViolations(content).Should().NotBeEmpty();
+    }
 
-        violations.Should().NotBeEmpty();
+    /// <summary>
+    /// The scanner reports every documented example of an unprotected JavaScript/TypeScript
+    /// import, including package name variants, template-literal delimiters, a bare side-effect
+    /// import and a line break between <c>from</c> and the package string.
+    /// </summary>
+    /// <param name="content">The JavaScript/TypeScript source snippet to scan.</param>
+    [Theory]
+    [InlineData("const { chromium } = require('playwright');")]
+    [InlineData("import { chromium } from 'playwright';")]
+    [InlineData("const { chromium } = await import('playwright');")]
+    [InlineData("require('playwright-core');")]
+    [InlineData("require('playwright-chromium');")]
+    [InlineData("require('puppeteer-core');")]
+    [InlineData("require('puppeteer');")]
+    [InlineData("require('@playwright/test');")]
+    [InlineData("require(`playwright`);")]
+    [InlineData("import 'playwright';")]
+    [InlineData("import { chromium } from\n  'playwright';")]
+    public void FindViolations_UnprotectedLaunch_IsReported_JavaScript(string content)
+    {
+        ChromiumLaunchScanner.FindJavaScriptViolations(content).Should().NotBeEmpty();
     }
 
     /// <summary>
     /// The scanner does not flag calls through the central launcher, with a namespace prefix,
-    /// across a line break, or mentions inside comments.
+    /// across a line break, mentions inside comments, or unrelated code.
     /// </summary>
-    /// <param name="content">The source snippet to scan.</param>
+    /// <param name="content">The C# source snippet to scan.</param>
     [Theory]
     [InlineData("ChromiumLauncher.LaunchAsync(playwright);")]
     [InlineData("ChromiumLauncher.LaunchPersistentContextAsync(playwright, dir);")]
@@ -146,9 +189,62 @@ public sealed class ChromiumLaunchGuardTests
     [InlineData("ChromiumLauncher\n    .LaunchAsync(playwright);")]
     [InlineData("// playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions());")]
     [InlineData("/* IBrowserType is only referenced here in a comment */")]
-    public void FindViolations_CentralLauncherUsage_IsNotReported(string content)
+    [InlineData("var x = 1 + 2;")]
+    public void FindViolations_CentralLauncherUsage_IsNotReported_CSharp(string content)
     {
         ChromiumLaunchScanner.FindCSharpViolations(content).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// The scanner does not flag the JavaScript launcher's own relative import, mentions inside
+    /// comments, or unrelated code.
+    /// </summary>
+    /// <param name="content">The JavaScript/TypeScript source snippet to scan.</param>
+    [Theory]
+    [InlineData("const { launchChromium } = require('./chromium-launcher');")]
+    [InlineData("// const { chromium } = require('playwright');")]
+    [InlineData("const x = 1;")]
+    public void FindViolations_CentralLauncherUsage_IsNotReported_JavaScript(string content)
+    {
+        ChromiumLaunchScanner.FindJavaScriptViolations(content).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// <see cref="ChromiumLaunchScanner.FindIneffectiveSwitchUsages"/> reports the switch as a
+    /// string-literal argument in both languages, but not when it only appears inside a comment.
+    /// </summary>
+    /// <param name="content">The source snippet to scan.</param>
+    /// <param name="isJavaScript">Whether the snippet is JavaScript instead of C#.</param>
+    /// <param name="expectViolation">Whether a violation is expected.</param>
+    [Theory]
+    [InlineData("internal static readonly IReadOnlyList<string> Args = [\"--disable-custom-jumplist\"];", false, true)]
+    [InlineData("// Rejected: --disable-custom-jumplist has no effect on the builds in use.", false, false)]
+    [InlineData("const ARGS = ['--disable-custom-jumplist'];", true, true)]
+    [InlineData("// Rejected: --disable-custom-jumplist has no effect on the builds in use.", true, false)]
+    public void FindIneffectiveSwitchUsages_ReportsLiteralsButNotComments(string content, bool isJavaScript, bool expectViolation)
+    {
+        var violations = ChromiumLaunchScanner.FindIneffectiveSwitchUsages(content, isJavaScript);
+
+        if (expectViolation)
+        {
+            violations.Should().NotBeEmpty();
+        }
+        else
+        {
+            violations.Should().BeEmpty();
+        }
+    }
+
+    /// <summary>
+    /// An unterminated <c>/*</c> block comment is reported as an error rather than silently
+    /// blanking out the rest of the file.
+    /// </summary>
+    [Fact]
+    public void FindCSharpViolations_UnterminatedBlockComment_Throws()
+    {
+        var act = () => ChromiumLaunchScanner.FindCSharpViolations("playwright.Chromium.LaunchAsync(x); /* never closed");
+
+        act.Should().Throw<InvalidOperationException>();
     }
 
     private static string Describe(string root, string file, ChromiumLaunchViolation violation)
@@ -165,6 +261,9 @@ public sealed class ChromiumLaunchGuardTests
 
     private static bool IsRepositoryPath(string root, string absolutePath, string relativePath)
         => string.Equals(absolutePath, Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)), StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsJavaScriptFile(string file)
+        => JavaScriptExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
 
     private static IEnumerable<string> EnumerateSourceFiles(string root, string[] extensions)
     {
