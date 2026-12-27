@@ -54,8 +54,8 @@ else
                     @{
 
                         var items = occurrences
-                            .Where(o => o.Occurrence.ToLocalTime().Date == d.Date)
-                            .OrderBy(o => o.Occurrence.ToLocalTime().TimeOfDay)
+                            .Where(o => o.Occurrence.Date == d.Date)
+                            .OrderBy(o => o.Occurrence.TimeOfDay)
                             .ToList();
                     }
 
@@ -70,7 +70,7 @@ else
                     {
                         @foreach (var period in periods)
                         {
-                            var perItems = items.Where(it => period.Pred(it.Occurrence.ToLocalTime().TimeOfDay)).ToList();
+                            var perItems = items.Where(it => period.Pred(it.Occurrence.TimeOfDay)).ToList();
 
                             @if (perItems.Any())
                             {
@@ -101,7 +101,7 @@ else
                                                     {
                                                         <div class="text-muted small">@preview.Description</div>
                                                     }
-                                                    <div class="text-muted small mt-1">@it.Occurrence.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
+                                                    <div class="text-muted small mt-1">@it.Occurrence.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
                                                 </div>
                                                 <div class="action-buttons d-flex flex-column gap-1">
                                                     <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
@@ -118,7 +118,7 @@ else
                                             <div class="event-item d-flex justify-content-between align-items-start p-2 mb-2 border rounded">
                                                 <div>
                                                     <div class="fw-semibold">@it.Title</div>
-                                                    <div class="text-muted small">@it.Occurrence.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
+                                                    <div class="text-muted small">@it.Occurrence.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
                                                 </div>
                                                 <div class="action-buttons d-flex flex-column gap-1">
                                                     <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
@@ -188,14 +188,16 @@ else
         occurrences.Clear();
         recipePreviews.Clear();
 
-        var fromLocal = new DateTime(monthStartLocal.Year, monthStartLocal.Month, 1, 0, 0, 0, DateTimeKind.Local);
+        // The server stores and compares the naive local wall-clock value the user entered
+        // (DateTimeKind.Unspecified), not a real UTC instant. Sending these boundaries
+        // through ToUniversalTime() would shift them by the machine's UTC offset and could
+        // exclude events near the start or end of the month from the raw tick comparison.
+        var fromLocal = new DateTime(monthStartLocal.Year, monthStartLocal.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
         var toLocal = fromLocal.AddMonths(1).AddTicks(-1);
-        var fromUtc = fromLocal.ToUniversalTime();
-        var toUtc = toLocal.ToUniversalTime();
 
         try
         {
-            var resp = await Client.Http.GetFromJsonAsync<ApiCalendarResponse>($"api/calendar?from={fromUtc:o}&to={toUtc:o}");
+            var resp = await Client.Http.GetFromJsonAsync<ApiCalendarResponse>($"api/calendar?from={fromLocal:o}&to={toLocal:o}");
             if (resp?.items != null)
             {
                 foreach (var it in resp.items)
@@ -215,7 +217,7 @@ else
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Loading calendar entries from {From} to {To} failed", fromUtc, toUtc);
+            Logger.LogError(ex, "Loading calendar entries from {From} to {To} failed", fromLocal, toLocal);
             loadError = true;
             occurrences.Clear();
         }
@@ -280,8 +282,8 @@ else
             editingEvent = new CalendarEventDto(
                 occ.EventId,
                 occ.RecipeId,
-                occ.Occurrence.ToLocalTime().Date,
-                occ.Occurrence.ToLocalTime().TimeOfDay,
+                occ.Occurrence.Date,
+                occ.Occurrence.TimeOfDay,
                 occ.Portions,
                 occ.Recurrence,
                 occ.RecurrenceDays);
@@ -314,7 +316,7 @@ else
 
     private string GetDaySummary(DateTime day)
     {
-        var count = occurrences.Count(o => o.Occurrence.ToLocalTime().Date == day.Date);
+        var count = occurrences.Count(o => o.Occurrence.Date == day.Date);
         return count == 0 ? "Keine Termine" : $"{count} Termin{(count == 1 ? "" : "e")}";
     }
 
