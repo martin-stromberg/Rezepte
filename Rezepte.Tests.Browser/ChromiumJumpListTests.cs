@@ -96,8 +96,8 @@ public sealed class ChromiumJumpListTests
                 {
                     Console.Error.WriteLine(
                         $"Leaving {cleanupChanges.ReportOnlyFileNames.Count} CustomDestinations file(s) in place " +
-                        "because this run did not create them (either unreadable with an unverifiable origin, " +
-                        "or pre-existing): " +
+                        "because it is not safe to delete them (either new but unreadable, so this run's " +
+                        "ownership cannot be verified, or definitely pre-existing): " +
                         string.Join(", ", cleanupChanges.ReportOnlyFileNames));
                 }
             }

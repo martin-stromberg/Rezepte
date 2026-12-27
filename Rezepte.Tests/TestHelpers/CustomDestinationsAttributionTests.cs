@@ -90,6 +90,7 @@ public sealed class CustomDestinationsAttributionTests
 
         result.ReportOnlyFileNames.Should().ContainSingle().Which.Should().Be("locked.customDestinations-ms");
         result.DeletableFileNames.Should().BeEmpty();
+        result.AllFileNames.Should().ContainSingle().Which.Should().Be("locked.customDestinations-ms");
     }
 
     /// <summary>
@@ -144,6 +145,7 @@ public sealed class CustomDestinationsAttributionTests
 
         result.ReportOnlyFileNames.Should().ContainSingle().Which.Should().Be("other-app.customDestinations-ms");
         result.DeletableFileNames.Should().BeEmpty();
+        result.AllFileNames.Should().ContainSingle().Which.Should().Be("other-app.customDestinations-ms");
     }
 
     /// <summary>
@@ -165,5 +167,6 @@ public sealed class CustomDestinationsAttributionTests
 
         result.ReportOnlyFileNames.Should().ContainSingle().Which.Should().Be("other-app.customDestinations-ms");
         result.DeletableFileNames.Should().BeEmpty();
+        result.AllFileNames.Should().ContainSingle().Which.Should().Be("other-app.customDestinations-ms");
     }
 }

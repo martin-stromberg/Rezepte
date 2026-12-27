@@ -72,8 +72,8 @@ public sealed record CustomDestinationsAttributedChanges(
 public static class CustomDestinationsAttribution
 {
     /// <summary>
-    /// Attributes new <c>CustomDestinations</c> files to the test's profile, split into files that
-    /// are safe to delete and files that must only be reported. A file is never deleted if it
+    /// Attributes new or changed <c>CustomDestinations</c> files to the test's profile, split into
+    /// files that are safe to delete and files that must only be reported. A file is never deleted if it
     /// existed in <paramref name="before"/> in any form, neither in
     /// <see cref="CustomDestinationsSnapshot.Entries"/> nor in
     /// <see cref="CustomDestinationsSnapshot.UnreadableFiles"/> - deletion is reserved for a file
