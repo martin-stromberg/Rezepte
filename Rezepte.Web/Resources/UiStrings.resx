@@ -24,6 +24,7 @@
   <data name="ShowPast" xml:space="preserve"><value>Vergangene anzeigen</value></data>
   <data name="CreateEvent" xml:space="preserve"><value>Termin erstellen</value></data>
   <data name="CalendarLoadFailed" xml:space="preserve"><value>Der Kalender konnte nicht geladen werden.</value></data>
+  <data name="EditEventLoadFailed" xml:space="preserve"><value>Der Termin konnte nicht zum Bearbeiten geladen werden. Bitte versuche es erneut.</value></data>
   <data name="NoRecipesScheduled" xml:space="preserve"><value>Keine Rezepte eingeplant</value></data>
   <data name="ViewRecipe" xml:space="preserve"><value>Rezept ansehen</value></data>
   <data name="Edit" xml:space="preserve"><value>Bearbeiten</value></data>

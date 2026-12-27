@@ -266,6 +266,50 @@ public sealed class CalendarEventDialogTests : IDisposable
         body.Should().Contain($"\"startDate\":\"{userChosenDate:yyyy-MM-dd}T00:00:00\"");
     }
 
+    /// <summary>
+    /// Turning off "Wöchentlich wiederholen" for a later occurrence of a series, without
+    /// otherwise touching the date field, must send the displayed occurrence's date, not the
+    /// series' original start date; before the fix, the date field being "unchanged" always
+    /// sent the series start, even though the event is no longer part of any series, silently
+    /// moving the saved single event away from the occurrence the user was looking at.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_WhenWeeklyToggleIsTurnedOff_ShouldSendTheDisplayedDateNotTheSeriesStartDate()
+    {
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var seriesStartDate = new DateTime(2026, 5, 5);
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(false));
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[1].Change(false)); // Tuesday, pre-selected by InitialEvent
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
+        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
+        var body = await putRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain($"\"startDate\":\"{displayedOccurrence:yyyy-MM-dd}T00:00:00\"",
+            "the occurrence the user was looking at, not the series start, must become the single event's date");
+        body.Should().NotContain($"\"startDate\":\"{seriesStartDate:yyyy-MM-dd}T00:00:00\"");
+        body.Should().Contain("\"recurrence\":0", "RecurrenceType.None must be sent once the toggle is unchecked");
+    }
+
     private IRenderedComponent<CalendarEventDialog> RenderDialog(ApiClientTestFactory factory, string? editingId, CalendarEventDto? initialEvent)
     {
         _context.Services.AddSingleton(factory.Create());

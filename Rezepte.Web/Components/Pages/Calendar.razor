@@ -34,6 +34,11 @@ else if (loadError)
 }
 else
 {
+    @if (!string.IsNullOrWhiteSpace(editError))
+    {
+        <div class="alert alert-danger" role="alert">@editError</div>
+    }
+
     <div class="calendar-root">
         @foreach (var d in monthDays)
         {
@@ -106,7 +111,7 @@ else
                                                     <div class="text-muted small mt-1">@it.Occurrence.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
                                                 </div>
                                                 <div class="action-buttons d-flex flex-column gap-1">
-                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
+                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId, it.Occurrence)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
                                                         <i class="bi bi-pencil"></i>
                                                     </button>
                                                     <button type="button" class="btn btn-outline-danger btn-icon" title="@Localizer["Delete"]" @onclick="() => Delete(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Delete"]">
@@ -123,7 +128,7 @@ else
                                                     <div class="text-muted small">@it.Occurrence.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
                                                 </div>
                                                 <div class="action-buttons d-flex flex-column gap-1">
-                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
+                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId, it.Occurrence)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
                                                         <i class="bi bi-pencil"></i>
                                                     </button>
                                                     <button type="button" class="btn btn-outline-danger btn-icon" title="@Localizer["Delete"]" @onclick="() => Delete(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Delete"]">
@@ -162,6 +167,13 @@ else
     private bool showForm;
     private string? editingid;
     private CalendarEventDto? editingEvent;
+    private string? editError;
+
+    // Bumped by every action that may set showForm/editingid/editingEvent (Edit, ShowCreate,
+    // OnDialogSaved, OnDialogCanceled). An in-flight Edit() request captures the value current
+    // when it started and discards its response if the value has since changed, so a faster
+    // second click (or closing the dialog) can never be overwritten by a slower, stale response.
+    private int editRequestVersion;
 
     private Dictionary<string, RecipePreviewDto> recipePreviews = new();
 
@@ -269,16 +281,23 @@ else
 
     private async Task ShowCreate()
     {
+        editRequestVersion++;
+        editError = null;
         editingid = null;
         editingEvent = null;
         showForm = true;
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task Edit(string eventId)
+    private async Task Edit(string eventId, DateTime occurrence)
     {
-        editingid = eventId;
-        var occ = occurrences.FirstOrDefault(o => o.EventId == eventId);
+        var requestVersion = ++editRequestVersion;
+        editError = null;
+
+        // A recurring series can list several occurrences under the same EventId (one per
+        // expanded weekday); matching on EventId alone would always return the chronologically
+        // first one in the displayed month, regardless of which card the user actually clicked.
+        var occ = occurrences.FirstOrDefault(o => o.EventId == eventId && o.Occurrence == occurrence);
 
         // The occurrence list may hold a later, virtually expanded occurrence of a recurring
         // series; its Occurrence date must only be shown to the user as context, never sent back
@@ -294,8 +313,16 @@ else
             Logger.LogWarning(ex, "Could not load the original calendar event {EventId}", eventId);
         }
 
+        if (requestVersion != editRequestVersion)
+        {
+            // A newer Edit()/ShowCreate() call started while this one was awaiting the
+            // response; applying it now could overwrite data already set for that newer call.
+            return;
+        }
+
         if (original != null)
         {
+            editingid = eventId;
             editingEvent = new CalendarEventDto(
                 eventId,
                 original.recipeId,
@@ -305,9 +332,13 @@ else
                 original.recurrence,
                 original.recurrenceDays,
                 original.startDate.Date);
+            showForm = true;
         }
-        else if (occ != null)
+        else if (occ != null && occ.Recurrence != RecurrenceType.Weekly)
         {
+            // Non-recurring event: there is no series start a wrong date assumption could move,
+            // so it is safe to fall back to the data already shown in the calendar.
+            editingid = eventId;
             editingEvent = new CalendarEventDto(
                 occ.EventId,
                 occ.RecipeId,
@@ -316,12 +347,16 @@ else
                 occ.Portions,
                 occ.Recurrence,
                 occ.RecurrenceDays);
+            showForm = true;
         }
         else
         {
-            editingEvent = null;
+            // Recurring event whose real series data could not be loaded: opening the dialog
+            // here risks resending the displayed occurrence's date as a new series start and
+            // silently dropping every earlier occurrence on save. Refuse to open it instead.
+            editError = Localizer["EditEventLoadFailed"];
         }
-        showForm = true;
+
         await InvokeAsync(StateHasChanged);
     }
 
@@ -353,12 +388,14 @@ else
 
     private async Task OnDialogSaved()
     {
+        editRequestVersion++;
         showForm = false;
         await LoadMonthAsync(currentMonthStart);
     }
 
     private Task OnDialogCanceled()
     {
+        editRequestVersion++;
         showForm = false;
         return Task.CompletedTask;
     }

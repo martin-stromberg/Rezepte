@@ -434,10 +434,14 @@ else
             }
             else
             {
-                // If the user left the date field untouched, keep the series' real StartDate
-                // instead of the clicked occurrence's date shown for context; otherwise, the
-                // user deliberately changed the date, and that becomes the new start date.
-                var startDateToSend = form.StartDate == displayedStartDateAtLoad ? seriesStartDateAtLoad : form.StartDate;
+                // If the user left the date field untouched AND the event is still weekly,
+                // keep the series' real StartDate instead of the clicked occurrence's date
+                // shown for context. If the user turned off "Wöchentlich wiederholen", there is
+                // no series left to preserve, and sending the series start would silently move
+                // the remaining single event away from the occurrence the user was looking at.
+                var startDateToSend = isWeeklyRecurrence && form.StartDate == displayedStartDateAtLoad
+                    ? seriesStartDateAtLoad
+                    : form.StartDate;
                 var dto = new UpdateDto(form.RecipeId, startDateToSend, form.TimeOfDay, form.Portions, form.Recurrence, form.RecurrenceDays);
                 var resp = await Client.Http.PutAsJsonAsync($"api/calendar/{EditingId}", dto);
                 resp.EnsureSuccessStatusCode();
