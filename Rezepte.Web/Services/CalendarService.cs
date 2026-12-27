@@ -192,6 +192,12 @@ namespace Rezepte.Web.Services
                     var start = ev.StartDate.Date > from.Date ? ev.StartDate.Date : from.Date;
                     for (var d = start; d <= to.Date; d = d.AddDays(1))
                     {
+                        if (d == ev.StartDate.Date)
+                        {
+                            // Already handled above as the single occurrence; expanding it again here would duplicate it.
+                            continue;
+                        }
+
                         var weekdayFlag = DayToWeekDays(d.DayOfWeek);
                         if (ev.RecurrenceDays.HasFlag(weekdayFlag))
                         {

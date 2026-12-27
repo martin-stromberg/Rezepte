@@ -344,9 +344,8 @@ public class CalendarServiceTests
         var occurrences = (await sut.GetOccurrencesAsync(UserA, start, start.AddDays(10), CancellationToken.None)).ToList();
 
         occurrences.Select(o => o.Occurrence).Should().BeInAscendingOrder();
-        // The start date is emitted as base occurrence and again as weekly hit, followed by every matching weekday.
+        // The start date must appear exactly once, even though its weekday also matches the recurrence.
         occurrences.Select(o => o.Occurrence.Date).Should().Equal(
-            new DateTime(2025, 5, 5),
             new DateTime(2025, 5, 5),
             new DateTime(2025, 5, 7),
             new DateTime(2025, 5, 12),
