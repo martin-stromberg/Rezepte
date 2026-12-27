@@ -389,6 +389,17 @@ Eine Querschnittsliste entfällt, weil `inventory/querschnitt.md` nicht existier
 - Je vorbestehendem Testfehler: nachgewiesene Ursache, Behebung und Testläufe vorher und nachher
 - Entscheidung zu `PluginIntegrityAppFixture` und `ImportPhotoAppFixture` (Ausschluss 7)
 - Bekannte Grenzen des Guard-Tests
+- **Brechende Änderung:** Die Erweiterung von `UpdateCalendarEventDto`/`ICalendarService.UpdateEventAsync` um `RecipeId` (Scope-Erweiterung 5) ändert den bestehenden Vertrag von `PUT api/calendar/{id}`: Ruft ein externer Client diesen Endpunkt auf, ohne `recipeId` mitzusenden, wird die bisherige Rezept-Zuordnung jetzt gelöscht statt unverändert gelassen (vorher wurde `RecipeId` beim Update serverseitig gar nicht angefasst). Muss in den Release Notes stehen.
+
+## Nachträgliche Scope-Erweiterungen (siehe `requirement.md`, Abschnitt „Nachträgliche Scope-Entscheidungen")
+
+Die ursprüngliche Planung oben (Schritte 1–14) deckt nur die Jumplist-Vermeidung selbst ab. Im Verlauf der Bearbeitung hat der Anwender den Scope mehrfach erweitert; Details und Begründungen stehen in `requirement.md`, hier nur die Kurzfassung je Erweiterung:
+
+- **Zweite Erweiterung:** `DemoDataSeeder.SeedCalendarAsync`/das Screenshot-Skript scheiterten am Kalender-Schritt, wenn der fünfte gesäte Termin in den Folgemonat fiel. Behoben, damit das Skript unabhängig vom aktuellen Datum durchläuft.
+- **Dritte Erweiterung:** Roher „:t"-Text hinter jeder Uhrzeit in der Kalenderansicht (fehlerhafter Format-String). Behoben über `ToString("t", CultureInfo.CurrentCulture)`.
+- **Vierte Erweiterung:** `Calendar.razor` wandte zusätzlich `.ToLocalTime()` auf den bereits lokalen `Occurrence`-Wert an und verschob dadurch Anzeige und Monatsgrenzen um die Zeitzonendifferenz. Behoben durch Entfernen der redundanten Konvertierung.
+- **Fünfte Erweiterung:** Mehrere vorbestehende, außerhalb des bisherigen Diffs liegende Fehler in `CalendarEventDialog.razor` (Rezept-Zuordnung speicherte nicht, „Wöchentlich" erzeugte keine Serie, unlokalisierte Wochentagsnamen, Tageszeit-Label nicht klickbar) sowie dasselbe `.ToLocalTime()`-Muster in `ScheduledRecipes.razor`. Die Fertigstellung dieser Erweiterung deckte zwei weitere Logikfehler auf (Serienstart doppelt in `CalendarService.GetOccurrencesAsync`, Bearbeiten eines Serientermins verschob den Serienbeginn in `Calendar.razor`) sowie zwei umgebungsabhängige Testfehler (kulturabhängige Assertion, monatsendabhängiger Test) und fehlende Validierung/Klick-Verknüpfung im Dialog. Alle in dieser Bearbeitung behoben; siehe Commit-Historie. Das Löschen eines einzelnen Serientermins bleibt ohne echte Einzelvorkommen-Unterstützung (nur Warnhinweis vor dem Löschen der gesamten Serie); die Vollfunktion ist als Issue [#291](https://github.com/martin-stromberg/Rezepte/issues/291) erfasst und nicht Teil dieses Scopes.
+- **Sechste Erweiterung:** `DateTime.UtcNow` statt lokaler Zeit zur Bestimmung des „heutigen Tages" an vier Stellen (`Calendar.razor`, `ScheduledRecipes.razor`, `CalendarEventDialog.razor`, `CalendarController.cs`). Behoben durch `DateTime.Now`/`.Today`, konsistent mit der bestehenden Architektur dieser Anwendung (Server und Client teilen sich dieselbe naive lokale Wand-Uhrzeit ohne echte UTC-Semantik, siehe Kommentar in `Calendar.razor`'s `LoadMonthAsync`).
 
 ## Tests
 
