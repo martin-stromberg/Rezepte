@@ -311,6 +311,17 @@ else
     // existing series' start (and silently drop its earlier occurrences), which needs a warning.
     private bool wasWeeklyAtLoad;
 
+    // Guards OnParametersSetAsync against re-initializing the form when the parent re-renders
+    // without actually changing which event this dialog edits (e.g. after a click handler that
+    // discarded a stale response via Calendar's editRequestVersion still triggers a render that
+    // cascades the same InitialEvent instance back down); without this, the user's in-progress
+    // edits would be silently wiped out. Bumped on every genuine (re-)initialization and checked
+    // after awaiting the recipe preview, so a slower, now-stale preview load for a previously
+    // edited event cannot overwrite data already shown for a newer one.
+    private bool formInitialized;
+    private Rezepte.Web.Models.CalendarEventDto? loadedInitialEvent;
+    private int dialogParamsVersion;
+
     // DTOs / local types
     private record RecipeSearchResultDto(string Id, string Title, string? Snippet, string? PrimaryImageUrl, int? DefaultPortions);
     private record RecipeSideDishDto(string Id, string Title, string? Description, string? ImageUrl, int Portions);
@@ -325,6 +336,17 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (formInitialized && ReferenceEquals(InitialEvent, loadedInitialEvent))
+        {
+            // The parent re-rendered without actually changing which event this dialog edits;
+            // re-initializing the form here would silently wipe out the user's edits so far.
+            return;
+        }
+
+        formInitialized = true;
+        loadedInitialEvent = InitialEvent;
+        var requestVersion = ++dialogParamsVersion;
+
         // Wenn InitialEvent gesetzt ist -> lade Werte in Form
         if (InitialEvent != null)
         {
@@ -355,6 +377,15 @@ else
                 try
                 {
                     var dto = await Client.Http.GetFromJsonAsync<RecipePreviewDto>($"api/recipes/{form.RecipeId}");
+
+                    if (requestVersion != dialogParamsVersion)
+                    {
+                        // A newer OnParametersSetAsync call (for a different event) started while
+                        // this request was in flight; applying its result now could overwrite
+                        // data already shown for that newer call.
+                        return;
+                    }
+
                     if (dto != null)
                     {
                         selectedRecipeTitle = dto.Title;

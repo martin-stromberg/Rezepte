@@ -381,6 +381,76 @@ public sealed class CalendarEventDialogTests : IDisposable
         body.Should().Contain("\"recurrence\":0", "RecurrenceType.None must be sent once the toggle is unchecked");
     }
 
+    /// <summary>
+    /// A parameter re-render with the exact same <c>InitialEvent</c> instance (as happens when
+    /// the parent re-renders after a click handler that discarded a stale response, without
+    /// actually changing which event this dialog edits) must not reset form fields the user has
+    /// already edited; before the fix, <c>OnParametersSetAsync</c> unconditionally re-applied
+    /// <c>InitialEvent</c> to the form on every call.
+    /// </summary>
+    [Fact]
+    public async Task OnParametersSet_CalledAgainWithTheSameInitialEvent_ShouldNotResetUserEdits()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var initialEvent = new CalendarEventDto("event-1", null, DateTime.Today, new TimeSpan(18, 0, 0), 1, RecurrenceType.None, WeekDays.None);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=number]"));
+
+        await cut.InvokeAsync(() => cut.Find("input[type=number]").Change("7"));
+
+        await cut.InvokeAsync(() => cut.Render(parameters => parameters
+            .Add(p => p.Modal, true)
+            .Add(p => p.EditingId, "event-1")
+            .Add(p => p.InitialEvent, initialEvent)));
+
+        cut.Find("input[type=number]").GetAttribute("value").Should().Be("7",
+            "a parameter re-render with the unchanged InitialEvent must not wipe out the user's edit");
+    }
+
+    /// <summary>
+    /// A slow recipe-preview response for an event that is no longer shown (because a different
+    /// event was opened in the same dialog instance before that response arrived) must not
+    /// overwrite the preview already shown for the newer event; before the fix, nothing checked
+    /// whether the dialog's parameters had since moved on.
+    /// </summary>
+    [Fact]
+    public async Task OnParametersSet_WhenInitialEventChangesWhileThePreviousPreviewIsStillLoading_ShouldKeepTheNewerPreview()
+    {
+        var releaseRecipeAPreview = new TaskCompletionSource();
+        var factory = new ApiClientTestFactory(async request =>
+        {
+            if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath == "/api/recipes/recipe-a")
+            {
+                await releaseRecipeAPreview.Task;
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, """{"id":"recipe-a","title":"Rezept A","description":null,"imageUrl":null}""");
+            }
+
+            if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath == "/api/recipes/recipe-b")
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, """{"id":"recipe-b","title":"Rezept B","description":null,"imageUrl":null}""");
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var eventA = new CalendarEventDto("event-a", "recipe-a", DateTime.Today, new TimeSpan(18, 0, 0), 1, RecurrenceType.None, WeekDays.None);
+        var eventB = new CalendarEventDto("event-b", "recipe-b", DateTime.Today.AddDays(1), new TimeSpan(18, 0, 0), 1, RecurrenceType.None, WeekDays.None);
+
+        var cut = RenderDialog(factory, editingId: "event-a", initialEvent: eventA);
+
+        await cut.InvokeAsync(() => cut.Render(parameters => parameters
+            .Add(p => p.Modal, true)
+            .Add(p => p.EditingId, "event-b")
+            .Add(p => p.InitialEvent, eventB)));
+
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Rezept B"));
+
+        releaseRecipeAPreview.SetResult();
+        await Task.Delay(200);
+
+        cut.Markup.Should().Contain("Rezept B", "event B's preview must still be shown");
+        cut.Markup.Should().NotContain("Rezept A", "event A's stale, late preview must not overwrite event B's already-shown preview");
+    }
+
     private IRenderedComponent<CalendarEventDialog> RenderDialog(ApiClientTestFactory factory, string? editingId, CalendarEventDto? initialEvent)
     {
         _context.Services.AddSingleton(factory.Create());
