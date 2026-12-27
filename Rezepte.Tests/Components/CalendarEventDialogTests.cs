@@ -112,7 +112,10 @@ public sealed class CalendarEventDialogTests : IDisposable
         await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(true));
         await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
 
-        cut.Find(".alert-danger").TextContent.Should().NotBeNullOrWhiteSpace();
+        // The exact, hardcoded message, not just "some error" and not a lookup of the same
+        // resx key the component itself uses: either of those would not catch the code
+        // assigning the wrong (but still existing) message to this branch.
+        cut.Find(".alert-danger").TextContent.Should().Be("Bitte mindestens einen Wochentag auswählen, wenn „Wöchentlich wiederholen\" aktiviert ist.");
         factory.Requests.Should().BeEmpty("no request may be sent while the form is in an invalid state");
     }
 
@@ -130,7 +133,10 @@ public sealed class CalendarEventDialogTests : IDisposable
         await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[0].Change(true)); // Monday, the first WeekDays flag
         await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
 
-        cut.Find(".alert-danger").TextContent.Should().NotBeNullOrWhiteSpace();
+        // The exact, hardcoded message, not just "some error" and not a lookup of the same
+        // resx key the component itself uses: either of those would not catch the code
+        // assigning the wrong (but still existing) message to this branch.
+        cut.Find(".alert-danger").TextContent.Should().Be("Bitte „Wöchentlich wiederholen\" aktivieren, um die ausgewählten Wochentage zu übernehmen.");
         factory.Requests.Should().BeEmpty("no request may be sent while the form is in an invalid state");
     }
 
