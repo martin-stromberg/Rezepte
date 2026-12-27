@@ -32,6 +32,32 @@ pwsh (Get-ChildItem Rezepte.Tests.Browser/bin/Release -Recurse -Filter playwrigh
 dotnet test Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj -c Release --no-build
 ```
 
+## Chromium-Launch-Standard (Jumplist-Vermeidung)
+
+Jeder automatisierte Chromium-Start läuft über einen zentralen Launcher: `ChromiumLauncher` (`Rezepte.Tests.Browser/Infrastructure/ChromiumLauncher.cs`) für .NET, `chromium-launcher.js` (`scripts/screenshots/chromium-launcher.js`) für JavaScript. Beide setzen denselben Schalter, `--test-type`. Direkte Zugriffe auf `IPlaywright.Chromium`/`IBrowserType` bzw. direkte Imports von `playwright` außerhalb dieser beiden Dateien verhindert `ChromiumLaunchGuardTests` (`Rezepte.Tests/Deployment/ChromiumLaunchGuardTests.cs`); **neue Tests und Skripte müssen die zentralen Launcher verwenden**, sonst schlägt die blockierende Lane fehl.
+
+Ohne diesen Schalter schreibt ein mit einem persistenten, nicht-privaten Profil gestarteter Chromium unter Windows eine Sprunglisten-Datei nach `%AppData%\Microsoft\Windows\Recent\CustomDestinations`. Für die eingesetzten Revisionen gilt:
+
+- **Revision 1255** (`Microsoft.Playwright` 1.65.2, .NET-Browsertests): Laufzeit-verifiziert — ein voller Chromium mit persistentem Profil schrieb ohne Schalter zuverlässig eine neue, dem Profil zuordenbare Datei (3/3 Läufe), mit `--disable-custom-jumplist` weiterhin (1/1, bestätigt die Wirkungslosigkeit dieses Schalters), mit `--test-type` zuverlässig keine (3/3). Das Default-Headless-Shell-Profil und ein nicht-persistenter (privater) Kontext schrieben auch ohne Schalter keine Datei.
+- **Revision 1234** (npm `playwright` 1.62.0, Screenshot-Skript): Auf der zur Verifikation genutzten Maschine ließ sich in keiner Variante (mit oder ohne Schalter) überhaupt eine Sprunglisten-Datei erzeugen. Die Wirksamkeit stützt sich hier ausschließlich auf den Chromium-Quelltext: `JumpListUpdater::IsEnabled()` liefert `false`, sobald `switches::kTestType` gesetzt ist (für beide eingesetzten Chromium-Tags).
+
+`--disable-custom-jumplist` wird deshalb nirgends gesetzt (`ChromiumLaunchGuardTests` erzwingt das); der Schalter existiert im aktuellen Chromium-Quelltext nicht mehr und ist in beiden eingesetzten Revisionen nachweislich wirkungslos.
+
+Geprüfte Nebenwirkungen von `--test-type`: keine Änderung von `navigator.webdriver`, User-Agent oder Browser-Version; dokumentierte Effekte (u. a. übersprungene `StartPageService`-/Chromecast-Initialisierung, deaktivierte Hintergrundseiten-Erweiterungen, entspannte Shutdown-Prüfungen) berühren keine Sicherheits-, Sandbox- oder CSP/Cookie-relevanten Prüfungen. `ChromiumJumpListTests` (Kategorie `OsInterface`, siehe [Umgebungssensitive Tests](help/os-interface-tests.md)) ist der Regressionstest dafür; er sollte nach jedem Playwright-Update unter Windows erneut laufen, weil ein neuer Chromium-Build die Wirkung ändern kann.
+
+### Test-Plugins und gemeinsame Ausgabeordner
+
+**Neue Tests dürfen keine Plugin-Verzeichnisse oder -Dateien in gemeinsam genutzte Ausgabeordner schreiben** — weder in `AppContext.BaseDirectory/plugins` eines Testprojekts noch in das gemeinsame Publish-Verzeichnis (`Rezepte.Web/bin/<Configuration>/<Tfm>/publish/plugins`). Unter Windows bleiben dort geladene Plugin-DLLs gesperrt, sodass Aufräumversuche scheitern und Reste nachfolgende Läufe beeinflussen können (siehe `PluginManager`, das für dieses Problem einen injizierbaren Parameter für das Anwendungsverzeichnis erhalten hat, und `PluginWorkspaceAppFixture`, die aus einer eigenen temporären Kopie des Publish-Verzeichnisses startet). Neue Tests verwenden stattdessen ein eigenes temporäres Verzeichnis.
+
+Bestehende Ausnahme: `PluginIntegrityAppFixture` sowie `ImportPhotoAppFixture` (und die davon abgeleitete `PathBaseImportAppFixture`) schreiben weiterhin in das gemeinsame Publish-Verzeichnis. Das ist eine bewusste, vom Anwender bestätigte Scope-Entscheidung (Issue #287) und kein Zielzustand.
+
+Alte Reste im Test-Output lassen sich bei Bedarf manuell entfernen, sobald kein Testlauf aktiv ist (Windows kann Verzeichnisse mit noch geladenen DLLs nicht löschen):
+
+```powershell
+Remove-Item -Recurse -Force Rezepte.Tests/bin/Release/net11.0/plugins
+Remove-Item -Recurse -Force Rezepte.Web/bin/Release/net11.0/publish/plugins/Rezepte.E2E.*
+```
+
 ## NuGet-Sicherheitscheck
 
 Vor Pull Requests mit Paketänderungen sollte der vollständige transitive NuGet-Sicherheitscheck ausgeführt werden:
