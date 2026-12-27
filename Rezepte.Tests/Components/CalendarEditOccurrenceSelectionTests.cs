@@ -167,6 +167,53 @@ public sealed class CalendarEditOccurrenceSelectionTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Editing a later occurrence of a weekly series and saving it unchanged must keep the
+    /// series' real start: Calendar passes that occurrence's real <c>SeriesStartDate</c> to the
+    /// dialog so an untouched date is sent back as the series' original start, not the clicked
+    /// occurrence's date. This exercises the real API end-to-end (not a mocked response), so it
+    /// fails if that wiring is reverted even though no mocked test would notice.
+    /// </summary>
+    [Fact]
+    public async Task Edit_OfLaterOccurrence_WhenSavedUnchanged_ShouldKeepTheEarlierOccurrenceAtTheRealSeriesStart()
+    {
+        var today = DateTime.Today;
+        var client = CreateAuthenticatedClient();
+        await CreateEventAsync(client, today, WeekDayFlagOf(today.DayOfWeek));
+
+        var cut = RenderCalendar(client);
+        cut.WaitForAssertion(() => cut.Markup.Should().NotContain("lade…"), TimeSpan.FromSeconds(10));
+
+        await cut.InvokeAsync(() => cut.FindAll("button.btn-outline-secondary.btn-sm")[1].Click());
+        cut.WaitForAssertion(() => cut.Markup.Should().NotContain("lade…"), TimeSpan.FromSeconds(10));
+        cut.WaitForAssertion(() => cut.FindAll(".action-buttons .btn-outline-secondary").Should().NotBeEmpty(
+            "the weekly series must still have an occurrence in the next month"), TimeSpan.FromSeconds(10));
+
+        await cut.InvokeAsync(() => cut.FindAll(".action-buttons .btn-outline-secondary")[0].Click());
+
+        cut.WaitForAssertion(() => cut.Find(".calendar-dialog-container input[type=date]"), TimeSpan.FromSeconds(10));
+        await cut.InvokeAsync(() => cut.Find(".calendar-dialog-container button.btn-primary").Click());
+        cut.WaitForAssertion(() => cut.FindAll(".calendar-dialog-container").Should().BeEmpty(), TimeSpan.FromSeconds(10));
+
+        var response = await client.GetAsync($"api/calendar?from={today:yyyy-MM-dd}&to={today.AddDays(1):yyyy-MM-dd}");
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"recurrenceDays\"",
+            "the original series-start occurrence must still exist after saving a later occurrence unchanged");
+    }
+
+    private static WeekDays WeekDayFlagOf(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => WeekDays.Monday,
+        DayOfWeek.Tuesday => WeekDays.Tuesday,
+        DayOfWeek.Wednesday => WeekDays.Wednesday,
+        DayOfWeek.Thursday => WeekDays.Thursday,
+        DayOfWeek.Friday => WeekDays.Friday,
+        DayOfWeek.Saturday => WeekDays.Saturday,
+        DayOfWeek.Sunday => WeekDays.Sunday,
+        _ => throw new ArgumentOutOfRangeException(nameof(day))
+    };
+
+    /// <summary>
     /// If <c>GET api/calendar/{id}</c> fails for a non-recurring event, there is no series start
     /// that a wrong date assumption could move, so <c>Edit</c> must still fall back to the
     /// already-displayed occurrence data and open the dialog, as it did before the hardening.
