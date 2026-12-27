@@ -209,10 +209,11 @@
         }
     }
 
-    private static string GetDayLabel(DateTime scheduledUtc)
+    private static string GetDayLabel(DateTime scheduled)
     {
-        // compare on local dates
-        var scheduledLocalDate = scheduledUtc.ToLocalTime().Date;
+        // The occurrence is already the naive local wall-clock value the user entered
+        // (see CalendarService.GetOccurrencesAsync); it must not be converted again.
+        var scheduledLocalDate = scheduled.Date;
         var today = DateTime.Now.Date;
         if (scheduledLocalDate == today) return "Heute";
         if (scheduledLocalDate == today.AddDays(1)) return "Morgen";
