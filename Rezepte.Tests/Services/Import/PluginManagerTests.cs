@@ -65,29 +65,21 @@ public sealed class PluginManagerTests
     public async Task InitializeAsync_ShouldDiscoverExternalPluginFromApplicationBaseDirectory()
     {
         using var workspace = PluginWorkspace.CreateWithoutPluginRoot();
-        var applicationDirectory = Path.Combine(Path.GetTempPath(), "rezepte-plugin-app-dir-tests", Guid.NewGuid().ToString("N"));
         var pluginFolder = Directory.CreateDirectory(Path.Combine(
-            applicationDirectory,
+            workspace.ApplicationDirectory,
             "plugins",
             $"Rezepte.Tests.PluginFixture.{Guid.NewGuid():N}")).FullName;
 
-        try
-        {
-            workspace.CopyFixturePlugin(pluginFolder);
-            await using var scope = CreateServices(workspace.ContentRoot, out var sut, applicationDirectory: applicationDirectory).CreateAsyncScope();
+        workspace.CopyFixturePlugin(pluginFolder);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, applicationDirectory: workspace.ApplicationDirectory).CreateAsyncScope();
 
-            await sut.InitializeAsync();
+        await sut.InitializeAsync();
 
-            var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
-            var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
-            plugin.Should().NotBeNull();
-            plugin!.Status.Should().Be(PluginStatus.Loaded);
-            plugin.Error.Should().BeNull();
-        }
-        finally
-        {
-            TempDirectoryCleanup.DeleteBestEffort(applicationDirectory);
-        }
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
+        plugin.Should().NotBeNull();
+        plugin!.Status.Should().Be(PluginStatus.Loaded);
+        plugin.Error.Should().BeNull();
     }
 
     /// <summary>
@@ -951,32 +943,24 @@ public sealed class PluginManagerTests
     public async Task InitializeAsync_ShouldIgnoreDotDirectory_InApplicationBaseDirectoryRoot()
     {
         using var workspace = PluginWorkspace.CreateWithoutPluginRoot();
-        var applicationDirectory = Path.Combine(Path.GetTempPath(), "rezepte-plugin-app-dir-tests", Guid.NewGuid().ToString("N"));
         var hiddenDirectory = Directory.CreateDirectory(Path.Combine(
-            applicationDirectory,
+            workspace.ApplicationDirectory,
             "plugins",
             $".hidden-{Guid.NewGuid():N}")).FullName;
 
-        try
-        {
-            workspace.CopyFixturePlugin(hiddenDirectory);
-            await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce, applicationDirectory).CreateAsyncScope();
+        workspace.CopyFixturePlugin(hiddenDirectory);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce, workspace.ApplicationDirectory).CreateAsyncScope();
 
-            await sut.InitializeAsync();
+        await sut.InitializeAsync();
 
-            var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
-            var entries = await db.PluginSettings
-                .AsNoTracking()
-                .Select(p => p.PluginId)
-                .ToListAsync();
-            entries.Should().NotContain(id => id.Contains(Path.GetFileName(hiddenDirectory), StringComparison.Ordinal)
-                || id.Contains("external-test-plugin", StringComparison.Ordinal),
-                "dot-prefixed directories are excluded in every plugin root, managed or not");
-        }
-        finally
-        {
-            TempDirectoryCleanup.DeleteBestEffort(applicationDirectory);
-        }
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var entries = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+        entries.Should().NotContain(id => id.Contains(Path.GetFileName(hiddenDirectory), StringComparison.Ordinal)
+            || id.Contains("external-test-plugin", StringComparison.Ordinal),
+            "dot-prefixed directories are excluded in every plugin root, managed or not");
     }
 
     /// <summary>
@@ -1161,8 +1145,20 @@ public sealed class PluginManagerTests
             PluginRoot = Directory.CreateDirectory(Path.Combine(contentRoot, "plugins")).FullName;
         }
 
+        private string? _applicationDirectory;
+
         public string ContentRoot { get; }
         public string PluginRoot { get; }
+
+        /// <summary>
+        /// Gets a fresh, unique application base directory below the system temp directory,
+        /// distinct from <see cref="ContentRoot"/>. Created lazily on first access and removed
+        /// again by <see cref="Dispose"/>, so tests that need their own application directory
+        /// (as opposed to the managed content root) do not each repeat the same temp-directory
+        /// setup and teardown.
+        /// </summary>
+        public string ApplicationDirectory =>
+            _applicationDirectory ??= Path.Combine(Path.GetTempPath(), "rezepte-plugin-app-dir-tests", Guid.NewGuid().ToString("N"));
         public static IReadOnlyList<string> ExternalOnlinePluginProjects { get; } =
         [
             "Rezepte.Import.Plugins.Chefkoch",
@@ -1209,6 +1205,10 @@ public sealed class PluginManagerTests
         public void Dispose()
         {
             TempDirectoryCleanup.DeleteBestEffort(ContentRoot);
+            if (_applicationDirectory is not null)
+            {
+                TempDirectoryCleanup.DeleteBestEffort(_applicationDirectory);
+            }
         }
 
         public void CopyOutputAssembly(string fileName, string targetDirectory)

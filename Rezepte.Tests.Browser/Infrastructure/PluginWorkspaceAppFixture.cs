@@ -47,6 +47,13 @@ public sealed class PluginWorkspaceAppFixture : RezepteAppFixture
     internal string? SharedPublishDirectory { get; private set; }
 
     /// <summary>
+    /// Gets this fixture's own temporary application directory the process was actually started
+    /// from, or <see langword="null"/> before initialization. Exposed so tests can assert it is
+    /// distinct from <see cref="SharedPublishDirectory"/>.
+    /// </summary>
+    internal string? OwnApplicationDirectory => _ownApplicationDirectory;
+
+    /// <summary>
     /// Starts the application from its own temporary copy of the publish directory, with only
     /// the shipped <c>Rezepte.Import.Plugins.*</c> plugin directories carried over. This keeps
     /// the shared publish directory's <c>plugins</c> state — including test plugins and
@@ -56,7 +63,7 @@ public sealed class PluginWorkspaceAppFixture : RezepteAppFixture
     /// </summary>
     /// <param name="publishDirectory">The resolved publish directory.</param>
     /// <returns>The temporary directory the application process is started from.</returns>
-    protected override string ResolveStartDirectory(string publishDirectory)
+    protected override string PrepareApplicationDirectory(string publishDirectory)
     {
         SharedPublishDirectory = publishDirectory;
         _ownApplicationDirectory = Directory.CreateTempSubdirectory("rezepte-plugin-workspace-app-").FullName;
