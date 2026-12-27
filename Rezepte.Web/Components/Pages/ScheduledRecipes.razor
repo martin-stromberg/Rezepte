@@ -97,7 +97,7 @@
 
         try
         {
-            var from = DateTime.UtcNow.Date;
+            var from = DateTime.Now.Date;
             var to = from.AddDays(3); // exclusive end -> includes today + 2 days
             var url = $"api/calendar?from={Uri.EscapeDataString(from.ToString("o"))}&to={Uri.EscapeDataString(to.ToString("o"))}";
             var res = await Api.Http.GetAsync(url);

@@ -35,8 +35,8 @@ namespace Rezepte.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> Get([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
         {
-            var f = from ?? DateTime.UtcNow.Date.AddDays(-7);
-            var t = to ?? DateTime.UtcNow.Date.AddDays(30);
+            var f = from ?? DateTime.Now.Date.AddDays(-7);
+            var t = to ?? DateTime.Now.Date.AddDays(30);
             var occ = await _calendar.GetOccurrencesAsync(CurrentUserId, f, t, ct);
             var result = occ.Select(o => new
             {

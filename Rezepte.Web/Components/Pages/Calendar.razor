@@ -165,9 +165,9 @@ else
 
     private Dictionary<string, RecipePreviewDto> recipePreviews = new();
 
-    private DateTime currentMonthStart = DateTime.UtcNow.Date.AddDays(-(DateTime.UtcNow.Day - 1)).ToLocalTime();
+    private DateTime currentMonthStart = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
     private List<DateTime> monthDays = new();
-    private DateTime today = DateTime.UtcNow.Date;
+    private DateTime today = DateTime.Now.Date;
     private bool showPastDays = false;
 
     private readonly (Func<TimeSpan, bool> Pred, string Label)[] periods = new[]

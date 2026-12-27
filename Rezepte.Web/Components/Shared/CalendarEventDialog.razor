@@ -653,7 +653,7 @@ else
     private class FormModel
     {
         public string? RecipeId { get; set; }
-        public DateTime StartDate { get; set; } = DateTime.UtcNow.Date;
+        public DateTime StartDate { get; set; } = DateTime.Now.Date;
         public TimeSpan TimeOfDay { get; set; } = new TimeSpan(8,0,0);
         public AppointmentPeriod Period { get; set; } = AppointmentPeriod.Morning;
         public int Portions { get; set; } = 1;
