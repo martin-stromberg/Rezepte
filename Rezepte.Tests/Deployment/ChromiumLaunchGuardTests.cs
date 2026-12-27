@@ -40,12 +40,8 @@ public sealed class ChromiumLaunchGuardTests
     private static readonly Regex JavaScriptArgsArrayPattern = new(
         @"ARGS\s*=\s*\[(?<items>[^\]]*)\]", RegexOptions.Compiled);
     private static readonly Regex StringLiteralPattern = new(@"[""'](?<value>[^""']*)[""']", RegexOptions.Compiled);
-    private static readonly Regex DotNetLaunchCallPattern = new(
-        @"\.Chromium\.Launch(?:PersistentContext)?Async\s*\(", RegexOptions.Compiled);
     private static readonly Regex DotNetArgsPassPattern = new(
         @"Args\s*=\s*Args\.ToList\(\)", RegexOptions.Compiled);
-    private static readonly Regex JavaScriptLaunchCallPattern = new(
-        @"chromium\.launch(?:PersistentContext)?\s*\(", RegexOptions.Compiled);
     private static readonly Regex JavaScriptArgsPassPattern = new(
         @"args\s*:\s*ARGS\b", RegexOptions.Compiled);
 
@@ -81,6 +77,9 @@ public sealed class ChromiumLaunchGuardTests
     /// Both central launchers contain the verified switch, use the same argument list, and pass
     /// it at every Chromium start they make (R4): the number of Chromium start calls must equal
     /// the number of places the central argument list is actually passed to one, in both stacks.
+    /// The call count comes from <see cref="ChromiumLaunchScanner.CountLaunchCalls"/>, which stays
+    /// accurate even across a line break or a local-variable receiver, unlike a literal
+    /// <c>.Chromium.LaunchAsync</c>/<c>chromium.launch</c> text match (issue #287 review finding 3).
     /// </summary>
     [Fact]
     public void CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks()
@@ -94,8 +93,8 @@ public sealed class ChromiumLaunchGuardTests
         var dotNetArgs = ExtractStringArray(DotNetArgsArrayPattern, dotNetContent);
         var jsArgs = ExtractStringArray(JavaScriptArgsArrayPattern, jsContent);
 
-        var dotNetLaunchCallCount = DotNetLaunchCallPattern.Matches(dotNetContent).Count;
-        var jsLaunchCallCount = JavaScriptLaunchCallPattern.Matches(jsContent).Count;
+        var dotNetLaunchCallCount = ChromiumLaunchScanner.CountLaunchCalls(dotNetContent, isJavaScript: false);
+        var jsLaunchCallCount = ChromiumLaunchScanner.CountLaunchCalls(jsContent, isJavaScript: true);
         dotNetLaunchCallCount.Should().BeGreaterThan(0, "the .NET launcher must actually start Chromium");
         jsLaunchCallCount.Should().BeGreaterThan(0, "the JavaScript launcher must actually start Chromium");
 
@@ -107,6 +106,47 @@ public sealed class ChromiumLaunchGuardTests
         dotNetArgs.Should().Contain(VerifiedSwitch);
         jsArgs.Should().Contain(VerifiedSwitch);
         dotNetArgs.Should().Equal(jsArgs, "both stacks must use the exact same argument list");
+    }
+
+    /// <summary>
+    /// <see cref="ChromiumLaunchScanner.CountLaunchCalls"/> counts a C# Chromium start call
+    /// whether the receiver and the call are on one line, the dot is on the next line after the
+    /// receiver, or the receiver is held in a local variable — the three shapes a third launch
+    /// method added to <c>ChromiumLauncher.cs</c> could use without the previous, line-bound
+    /// pattern noticing it had no argument list passed to it (issue #287 review finding 3).
+    /// </summary>
+    /// <param name="content">The C# source snippet to scan.</param>
+    [Theory]
+    [InlineData("return p.Chromium.LaunchAsync(options);")]
+    [InlineData("return p.Chromium\n    .LaunchAsync(options);")]
+    [InlineData("var t = p.Chromium; return t.LaunchAsync(options);")]
+    public void CountLaunchCalls_DotNetReceiverShapes_AreAllCountedOnce(string content)
+    {
+        ChromiumLaunchScanner.CountLaunchCalls(content, isJavaScript: false).Should().Be(1);
+    }
+
+    /// <summary>
+    /// The JavaScript counterpart of <see cref="CountLaunchCalls_DotNetReceiverShapes_AreAllCountedOnce"/>.
+    /// </summary>
+    /// <param name="content">The JavaScript source snippet to scan.</param>
+    [Theory]
+    [InlineData("return chromium.launch(options);")]
+    [InlineData("return chromium\n  .launch(options);")]
+    [InlineData("const c = chromium; return c.launch(options);")]
+    public void CountLaunchCalls_JavaScriptReceiverShapes_AreAllCountedOnce(string content)
+    {
+        ChromiumLaunchScanner.CountLaunchCalls(content, isJavaScript: true).Should().Be(1);
+    }
+
+    /// <summary>
+    /// A launch call mentioned only inside a comment is not counted, unlike the previous raw-text
+    /// match used by <c>CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks</c>
+    /// (issue #287 review finding 3).
+    /// </summary>
+    [Fact]
+    public void CountLaunchCalls_MentionInComment_IsNotCounted()
+    {
+        ChromiumLaunchScanner.CountLaunchCalls("// p.Chromium.LaunchAsync(options);", isJavaScript: false).Should().Be(0);
     }
 
     /// <summary>
@@ -143,15 +183,35 @@ public sealed class ChromiumLaunchGuardTests
     [InlineData("IBrowserType browserType = playwright.Chromium; browserType.LaunchPersistentContextAsync(dir, new BrowserTypeLaunchPersistentContextOptions());")]
     [InlineData("var type = playwright.Chromium;")]
     [InlineData("browserType\n    .LaunchAsync(options);")]
-    [InlineData("playwright[\"chromium\"].LaunchAsync(new BrowserTypeLaunchOptions());")]
-    [InlineData("browserType?.LaunchAsync(new BrowserTypeLaunchOptions());")]
-    [InlineData("browserType!.LaunchPersistentContextAsync(dir, new BrowserTypeLaunchPersistentContextOptions());")]
-    [InlineData("GetBrowserType().LaunchAsync(new BrowserTypeLaunchOptions());")]
+    [InlineData("playwright[\"chromium\"].LaunchAsync(new());")]
+    [InlineData("browserType?.LaunchAsync(new());")]
+    [InlineData("browserType!.LaunchPersistentContextAsync(dir, new());")]
+    [InlineData("GetBrowserType().LaunchAsync(new());")]
     [InlineData("var pattern = \"**/recipes/*\"; playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions());")]
     [InlineData("var url = \"https://example.invalid/path\"; playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions());")]
     public void FindViolations_UnprotectedLaunch_IsReported_CSharp(string content)
     {
         ChromiumLaunchScanner.FindCSharpViolations(content).Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    /// The indexer, null-conditional, null-forgiving and call-expression receivers are reported
+    /// by the receiver check (R2) on their own, with no forbidden option type (R1) present to
+    /// report instead; otherwise these examples would pass even if the receiver check itself were
+    /// broken (issue #287 review finding 2).
+    /// </summary>
+    /// <param name="content">The C# source snippet to scan.</param>
+    [Theory]
+    [InlineData("playwright[\"chromium\"].LaunchAsync(new());")]
+    [InlineData("browserType?.LaunchAsync(new());")]
+    [InlineData("browserType!.LaunchPersistentContextAsync(dir, new());")]
+    [InlineData("GetBrowserType().LaunchAsync(new());")]
+    public void FindViolations_ReceiverOnlyExamples_AreReportedByReceiverRuleAlone(string content)
+    {
+        var violations = ChromiumLaunchScanner.FindCSharpViolations(content);
+
+        violations.Should().ContainSingle()
+            .Which.Description.Should().Contain("receiver other than");
     }
 
     /// <summary>

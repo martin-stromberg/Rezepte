@@ -36,6 +36,7 @@ public class DemoDataSeeder : IDemoDataSeeder
     private readonly ICalendarService _calendarService;
     private readonly IShoppingListService _shoppingListService;
     private readonly ILogger<DemoDataSeeder> _logger;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DemoDataSeeder"/> class.
@@ -45,18 +46,21 @@ public class DemoDataSeeder : IDemoDataSeeder
     /// <param name="calendarService">The calendar service.</param>
     /// <param name="shoppingListService">The shopping list service.</param>
     /// <param name="logger">The logger.</param>
+    /// <param name="timeProvider">The time provider used to determine "today" when seeding calendar events.</param>
     public DemoDataSeeder(
         ICookbookService cookbookService,
         IRecipeService recipeService,
         ICalendarService calendarService,
         IShoppingListService shoppingListService,
-        ILogger<DemoDataSeeder> logger)
+        ILogger<DemoDataSeeder> logger,
+        TimeProvider timeProvider)
     {
         _cookbookService = cookbookService;
         _recipeService = recipeService;
         _calendarService = calendarService;
         _shoppingListService = shoppingListService;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc />
@@ -234,7 +238,7 @@ public class DemoDataSeeder : IDemoDataSeeder
         CancellationToken ct)
     {
         var plannedRecipes = calendarRecipes.Take(CalendarEventCount).ToList();
-        var today = DateTime.Today;
+        var today = _timeProvider.GetLocalNow().Date;
         var daysLeftInMonth = DateTime.DaysInMonth(today.Year, today.Month) - today.Day;
         for (var i = 0; i < plannedRecipes.Count; i++)
         {

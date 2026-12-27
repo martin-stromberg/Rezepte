@@ -44,6 +44,11 @@ public static class ChromiumLaunchScanner
     private static readonly Regex DisableCustomJumplistPattern = new(
         Regex.Escape("--disable-custom-jumplist"), RegexOptions.Compiled);
 
+    private static readonly Regex DotNetLaunchCallCountPattern = new(
+        @"\.\s*Launch(?:PersistentContext)?Async\s*\(", RegexOptions.Compiled);
+    private static readonly Regex JavaScriptLaunchCallCountPattern = new(
+        @"\.\s*launch(?:PersistentContext)?\s*\(", RegexOptions.Compiled);
+
     /// <summary>
     /// Finds R1/R2 violations in a C# file's content: a direct <c>IPlaywright.Chromium</c> access,
     /// a use of <c>IBrowserType</c>/<c>BrowserTypeLaunchOptions</c>/
@@ -122,6 +127,24 @@ public static class ChromiumLaunchScanner
             .Select(match => new ChromiumLaunchViolation(LineNumberOf(stripped, match.Index), "Use of the ineffective '--disable-custom-jumplist' switch."))
             .OrderBy(v => v.LineNumber)
             .ToList();
+    }
+
+    /// <summary>
+    /// Counts every Chromium start call in a central launcher's own source (<c>.LaunchAsync(</c>/
+    /// <c>.LaunchPersistentContextAsync(</c> in C#, <c>.launch(</c>/<c>.launchPersistentContext(</c>
+    /// in JavaScript/TypeScript), regardless of the receiver's shape: a plain member access, a
+    /// line break between the receiver and the dot, or a receiver held in a local variable. Comments
+    /// are stripped first, so a call mentioned only in a comment is not counted (issue #287 review
+    /// finding 3).
+    /// </summary>
+    /// <param name="content">The launcher file's raw content.</param>
+    /// <param name="isJavaScript">Whether <paramref name="content"/> is JavaScript/TypeScript instead of C#.</param>
+    /// <returns>The number of Chromium start calls found.</returns>
+    public static int CountLaunchCalls(string content, bool isJavaScript)
+    {
+        var stripped = isJavaScript ? StripJavaScriptCommentsPreservingLiterals(content) : StripCSharpCommentsPreservingLiterals(content);
+        var pattern = isJavaScript ? JavaScriptLaunchCallCountPattern : DotNetLaunchCallCountPattern;
+        return pattern.Matches(stripped).Count;
     }
 
     /// <summary>

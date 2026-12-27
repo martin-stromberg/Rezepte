@@ -32,8 +32,10 @@ internal static class DemoDataSeederMocks
     /// Creates mocks for all services involved in the happy path of the demo data seeding:
     /// every service call succeeds.
     /// </summary>
+    /// <param name="timeProvider">The time provider the seeder uses to determine "today"; defaults
+    /// to <see cref="TimeProvider.System"/> when omitted.</param>
     /// <returns>The configured mocks together with the seeder under test.</returns>
-    internal static Mocks CreateHappyPath()
+    internal static Mocks CreateHappyPath(TimeProvider? timeProvider = null)
     {
         var cookbookService = CreateCookbookServiceMock();
         var recipeService = CreateRecipeServiceMock();
@@ -46,7 +48,8 @@ internal static class DemoDataSeederMocks
             recipeService.Object,
             calendarService.Object,
             shoppingListService.Object,
-            logger.Object);
+            logger.Object,
+            timeProvider ?? TimeProvider.System);
 
         return new Mocks(cookbookService, recipeService, calendarService, shoppingListService, logger, seeder);
     }

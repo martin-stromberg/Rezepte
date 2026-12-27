@@ -33,17 +33,25 @@ public sealed class ChromiumJumpListTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Jumplist artifacts only exist on Windows.");
 
-        using var playwright = await Playwright.CreateAsync();
-
         var profileName = $"rezepte-jumplist-test-{Guid.NewGuid():N}";
         var userDataDir = Path.Combine(Path.GetTempPath(), "rezepte-jumplist-tests", profileName);
         Directory.CreateDirectory(userDataDir);
 
-        var before = CaptureCustomDestinations();
-        IReadOnlyList<string> attributedChanges;
+        var before = CaptureCustomDestinations(profileName);
 
+        IPlaywright? playwright = null;
         try
         {
+            try
+            {
+                playwright = await Playwright.CreateAsync();
+            }
+            catch (PlaywrightException ex)
+            {
+                Assert.Skip($"Chromium is not available: {ex.Message}");
+                return;
+            }
+
             IBrowserContext context;
             try
             {
@@ -66,8 +74,8 @@ public sealed class ChromiumJumpListTests
                 await context.CloseAsync();
             }
 
-            var after = CaptureCustomDestinations();
-            attributedChanges = FindChangesAttributedToProfile(before, after, profileName);
+            var after = CaptureCustomDestinations(profileName);
+            var attributedChanges = FindChangesAttributedToProfile(before, after);
 
             attributedChanges.Should().BeEmpty(
                 "the central Chromium launch standard must prevent jumplist artifacts for this profile");
@@ -76,17 +84,21 @@ public sealed class ChromiumJumpListTests
         {
             try
             {
-                foreach (var attributedChange in FindChangesAttributedToProfile(before, CaptureCustomDestinations(), profileName))
+                var afterCleanup = CaptureCustomDestinations(profileName);
+                foreach (var attributedChange in FindChangesAttributedToProfile(before, afterCleanup))
                 {
                     TempDirectoryCleanup.DeleteFileBestEffort(attributedChange);
                 }
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Console.Error.WriteLine($"Failed to clean up jumplist artifacts for this test run: {ex.Message}");
             }
-
-            TempDirectoryCleanup.DeleteBestEffort(userDataDir);
+            finally
+            {
+                playwright?.Dispose();
+                TempDirectoryCleanup.DeleteBestEffort(userDataDir);
+            }
         }
     }
 
@@ -97,48 +109,72 @@ public sealed class ChromiumJumpListTests
 
     /// <summary>
     /// Snapshots the <c>CustomDestinations</c> directory. The directory is shared with every
-    /// other application on the machine, so a file can be deleted or briefly locked by another
-    /// process between enumeration and reading; such files are skipped (reported to
-    /// <see cref="Console.Error"/> after a short retry for a lock) rather than failing the test
-    /// with a reason unrelated to the launch standard.
+    /// other application on the machine, so a file can be deleted between enumeration and reading;
+    /// such files are treated as absent. A file that still exists but could not be read after a
+    /// short retry (locked for writing, access denied) is reported separately in
+    /// <see cref="CaptureResult.UnreadableFiles"/> instead of being dropped from the comparison,
+    /// so a newly written but still-locked jumplist is never silently treated as "no file"
+    /// (issue #287 review finding).
     /// </summary>
-    /// <returns>The directory's current entries, keyed by file name.</returns>
-    private static IReadOnlyDictionary<string, CustomDestinationsEntry> CaptureCustomDestinations()
+    /// <param name="profileName">The profile directory name to check each file's content against.</param>
+    /// <returns>The directory's current entries, keyed by file name, and the names of files that
+    /// exist but could not be read.</returns>
+    private static CaptureResult CaptureCustomDestinations(string profileName)
     {
         var directory = GetCustomDestinationsDirectory();
+        var entries = new Dictionary<string, CustomDestinationsEntry>(StringComparer.OrdinalIgnoreCase);
+        var unreadableFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         if (!Directory.Exists(directory))
         {
-            return new Dictionary<string, CustomDestinationsEntry>(StringComparer.OrdinalIgnoreCase);
+            return new CaptureResult(entries, unreadableFiles);
         }
 
-        var entries = new Dictionary<string, CustomDestinationsEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in Directory.EnumerateFiles(directory))
         {
-            var entry = TryReadEntry(path);
+            var entry = TryReadEntry(path, profileName);
             if (entry is not null)
             {
                 entries[entry.FileName] = entry;
             }
+            else if (File.Exists(path))
+            {
+                unreadableFiles.Add(Path.GetFileName(path));
+            }
         }
 
-        return entries;
+        return new CaptureResult(entries, unreadableFiles);
     }
 
-    private static CustomDestinationsEntry? TryReadEntry(string path)
+    /// <summary>
+    /// Reads a file's content once and derives both its hash and whether it references
+    /// <paramref name="profileName"/> from that same content, so a file that briefly becomes
+    /// unreadable between two separate reads can no longer be silently treated as unrelated to the
+    /// profile (issue #287 review finding).
+    /// </summary>
+    /// <param name="path">The full path of the file to read.</param>
+    /// <param name="profileName">The profile directory name to check the file's content against.</param>
+    /// <returns>The file's entry, or <see langword="null"/> if it vanished or could not be read
+    /// after <see cref="MaxReadAttempts"/> attempts.</returns>
+    private static CustomDestinationsEntry? TryReadEntry(string path, string profileName)
     {
         for (var attempt = 1; attempt <= MaxReadAttempts; attempt++)
         {
             try
             {
                 using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                var hash = Convert.ToHexString(SHA256.HashData(stream));
-                return new CustomDestinationsEntry(Path.GetFileName(path), stream.Length, File.GetLastWriteTimeUtc(path), hash);
+                var content = new byte[stream.Length];
+                stream.ReadExactly(content);
+
+                var hash = Convert.ToHexString(SHA256.HashData(content));
+                var referencesProfile = CustomDestinationsProfileMatcher.ContainsProfileReference(content, profileName);
+                return new CustomDestinationsEntry(Path.GetFileName(path), content.LongLength, File.GetLastWriteTimeUtc(path), hash, referencesProfile);
             }
             catch (FileNotFoundException)
             {
                 return null;
             }
-            catch (IOException) when (attempt < MaxReadAttempts)
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < MaxReadAttempts)
             {
                 Thread.Sleep(ReadRetryDelay);
             }
@@ -147,37 +183,62 @@ public sealed class ChromiumJumpListTests
                 Console.Error.WriteLine($"Skipping '{path}': still locked by another process after {MaxReadAttempts} attempts ({ex.Message}).");
                 return null;
             }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.Error.WriteLine($"Skipping '{path}': access denied after {MaxReadAttempts} attempts ({ex.Message}).");
+                return null;
+            }
         }
 
         return null;
     }
 
-    private static IReadOnlyList<string> FindChangesAttributedToProfile(
-        IReadOnlyDictionary<string, CustomDestinationsEntry> before,
-        IReadOnlyDictionary<string, CustomDestinationsEntry> after,
-        string profileName)
+    /// <summary>
+    /// Attributes new or changed <c>CustomDestinations</c> files to the test's profile. A file
+    /// that exists but could not be read in <paramref name="after"/> is attributed unless it was
+    /// already unreadable with the same name in <paramref name="before"/>, so a newly written but
+    /// still-locked jumplist for this profile fails the test instead of being ignored.
+    /// </summary>
+    /// <param name="before">The directory's state before the launch under test.</param>
+    /// <param name="after">The directory's state after the launch under test.</param>
+    /// <returns>The full paths of files attributed to the test's profile.</returns>
+    private static IReadOnlyList<string> FindChangesAttributedToProfile(CaptureResult before, CaptureResult after)
     {
         var directory = GetCustomDestinationsDirectory();
-        return after.Values
-            .Where(entry => !before.TryGetValue(entry.FileName, out var previous) || previous != entry)
-            .Select(entry => Path.Combine(directory, entry.FileName))
-            .Where(path => FileReferencesProfile(path, profileName))
-            .ToList();
+        var changes = new List<string>();
+
+        foreach (var entry in after.Entries.Values)
+        {
+            if (before.Entries.TryGetValue(entry.FileName, out var previous) && previous == entry)
+            {
+                continue;
+            }
+
+            if (entry.ReferencesProfile)
+            {
+                changes.Add(Path.Combine(directory, entry.FileName));
+            }
+        }
+
+        foreach (var unreadableFileName in after.UnreadableFiles)
+        {
+            if (!before.UnreadableFiles.Contains(unreadableFileName))
+            {
+                changes.Add(Path.Combine(directory, unreadableFileName));
+            }
+        }
+
+        return changes;
     }
 
-    private static bool FileReferencesProfile(string path, string profileName)
-    {
-        try
-        {
-            return CustomDestinationsProfileMatcher.ContainsProfileReference(File.ReadAllBytes(path), profileName);
-        }
-        catch (IOException)
-        {
-            // The file vanished or is locked between the snapshot and this read; it cannot be
-            // attributed to the profile either way, so it is treated as unrelated.
-            return false;
-        }
-    }
+    private sealed record CaptureResult(
+        IReadOnlyDictionary<string, CustomDestinationsEntry> Entries,
+        IReadOnlySet<string> UnreadableFiles);
 
-    private sealed record CustomDestinationsEntry(string FileName, long Size, DateTime LastWriteTimeUtc, string Sha256);
+    private sealed record CustomDestinationsEntry(
+        string FileName,
+        long Size,
+        DateTime LastWriteTimeUtc,
+        string Sha256,
+        bool ReferencesProfile);
 }
