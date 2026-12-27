@@ -100,10 +100,11 @@ public sealed class CalendarPageDateTimeTests : IAsyncLifetime
     [Fact]
     public async Task Calendar_Edit_ShouldPrefillTheSavedLocalDateAndTime()
     {
-        var today = DateTime.Today;
-        // A day comfortably before the month boundary, so only the edit-prefill path (and not
-        // the month-boundary query) is exercised.
-        var day = new DateTime(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month) - 2);
+        // Today itself: always within the currently displayed month, and never filtered out as
+        // a past day (Calendar.razor hides past days by default), on any day of the year. A
+        // fixed offset from the month end (e.g. "last day - 2") fails on the month's last one or
+        // two days, where that offset lands in the past relative to "today".
+        var day = DateTime.Today;
         var client = CreateAuthenticatedClient();
         await CreateEventAsync(client, day, new TimeSpan(23, 30, 0));
 
