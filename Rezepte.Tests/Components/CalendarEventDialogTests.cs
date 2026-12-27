@@ -100,17 +100,73 @@ public sealed class CalendarEventDialogTests : IDisposable
     }
 
     /// <summary>
+    /// Checking "repeat weekly" without selecting any weekday must show an error and must not
+    /// submit; before the fix, this silently created a single, non-recurring event.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_WithWeeklyToggleCheckedAndNoWeekDaySelected_ShouldShowErrorAndNotSubmit()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(true));
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.Find(".alert-danger").TextContent.Should().NotBeNullOrWhiteSpace();
+        factory.Requests.Should().BeEmpty("no request may be sent while the form is in an invalid state");
+    }
+
+    /// <summary>
+    /// Selecting a weekday without checking "repeat weekly" must show an error and must not
+    /// submit; before the fix, this silently created a single, non-recurring event and ignored
+    /// the weekday selection.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_WithWeekDaySelectedAndWeeklyToggleUnchecked_ShouldShowErrorAndNotSubmit()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[0].Change(true)); // Monday, the first WeekDays flag
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.Find(".alert-danger").TextContent.Should().NotBeNullOrWhiteSpace();
+        factory.Requests.Should().BeEmpty("no request may be sent while the form is in an invalid state");
+    }
+
+    /// <summary>
     /// The weekday checkboxes must show localized day names, not the raw English
     /// <see cref="WeekDays"/> enum identifiers.
     /// </summary>
     [Fact]
     public void Render_ShouldShowLocalizedWeekdayNames_NotRawEnglishEnumNames()
     {
-        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
-        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+        // GetWeekDayName reads CultureInfo.CurrentCulture; under invariant globalization or a
+        // CI machine without full ICU data, the ambient culture may not be de-DE, so it must be
+        // pinned explicitly for this test to be deterministic across environments.
+        var originalCulture = System.Globalization.CultureInfo.CurrentCulture;
+        var originalUiCulture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            var germanCulture = new System.Globalization.CultureInfo("de-DE");
+            System.Globalization.CultureInfo.CurrentCulture = germanCulture;
+            System.Globalization.CultureInfo.CurrentUICulture = germanCulture;
 
-        cut.Markup.Should().Contain("Montag");
-        cut.Markup.Should().NotContain("Monday");
+            var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+            var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+            // Only the label's visible text, not the whole markup: the checkbox's own "id"
+            // attribute legitimately embeds the English WeekDays enum name (see "id"/"for"
+            // wiring added for issue #287), and would otherwise cause a false positive here.
+            var mondayLabel = cut.Find("label[for='weekDayMondayModal']");
+            mondayLabel.TextContent.Should().Be("Montag");
+            mondayLabel.TextContent.Should().NotBe("Monday");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = originalCulture;
+            System.Globalization.CultureInfo.CurrentUICulture = originalUiCulture;
+        }
     }
 
     /// <summary>

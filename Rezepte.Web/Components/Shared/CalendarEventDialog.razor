@@ -129,9 +129,10 @@
                     <div>
                         @foreach (var wd in Enum.GetValues(typeof(WeekDays)).Cast<WeekDays>().Where(w => w != WeekDays.None))
                         {
+                            var weekDayCheckboxId = $"weekDay{wd}Modal";
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" @bind="bindWeekDays[wd]" />
-                                <label class="form-check-label">@GetWeekDayName(wd)</label>
+                                <input class="form-check-input" type="checkbox" id="@weekDayCheckboxId" @bind="bindWeekDays[wd]" />
+                                <label class="form-check-label" for="@weekDayCheckboxId">@GetWeekDayName(wd)</label>
                             </div>
                         }
                     </div>
@@ -391,7 +392,21 @@ else
     private async Task SubmitForm()
     {
         submitError = null;
-        form.RecurrenceDays = bindWeekDays.Where(p => p.Value).Select(p => p.Key).Aggregate(WeekDays.None, (acc, d) => acc | d);
+        var selectedWeekDays = bindWeekDays.Where(p => p.Value).Select(p => p.Key).Aggregate(WeekDays.None, (acc, d) => acc | d);
+
+        if (isWeeklyRecurrence && selectedWeekDays == WeekDays.None)
+        {
+            submitError = Localizer["WeeklyRecurrenceRequiresWeekDay"];
+            return;
+        }
+
+        if (!isWeeklyRecurrence && selectedWeekDays != WeekDays.None)
+        {
+            submitError = Localizer["WeekDaySelectedWithoutWeeklyRecurrence"];
+            return;
+        }
+
+        form.RecurrenceDays = selectedWeekDays;
         form.Recurrence = isWeeklyRecurrence ? RecurrenceType.Weekly : RecurrenceType.None;
 
         // Map selected period to a representative TimeSpan before sending to API

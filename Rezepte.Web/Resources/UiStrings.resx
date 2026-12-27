@@ -293,6 +293,8 @@
   <data name="RecipeIdOrSelectPlaceholder" xml:space="preserve"><value>Rezept‑Id oder per Auswahl wählen</value></data>
   <data name="WeeklyOn" xml:space="preserve"><value>Wöchentlich an</value></data>
   <data name="RepeatWeekly" xml:space="preserve"><value>Wöchentlich wiederholen</value></data>
+  <data name="WeeklyRecurrenceRequiresWeekDay" xml:space="preserve"><value>Bitte mindestens einen Wochentag auswählen, wenn „Wöchentlich wiederholen" aktiviert ist.</value></data>
+  <data name="WeekDaySelectedWithoutWeeklyRecurrence" xml:space="preserve"><value>Bitte „Wöchentlich wiederholen" aktivieren, um die ausgewählten Wochentage zu übernehmen.</value></data>
   <data name="SearchRecipePlaceholder" xml:space="preserve"><value>Rezept suchen...</value></data>
   <data name="Selected" xml:space="preserve"><value>Ausgewählt</value></data>
   <data name="ChooseCreateMethod" xml:space="preserve"><value>Wähle, wie das neue Rezept angelegt werden soll:</value></data>
