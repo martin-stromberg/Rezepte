@@ -97,7 +97,11 @@
 
         try
         {
-            var from = DateTime.Now.Date;
+            // The server stores and compares the naive local wall-clock value the user entered
+            // (DateTimeKind.Unspecified), without any Kind-aware conversion (see Calendar.razor's
+            // LoadMonthAsync). DateTime.Now.Date carries DateTimeKind.Local, which "o" would
+            // format with the machine's UTC offset and shift this query window.
+            var from = DateTime.SpecifyKind(DateTime.Now.Date, DateTimeKind.Unspecified);
             var to = from.AddDays(3); // exclusive end -> includes today + 2 days
             var url = $"api/calendar?from={Uri.EscapeDataString(from.ToString("o"))}&to={Uri.EscapeDataString(to.ToString("o"))}";
             var res = await Api.Http.GetAsync(url);
