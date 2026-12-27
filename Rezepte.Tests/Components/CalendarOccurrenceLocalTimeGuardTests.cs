@@ -21,16 +21,25 @@ public sealed class CalendarOccurrenceLocalTimeGuardTests
     private static readonly string[] GuardedRelativePaths =
     [
         "Rezepte.Web/Components/Pages/Calendar.razor",
-        "Rezepte.Web/Components/Pages/ScheduledRecipes.razor"
+        "Rezepte.Web/Components/Pages/ScheduledRecipes.razor",
+        "Rezepte.Web/Components/Shared/CalendarEventDialog.razor"
     ];
 
-    private static readonly Regex CommentPattern = new(@"//.*$", RegexOptions.Compiled | RegexOptions.Multiline);
-    private static readonly Regex ConversionCallPattern = new(@"\.\s*(ToLocalTime|ToUniversalTime)\s*\(\s*\)", RegexOptions.Compiled);
+    // Only a whole commented-out line, not "//" wherever it occurs (a URL, or text after real
+    // code on the same line), so a genuine violation sharing a line with a "//" substring is not
+    // hidden from the scan. Singleline so ".*?" in the block-comment patterns can span newlines.
+    private static readonly Regex LineCommentPattern = new(@"^\s*//.*$", RegexOptions.Compiled | RegexOptions.Multiline);
+    private static readonly Regex RazorCommentPattern = new(@"@\*.*?\*@", RegexOptions.Compiled | RegexOptions.Singleline);
+    private static readonly Regex BlockCommentPattern = new(@"/\*.*?\*/", RegexOptions.Compiled | RegexOptions.Singleline);
+    private static readonly Regex ConversionCallPattern = new(
+        @"\.\s*(ToLocalTime|ToUniversalTime|LocalDateTime)\b(\s*\(\s*\))?|TimeZoneInfo\s*\.\s*ConvertTimeFromUtc\s*\(",
+        RegexOptions.Compiled);
 
     /// <summary>
-    /// Neither file may call <c>.ToLocalTime()</c> or <c>.ToUniversalTime()</c> anywhere in its
-    /// code: both files only ever work with the server's already-local occurrence value, so
-    /// legitimately neither call belongs there.
+    /// Neither file may call <c>.ToLocalTime()</c>, <c>.ToUniversalTime()</c>,
+    /// <c>.LocalDateTime</c> or <c>TimeZoneInfo.ConvertTimeFromUtc(...)</c> anywhere in its code:
+    /// all three files only ever work with the server's already-local occurrence value, so
+    /// legitimately none of these conversions belong there.
     /// </summary>
     /// <param name="relativePath">The repository-relative path of the file to scan.</param>
     [Theory]
@@ -38,13 +47,52 @@ public sealed class CalendarOccurrenceLocalTimeGuardTests
     public void GuardedFile_ShouldNotConvertTheAlreadyLocalOccurrenceValue(string relativePath)
     {
         var source = RepositoryPaths.ReadRepositoryFile(relativePath.Split('/'));
-        var withoutComments = CommentPattern.Replace(source, string.Empty);
 
-        var matches = ConversionCallPattern.Matches(withoutComments);
+        var matches = FindConversionCalls(source);
 
         matches.Should().BeEmpty(
             $"{relativePath} must not re-convert the already-local Occurrence/ScheduledFor value " +
-            "via ToLocalTime() or ToUniversalTime(), or it shifts the displayed time by the machine's UTC offset");
+            "via ToLocalTime(), ToUniversalTime(), LocalDateTime or TimeZoneInfo.ConvertTimeFromUtc(), " +
+            "or it shifts the displayed time by the machine's UTC offset");
+    }
+
+    /// <summary>
+    /// A real conversion call must still be detected when it shares a line with a "//" substring
+    /// that is not a comment (e.g. inside a URL): stripping from the first "//" to the end of the
+    /// line, as the pre-fix pattern did, would hide it.
+    /// </summary>
+    [Fact]
+    public void FindConversionCalls_ShouldDetectAViolation_SharingALineWithADoubleSlashInAString()
+    {
+        var source = """<a href="https://example.com">@it.Occurrence.ToLocalTime()</a>""";
+
+        var matches = FindConversionCalls(source);
+
+        matches.Should().NotBeEmpty("the \"//\" inside the URL must not hide the real ToLocalTime() call after it");
+    }
+
+    /// <summary>
+    /// A mention of a guarded call inside an actual comment (line, Razor or block) must not be
+    /// reported, or the guard would produce false positives on explanatory comments.
+    /// </summary>
+    /// <param name="source">The source snippet to scan.</param>
+    [Theory]
+    [InlineData("// it.Occurrence.ToLocalTime() is intentionally not used here")]
+    [InlineData("@* it.Occurrence.ToLocalTime() is intentionally not used here *@")]
+    [InlineData("/* it.Occurrence.ToLocalTime() is intentionally not used here */")]
+    public void FindConversionCalls_ShouldIgnoreAMentionInsideAComment(string source)
+    {
+        var matches = FindConversionCalls(source);
+
+        matches.Should().BeEmpty("a call mentioned only inside a comment is not an actual violation");
+    }
+
+    private static MatchCollection FindConversionCalls(string source)
+    {
+        var withoutRazorComments = RazorCommentPattern.Replace(source, string.Empty);
+        var withoutBlockComments = BlockCommentPattern.Replace(withoutRazorComments, string.Empty);
+        var withoutLineComments = LineCommentPattern.Replace(withoutBlockComments, string.Empty);
+        return ConversionCallPattern.Matches(withoutLineComments);
     }
 
     /// <summary>
