@@ -1,5 +1,5 @@
 const { spawn } = require('child_process');
-const { chromium } = require('playwright');
+const { launchChromium } = require('./chromium-launcher');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -109,7 +109,7 @@ function waitFor(predicate, timeoutMs = 120000, intervalMs = 500) {
       }
     }, 120000, 250);
 
-    const browser = await chromium.launch({ headless: true });
+    const browser = await launchChromium();
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
 
