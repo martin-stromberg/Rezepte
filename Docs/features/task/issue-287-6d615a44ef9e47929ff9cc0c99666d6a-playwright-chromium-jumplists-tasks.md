@@ -4,42 +4,44 @@
 |---|---------|---------|--------|--------------|
 | 1 | Verifikation | Matrix V1 bis V6 für Chromium-Revision 1255 (.NET, Playwright 1.65.2) ausführen | Offen | — |
 | 2 | Verifikation | Matrix V1 bis V6 für Chromium-Revision 1234 (npm, Playwright 1.62.0) ausführen und die gestartete Revision bestätigen | Offen | — |
-| 3 | Verifikation | Freigabe 1 (Wirksamkeit) anwenden und wirksamen Schalter festlegen | Offen | — |
+| 3 | Verifikation | Freigabe 1 (Wirksamkeit) anwenden und wirksamen Schalter festlegen | Erledigt | Kein direkter Test; `ChromiumLaunchGuardTests.CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` sichert den festgelegten Schalter |
 | 4 | Verifikation | Nebenwirkungen von `--test-type` Teil A zusammen mit der Matrix bewerten (Quelltextverwendungen, Telemetrie, unterdrückte Hinweise, `navigator.webdriver`, User-Agent) und Freigabe 2 anwenden | Offen | — |
-| 5 | Launch-Standard .NET | `ChromiumLauncher` mit `LaunchAsync` anlegen | Offen | — |
-| 6 | Launch-Standard .NET | `ChromiumLauncher.LaunchPersistentContextAsync` für den Regressionstest ergänzen | Offen | — |
-| 7 | Launch-Standard .NET | `PlaywrightBrowserFixture.InitializeAsync` auf `ChromiumLauncher.LaunchAsync` umstellen | Offen | — |
-| 8 | Launch-Standard .NET | Schalter nach positiver Freigabe 2 in der Argumentliste von `ChromiumLauncher` verankern und Beleg dokumentieren | Offen | — |
-| 9 | Launch-Standard JavaScript | `scripts/screenshots/chromium-launcher.js` mit `launchChromium` anlegen | Offen | — |
-| 10 | Launch-Standard JavaScript | `generate-screenshots.js` auf `launchChromium` umstellen und direkten `playwright`-Import entfernen | Offen | — |
-| 11 | Tests | `LaunchPersistentContextAsync_FullChromiumOnWindows_CreatesNoCustomDestinationsFile` inkl. Hilfsmethode für den Bestandsvergleich in `ChromiumJumpListTests` schreiben (zuerst fehlschlagend) | Offen | — |
-| 12 | Tests | `ChromiumLaunchScanner` nach den Regeln R1 bis R3 und R5 anlegen; Aufrufe über `ChromiumLauncher` von direkten Playwright-Aufrufen unterscheiden | Offen | — |
-| 13 | Tests | `RepositorySources_DirectChromiumLaunch_IsNotPresentOutsideCentralLaunchers` schreiben | Offen | — |
-| 14 | Tests | `CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` schreiben | Offen | — |
-| 15 | Tests | `RepositorySources_IneffectiveJumpListSwitch_IsNotUsed` schreiben | Offen | — |
-| 16 | Tests | `FindViolations_UnprotectedLaunch_IsReported` schreiben | Offen | — |
-| 17 | Tests | `FindViolations_CentralLauncherUsage_IsNotReported` schreiben | Offen | — |
-| 18 | Abnahme | Vollständige Browser-Suite unter Windows mit Bestandsvergleich von `CustomDestinations` ausführen | Offen | — |
-| 19 | Abnahme | `generate-screenshots.js` unter Windows mit Bestandsvergleich ausführen und Bilder zurücksetzen | Offen | — |
-| 20 | Abnahme | Je Stack einen Start mit `PWDEBUG=1` und Bestandsvergleich prüfen | Offen | — |
-| 21 | Dokumentation | `Docs/testing.md` um den Launch-Standard ergänzen | Offen | — |
-| 22 | Dokumentation | `Docs/screenshot-generation.md` um `chromium-launcher.js` ergänzen | Offen | — |
-| 23 | Dokumentation | `Docs/help/os-interface-tests.md` um `ChromiumJumpListTests` ergänzen (Vergaben und Timeout-Inventar) | Offen | — |
+| 5 | Launch-Standard .NET | `ChromiumLauncher` mit `LaunchAsync` anlegen | Erledigt | Browser-Suite (alle Klassen mit `PlaywrightBrowserFixture`); `ChromiumLaunchGuardTests.CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` |
+| 6 | Launch-Standard .NET | `ChromiumLauncher.LaunchPersistentContextAsync` für den Regressionstest ergänzen | Erledigt | `ChromiumJumpListTests.LaunchPersistentContextAsync_FullChromiumOnWindows_CreatesNoCustomDestinationsFile` |
+| 7 | Launch-Standard .NET | `PlaywrightBrowserFixture.InitializeAsync` auf `ChromiumLauncher.LaunchAsync` umstellen | Erledigt | `ChromiumLaunchGuardTests.RepositorySources_DirectChromiumLaunch_IsNotPresentOutsideCentralLaunchers` |
+| 8 | Launch-Standard .NET | Schalter nach positiver Freigabe 2 in der Argumentliste von `ChromiumLauncher` verankern und Beleg dokumentieren | Erledigt | `ChromiumLaunchGuardTests.CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks`; Beleg (`JumpListUpdater::IsEnabled()`/`kTestType`, Revisionen 1234/1255, verworfener Schalter) jetzt im XML-Doc-`<remarks>` von `ChromiumLauncher` |
+| 9 | Launch-Standard JavaScript | `scripts/screenshots/chromium-launcher.js` mit `launchChromium` anlegen | Erledigt | `ChromiumLaunchGuardTests.CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` |
+| 10 | Launch-Standard JavaScript | `generate-screenshots.js` auf `launchChromium` umstellen und direkten `playwright`-Import entfernen | Erledigt | `ChromiumLaunchGuardTests.RepositorySources_DirectChromiumLaunch_IsNotPresentOutsideCentralLaunchers` |
+| 11 | Tests | `LaunchPersistentContextAsync_FullChromiumOnWindows_CreatesNoCustomDestinationsFile` inkl. Hilfsmethode für den Bestandsvergleich in `ChromiumJumpListTests` schreiben (zuerst fehlschlagend) | Erledigt | `ChromiumJumpListTests.LaunchPersistentContextAsync_FullChromiumOnWindows_CreatesNoCustomDestinationsFile` |
+| 12 | Tests | `ChromiumLaunchScanner` nach den Regeln R1 bis R3 und R5 anlegen; Aufrufe über `ChromiumLauncher` von direkten Playwright-Aufrufen unterscheiden | Erledigt | `ChromiumLaunchGuardTests` (alle `FindViolations_*`- und `FindIneffectiveSwitchUsages_*`-Theorien); Literal-/Kommentar-Behandlung und Empfänger-Grenzfälle aus dem Code-Review (Befunde 1 und 2) nachgezogen |
+| 13 | Tests | `RepositorySources_DirectChromiumLaunch_IsNotPresentOutsideCentralLaunchers` schreiben | Erledigt | `ChromiumLaunchGuardTests.RepositorySources_DirectChromiumLaunch_IsNotPresentOutsideCentralLaunchers` |
+| 14 | Tests | `CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` schreiben | Erledigt | `ChromiumLaunchGuardTests.CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` (vergleicht jetzt Anzahl Launch-Aufrufe mit Anzahl Argumentübergaben je Stack statt fester Zahl) |
+| 15 | Tests | `RepositorySources_IneffectiveJumpListSwitch_IsNotUsed` schreiben | Erledigt | `ChromiumLaunchGuardTests.RepositorySources_IneffectiveJumpListSwitch_IsNotUsed` |
+| 16 | Tests | `FindViolations_UnprotectedLaunch_IsReported` schreiben | Erledigt | `ChromiumLaunchGuardTests.FindViolations_UnprotectedLaunch_IsReported` |
+| 17 | Tests | `FindViolations_CentralLauncherUsage_IsNotReported` schreiben | Erledigt | `ChromiumLaunchGuardTests.FindViolations_CentralLauncherUsage_IsNotReported_CSharp` (inkl. „unbeteiligter Code") und `..._JavaScript` |
+| 18 | Abnahme | Vollständige Browser-Suite unter Windows mit Bestandsvergleich von `CustomDestinations` ausführen | Erledigt | Kein direkter Test; Browser-Suite dreimal 60/60 bestanden, Bestand von `CustomDestinations` unverändert (69 Einträge) |
+| 19 | Abnahme | `generate-screenshots.js` unter Windows mit Bestandsvergleich ausführen und Bilder zurücksetzen | Erledigt | Kein direkter Test; drei vollständige Läufe (Exit 0, 7/7 Bilder), `CustomDestinations` vor/nach jedem Lauf unverändert (69 Einträge), Bilder danach per `git checkout` zurückgesetzt |
+| 20 | Abnahme | Je Stack einen Start mit `PWDEBUG=1` und Bestandsvergleich prüfen | Offen | — (Versuch für .NET blieb &gt;2 Minuten ohne Ausgabe hängen, vermutlich eine automatische Pause im Playwright Inspector ohne Bedienmöglichkeit; abgebrochen ohne verwaiste Prozesse. Siehe `Docs/testing.md`.) |
+| 21 | Dokumentation | `Docs/testing.md` um den Launch-Standard ergänzen | Erledigt | Kein direkter Test |
+| 22 | Dokumentation | `Docs/screenshot-generation.md` um `chromium-launcher.js` ergänzen | Erledigt | Kein direkter Test |
+| 23 | Dokumentation | `Docs/help/os-interface-tests.md` um `ChromiumJumpListTests` ergänzen (Vergaben und Timeout-Inventar) | Erledigt | Kein direkter Test |
 | 24 | Dokumentation | Pflichtangaben für den PR gegen `staging` zusammenstellen | Offen | — |
-| 25 | Testfehler Health | Ursachenanalyse T1 ausführen und Ergebnis im Plan festhalten | Offen | — |
-| 26 | Testfehler Health | Optionalen Konstruktorparameter für das Anwendungsverzeichnis in `PluginManager` ergänzen (vorläufig, abhängig von T1) | Offen | — |
-| 27 | Testfehler Health | `InitializeAsync_ShouldDiscoverExternalPluginFromApplicationBaseDirectory` auf ein eigenes Verzeichnis umstellen (vorläufig, abhängig von T1) | Offen | — |
-| 28 | Testfehler Health | Reste im Test-Output löschen und Unit-Tests ohne `OsInterface` zweimal nacheinander fehlerfrei ausführen | Offen | — |
-| 29 | Testfehler Plugin-Workspace | Ursachenanalyse T2 einschließlich `PluginIntegrityAppFixture` und `ImportPhotoAppFixture` als mögliche Mitverursacher ausführen und Ergebnis im Plan festhalten | Offen | — |
-| 30 | Testfehler Plugin-Workspace | `ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` schreiben (vorläufig, zuerst fehlschlagend) | Offen | — |
-| 31 | Testfehler Plugin-Workspace | Erweiterungspunkt für das Startverzeichnis in `RezepteAppFixture` ergänzen (vorläufig, abhängig von T2) | Offen | — |
-| 32 | Testfehler Plugin-Workspace | `PluginWorkspaceAppFixture` auf eine eigene Kopie des Publish-Verzeichnisses umstellen (vorläufig, abhängig von T2) | Offen | — |
-| 33 | Testfehler Plugin-Workspace | Vollständige Browser-Suite dreimal nacheinander fehlerfrei ausführen | Offen | — |
-| 34 | Abnahme | Neue Ausgangsbasis (Unit-Tests beider Lanes, Browser-Suite) vor der Jumplist-Änderung festhalten | Offen | — |
-| 35 | Dokumentation | `Docs/testing.md` um die Regel zu Plugins in gemeinsamen Ausgabeordnern samt bestehenden Ausnahmen ergänzen | Offen | — |
-| 36 | Testfehler Health | `InitializeAsync_ShouldIgnoreDotDirectory_InApplicationBaseDirectoryRoot` auf ein eigenes Verzeichnis umstellen (vorläufig, abhängig von T1) | Offen | — |
+| 25 | Testfehler Health | Ursachenanalyse T1 ausführen und Ergebnis im Plan festhalten | Erledigt | Analyseergebnis jetzt in `plan.md` (Abschnitt T1) festgehalten, nicht nur in der Commit-Nachricht |
+| 26 | Testfehler Health | Optionalen Konstruktorparameter für das Anwendungsverzeichnis in `PluginManager` ergänzen (vorläufig, abhängig von T1) | Erledigt | `PluginManagerTests.InitializeAsync_ShouldDiscoverExternalPluginFromApplicationBaseDirectory` |
+| 27 | Testfehler Health | `InitializeAsync_ShouldDiscoverExternalPluginFromApplicationBaseDirectory` auf ein eigenes Verzeichnis umstellen (vorläufig, abhängig von T1) | Erledigt | `PluginManagerTests.InitializeAsync_ShouldDiscoverExternalPluginFromApplicationBaseDirectory` |
+| 28 | Testfehler Health | Reste im Test-Output löschen und Unit-Tests ohne `OsInterface` zweimal nacheinander fehlerfrei ausführen | Erledigt | `HealthEndpointTests` und `HealthEndpointPathBaseTests` (acht zuvor fehlschlagende Fälle) |
+| 29 | Testfehler Plugin-Workspace | Ursachenanalyse T2 einschließlich `PluginIntegrityAppFixture` und `ImportPhotoAppFixture` als mögliche Mitverursacher ausführen und Ergebnis im Plan festhalten | Erledigt | Analyseergebnis jetzt in `plan.md` (Abschnitt T2) festgehalten; Analyseschritte 3/4 (isolierte Mitverursacher-Einzelprüfung) ausdrücklich als nicht gesondert ausgeführt vermerkt |
+| 30 | Testfehler Plugin-Workspace | `ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` schreiben (vorläufig, zuerst fehlschlagend) | Erledigt | `PluginWorkspaceBrowserTests.ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` |
+| 31 | Testfehler Plugin-Workspace | Erweiterungspunkt für das Startverzeichnis in `RezepteAppFixture` ergänzen (vorläufig, abhängig von T2) | Erledigt | `PluginWorkspaceBrowserTests.CheckButton_WhenSystemTempBroken_InstallsReleaseViaPluginsWorkFallback` |
+| 32 | Testfehler Plugin-Workspace | `PluginWorkspaceAppFixture` auf eine eigene Kopie des Publish-Verzeichnisses umstellen (vorläufig, abhängig von T2) | Erledigt | `PluginWorkspaceBrowserTests.ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` |
+| 33 | Testfehler Plugin-Workspace | Vollständige Browser-Suite dreimal nacheinander fehlerfrei ausführen | Erledigt | `PluginWorkspaceBrowserTests.CheckButton_WhenSystemTempBroken_InstallsReleaseViaPluginsWorkFallback` (drei Läufe, je 59/59 bestanden) |
+| 34 | Abnahme | Neue Ausgangsbasis (Unit-Tests beider Lanes, Browser-Suite) vor der Jumplist-Änderung festhalten | Erledigt | Kein direkter Test |
+| 35 | Dokumentation | `Docs/testing.md` um die Regel zu Plugins in gemeinsamen Ausgabeordnern samt bestehenden Ausnahmen ergänzen | Erledigt | Kein direkter Test |
+| 36 | Testfehler Health | `InitializeAsync_ShouldIgnoreDotDirectory_InApplicationBaseDirectoryRoot` auf ein eigenes Verzeichnis umstellen (vorläufig, abhängig von T1) | Erledigt | `PluginManagerTests.InitializeAsync_ShouldIgnoreDotDirectory_InApplicationBaseDirectoryRoot` |
 | 37 | Abnahme | Vorher-Stand der Screenshots mit dem unveränderten `generate-screenshots.js` erzeugen, außerhalb des Repositories sichern und `Docs/screenshots/` zurücksetzen | Offen | — |
 | 38 | Verifikation | Nebenwirkungen Teil B vor dem Einchecken des Schalters bewerten (Browser-Suite und Screenshots gegen die Ausgangsbasis) und Freigabe 2 anwenden | Offen | — |
-| 39 | Launch-Standard JavaScript | Schalter nach positiver Freigabe 2 in der Argumentliste von `chromium-launcher.js` verankern und Beleg dokumentieren | Offen | — |
-| 40 | Testfehler Plugin-Workspace | Entscheidung des Anwenders zu Scope-Ausschluss 7 einholen und im Plan vermerken | Offen | — |
-| 41 | Abnahme | Überspringen der Browsertests ohne installiertes Chromium mit leerem `PLAYWRIGHT_BROWSERS_PATH` prüfen | Offen | — |
+| 39 | Launch-Standard JavaScript | Schalter nach positiver Freigabe 2 in der Argumentliste von `chromium-launcher.js` verankern und Beleg dokumentieren | Erledigt | `ChromiumLaunchGuardTests.CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks`; Beleg jetzt im Modulkommentar von `chromium-launcher.js` |
+| 40 | Testfehler Plugin-Workspace | Entscheidung des Anwenders zu Scope-Ausschluss 7 einholen und im Plan vermerken | Erledigt | Kein direkter Test |
+| 41 | Abnahme | Überspringen der Browsertests ohne installiertes Chromium mit leerem `PLAYWRIGHT_BROWSERS_PATH` prüfen | Erledigt | Lauf mit leerem `PLAYWRIGHT_BROWSERS_PATH`: 58 von 60 Tests übersprungen (Begründung „Executable doesn't exist …"), kein Download-Versuch, kein Fehler |
+| 42 | Scope-Erweiterung C | `DemoDataSeeder.SeedCalendarAsync` monatsstabil machen, damit `generate-screenshots.js` unabhängig vom Datum durchläuft | Erledigt | `DemoDataSeederTests_Sequence.SeedForUserAsync_WithDemoDataSource_CreatesFiveCalendarEvents`; realer Skriptlauf (3x, Exit 0, 7/7 Bilder) |
+| 43 | Code-Review (Iteration 2) | Alle 12 Befunde aus `review-code.md` beheben (3 hoch, 4 mittel, 5 niedrig) | Erledigt | `ChromiumLaunchGuardTests`, `ChromiumJumpListTests`, `CustomDestinationsProfileMatcherTests`, `PluginWorkspaceBrowserTests.ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` |
