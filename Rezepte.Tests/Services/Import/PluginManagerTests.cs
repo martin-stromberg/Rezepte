@@ -65,15 +65,16 @@ public sealed class PluginManagerTests
     public async Task InitializeAsync_ShouldDiscoverExternalPluginFromApplicationBaseDirectory()
     {
         using var workspace = PluginWorkspace.CreateWithoutPluginRoot();
+        var applicationDirectory = Path.Combine(Path.GetTempPath(), "rezepte-plugin-app-dir-tests", Guid.NewGuid().ToString("N"));
         var pluginFolder = Directory.CreateDirectory(Path.Combine(
-            AppContext.BaseDirectory,
+            applicationDirectory,
             "plugins",
             $"Rezepte.Tests.PluginFixture.{Guid.NewGuid():N}")).FullName;
 
         try
         {
             workspace.CopyFixturePlugin(pluginFolder);
-            await using var scope = CreateServices(workspace.ContentRoot, out var sut).CreateAsyncScope();
+            await using var scope = CreateServices(workspace.ContentRoot, out var sut, applicationDirectory: applicationDirectory).CreateAsyncScope();
 
             await sut.InitializeAsync();
 
@@ -85,7 +86,7 @@ public sealed class PluginManagerTests
         }
         finally
         {
-            TempDirectoryCleanup.DeleteBestEffort(pluginFolder);
+            TempDirectoryCleanup.DeleteBestEffort(applicationDirectory);
         }
     }
 
@@ -950,15 +951,16 @@ public sealed class PluginManagerTests
     public async Task InitializeAsync_ShouldIgnoreDotDirectory_InApplicationBaseDirectoryRoot()
     {
         using var workspace = PluginWorkspace.CreateWithoutPluginRoot();
+        var applicationDirectory = Path.Combine(Path.GetTempPath(), "rezepte-plugin-app-dir-tests", Guid.NewGuid().ToString("N"));
         var hiddenDirectory = Directory.CreateDirectory(Path.Combine(
-            AppContext.BaseDirectory,
+            applicationDirectory,
             "plugins",
             $".hidden-{Guid.NewGuid():N}")).FullName;
 
         try
         {
             workspace.CopyFixturePlugin(hiddenDirectory);
-            await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+            await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce, applicationDirectory).CreateAsyncScope();
 
             await sut.InitializeAsync();
 
@@ -973,7 +975,7 @@ public sealed class PluginManagerTests
         }
         finally
         {
-            TempDirectoryCleanup.DeleteBestEffort(hiddenDirectory);
+            TempDirectoryCleanup.DeleteBestEffort(applicationDirectory);
         }
     }
 
@@ -1103,7 +1105,7 @@ public sealed class PluginManagerTests
         return (System.Runtime.Loader.AssemblyLoadContext)Activator.CreateInstance(contextType, pluginPath, false, isResolvedPathAllowed)!;
     }
 
-    private static ServiceProvider CreateServices(string contentRoot, out PluginManager manager, string integrityMode = PluginIntegrityMode.Disabled)
+    private static ServiceProvider CreateServices(string contentRoot, out PluginManager manager, string integrityMode = PluginIntegrityMode.Disabled, string? applicationDirectory = null)
     {
         var databaseName = Guid.NewGuid().ToString();
         var services = new ServiceCollection();
@@ -1119,7 +1121,8 @@ public sealed class PluginManagerTests
             environment,
             new PluginDirectoryRegistry(environment, NullLogger<PluginDirectoryRegistry>.Instance),
             IntegrityTestHelpers.CreateVerifier(contentRoot, integrityMode),
-            NullLogger<PluginManager>.Instance);
+            NullLogger<PluginManager>.Instance,
+            applicationDirectory);
         return provider;
     }
 
