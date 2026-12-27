@@ -75,19 +75,30 @@ public sealed class ChromiumJumpListTests
             }
 
             var after = CaptureCustomDestinations(profileName);
-            var attributedChanges = FindChangesAttributedToProfile(before, after);
+            var attributedChanges = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
 
-            attributedChanges.Should().BeEmpty(
-                "the central Chromium launch standard must prevent jumplist artifacts for this profile");
+            attributedChanges.AllFileNames.Should().BeEmpty(
+                "the central Chromium launch standard must prevent jumplist artifacts for this profile, " +
+                "and no pre-existing CustomDestinations file may become unreadable because of this run");
         }
         finally
         {
             try
             {
                 var afterCleanup = CaptureCustomDestinations(profileName);
-                foreach (var attributedChange in FindChangesAttributedToProfile(before, afterCleanup))
+                var cleanupChanges = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, afterCleanup);
+                var directory = GetCustomDestinationsDirectory();
+                foreach (var deletableFileName in cleanupChanges.DeletableFileNames)
                 {
-                    TempDirectoryCleanup.DeleteFileBestEffort(attributedChange);
+                    TempDirectoryCleanup.DeleteFileBestEffort(Path.Combine(directory, deletableFileName));
+                }
+
+                if (cleanupChanges.UnreadableReportFileNames.Count > 0)
+                {
+                    Console.Error.WriteLine(
+                        $"Leaving {cleanupChanges.UnreadableReportFileNames.Count} unreadable CustomDestinations file(s) " +
+                        "in place because a locked file's origin cannot be verified: " +
+                        string.Join(", ", cleanupChanges.UnreadableReportFileNames));
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -112,14 +123,14 @@ public sealed class ChromiumJumpListTests
     /// other application on the machine, so a file can be deleted between enumeration and reading;
     /// such files are treated as absent. A file that still exists but could not be read after a
     /// short retry (locked for writing, access denied) is reported separately in
-    /// <see cref="CaptureResult.UnreadableFiles"/> instead of being dropped from the comparison,
+    /// <see cref="CustomDestinationsSnapshot.UnreadableFiles"/> instead of being dropped from the comparison,
     /// so a newly written but still-locked jumplist is never silently treated as "no file"
     /// (issue #287 review finding).
     /// </summary>
     /// <param name="profileName">The profile directory name to check each file's content against.</param>
     /// <returns>The directory's current entries, keyed by file name, and the names of files that
     /// exist but could not be read.</returns>
-    private static CaptureResult CaptureCustomDestinations(string profileName)
+    private static CustomDestinationsSnapshot CaptureCustomDestinations(string profileName)
     {
         var directory = GetCustomDestinationsDirectory();
         var entries = new Dictionary<string, CustomDestinationsEntry>(StringComparer.OrdinalIgnoreCase);
@@ -127,7 +138,7 @@ public sealed class ChromiumJumpListTests
 
         if (!Directory.Exists(directory))
         {
-            return new CaptureResult(entries, unreadableFiles);
+            return new CustomDestinationsSnapshot(entries, unreadableFiles);
         }
 
         foreach (var path in Directory.EnumerateFiles(directory))
@@ -143,7 +154,7 @@ public sealed class ChromiumJumpListTests
             }
         }
 
-        return new CaptureResult(entries, unreadableFiles);
+        return new CustomDestinationsSnapshot(entries, unreadableFiles);
     }
 
     /// <summary>
@@ -192,53 +203,4 @@ public sealed class ChromiumJumpListTests
 
         return null;
     }
-
-    /// <summary>
-    /// Attributes new or changed <c>CustomDestinations</c> files to the test's profile. A file
-    /// that exists but could not be read in <paramref name="after"/> is attributed unless it was
-    /// already unreadable with the same name in <paramref name="before"/>, so a newly written but
-    /// still-locked jumplist for this profile fails the test instead of being ignored.
-    /// </summary>
-    /// <param name="before">The directory's state before the launch under test.</param>
-    /// <param name="after">The directory's state after the launch under test.</param>
-    /// <returns>The full paths of files attributed to the test's profile.</returns>
-    private static IReadOnlyList<string> FindChangesAttributedToProfile(CaptureResult before, CaptureResult after)
-    {
-        var directory = GetCustomDestinationsDirectory();
-        var changes = new List<string>();
-
-        foreach (var entry in after.Entries.Values)
-        {
-            if (before.Entries.TryGetValue(entry.FileName, out var previous) && previous == entry)
-            {
-                continue;
-            }
-
-            if (entry.ReferencesProfile)
-            {
-                changes.Add(Path.Combine(directory, entry.FileName));
-            }
-        }
-
-        foreach (var unreadableFileName in after.UnreadableFiles)
-        {
-            if (!before.UnreadableFiles.Contains(unreadableFileName))
-            {
-                changes.Add(Path.Combine(directory, unreadableFileName));
-            }
-        }
-
-        return changes;
-    }
-
-    private sealed record CaptureResult(
-        IReadOnlyDictionary<string, CustomDestinationsEntry> Entries,
-        IReadOnlySet<string> UnreadableFiles);
-
-    private sealed record CustomDestinationsEntry(
-        string FileName,
-        long Size,
-        DateTime LastWriteTimeUtc,
-        string Sha256,
-        bool ReferencesProfile);
 }
