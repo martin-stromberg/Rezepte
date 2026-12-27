@@ -92,12 +92,13 @@ public sealed class ChromiumJumpListTests
                     TempDirectoryCleanup.DeleteFileBestEffort(Path.Combine(directory, deletableFileName));
                 }
 
-                if (cleanupChanges.UnreadableReportFileNames.Count > 0)
+                if (cleanupChanges.ReportOnlyFileNames.Count > 0)
                 {
                     Console.Error.WriteLine(
-                        $"Leaving {cleanupChanges.UnreadableReportFileNames.Count} unreadable CustomDestinations file(s) " +
-                        "in place because a locked file's origin cannot be verified: " +
-                        string.Join(", ", cleanupChanges.UnreadableReportFileNames));
+                        $"Leaving {cleanupChanges.ReportOnlyFileNames.Count} CustomDestinations file(s) in place " +
+                        "because this run did not create them (either unreadable with an unverifiable origin, " +
+                        "or pre-existing): " +
+                        string.Join(", ", cleanupChanges.ReportOnlyFileNames));
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

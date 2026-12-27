@@ -33,14 +33,16 @@ public sealed record CustomDestinationsSnapshot(
 /// The result of attributing changes between two <see cref="CustomDestinationsSnapshot"/>s to a
 /// test profile, split by how safe each file is to act on.
 /// </summary>
-/// <param name="DeletableFileNames">File names that are safe to delete because their readable
-/// content names the test profile.</param>
-/// <param name="UnreadableReportFileNames">File names that must only be reported, never deleted,
-/// because they could not be read and their origin cannot be verified.</param>
+/// <param name="DeletableFileNames">File names that are safe to delete because they did not exist
+/// before the launch under test and their readable content names the test profile.</param>
+/// <param name="ReportOnlyFileNames">File names that must only be reported, never deleted: either
+/// they could not be read after the launch and their origin cannot be verified, or they existed
+/// before the launch under test (in any form) yet still name the test profile afterward - a
+/// pre-existing file is never deleted regardless of its later content.</param>
 /// <returns>The constructed result.</returns>
 public sealed record CustomDestinationsAttributedChanges(
     IReadOnlyList<string> DeletableFileNames,
-    IReadOnlyList<string> UnreadableReportFileNames)
+    IReadOnlyList<string> ReportOnlyFileNames)
 {
     /// <summary>
     /// All attributed file names, both deletable and report-only.
@@ -54,7 +56,7 @@ public sealed record CustomDestinationsAttributedChanges(
                 yield return fileName;
             }
 
-            foreach (var fileName in UnreadableReportFileNames)
+            foreach (var fileName in ReportOnlyFileNames)
             {
                 yield return fileName;
             }
@@ -71,22 +73,26 @@ public static class CustomDestinationsAttribution
 {
     /// <summary>
     /// Attributes new <c>CustomDestinations</c> files to the test's profile, split into files that
-    /// are safe to delete and files that must only be reported. A file is only ever attributed -
-    /// whether as deletable or report-only - when it did not exist in <paramref name="before"/> in
-    /// any form, neither in <see cref="CustomDestinationsSnapshot.Entries"/> nor in
-    /// <see cref="CustomDestinationsSnapshot.UnreadableFiles"/>. A file that existed before the
-    /// launch under test in any form - readable or unreadable - is always a pre-existing, unrelated
-    /// file and is therefore excluded entirely, neither reported nor deleted, regardless of its
-    /// state in <paramref name="after"/> (scope exclusion: no deletion of pre-existing
+    /// are safe to delete and files that must only be reported. A file is never deleted if it
+    /// existed in <paramref name="before"/> in any form, neither in
+    /// <see cref="CustomDestinationsSnapshot.Entries"/> nor in
+    /// <see cref="CustomDestinationsSnapshot.UnreadableFiles"/> - deletion is reserved for a file
+    /// that is brand new to this run (scope exclusion: no deletion of pre-existing
     /// <c>CustomDestinations</c> files, issue #287).
     /// <see cref="CustomDestinationsAttributedChanges.DeletableFileNames"/> contains files that did
     /// not exist before, are now readable, and whose content names the profile's unique directory,
     /// which is the only basis strong enough to delete a file in a directory shared with every
     /// other application on the machine.
-    /// <see cref="CustomDestinationsAttributedChanges.UnreadableReportFileNames"/> contains files
-    /// that did not exist before and could not be read in <paramref name="after"/>: their origin
-    /// cannot be verified, so they are reported as a possibly-attributed change (failing the
-    /// caller's assertion) but are never deleted.
+    /// <see cref="CustomDestinationsAttributedChanges.ReportOnlyFileNames"/> contains two kinds of
+    /// files that must never be deleted but still indicate a possibly-attributed change (failing
+    /// the caller's assertion): files that did not exist before and could not be read in
+    /// <paramref name="after"/> (their origin cannot be verified), and files that existed before in
+    /// any form, are now readable, name the profile, and differ from their own unchanged
+    /// "before" entry if they had one - the plan requires catching a changed jumplist too, not only
+    /// a brand-new one, but a file this run did not create is never safe to remove from a directory
+    /// shared with every other application on the machine. A readable file whose entry is entirely
+    /// unchanged between <paramref name="before"/> and <paramref name="after"/> is always ignored,
+    /// even if it happens to name the profile, because nothing attributable to this run occurred.
     /// </summary>
     /// <param name="before">The directory's state before the launch under test.</param>
     /// <param name="after">The directory's state after the launch under test.</param>
@@ -95,18 +101,27 @@ public static class CustomDestinationsAttribution
         CustomDestinationsSnapshot before, CustomDestinationsSnapshot after)
     {
         var deletableFileNames = new List<string>();
-        var unreadableReportFileNames = new List<string>();
+        var reportOnlyFileNames = new List<string>();
 
         foreach (var entry in after.Entries.Values)
         {
-            var existedBefore = before.Entries.ContainsKey(entry.FileName)
-                || before.UnreadableFiles.Contains(entry.FileName);
-            if (existedBefore)
+            if (!entry.ReferencesProfile)
             {
                 continue;
             }
 
-            if (entry.ReferencesProfile)
+            if (before.Entries.TryGetValue(entry.FileName, out var previous) && previous == entry)
+            {
+                continue;
+            }
+
+            var existedBefore = before.Entries.ContainsKey(entry.FileName)
+                || before.UnreadableFiles.Contains(entry.FileName);
+            if (existedBefore)
+            {
+                reportOnlyFileNames.Add(entry.FileName);
+            }
+            else
             {
                 deletableFileNames.Add(entry.FileName);
             }
@@ -118,10 +133,10 @@ public static class CustomDestinationsAttribution
                 || before.UnreadableFiles.Contains(unreadableFileName);
             if (!existedBefore)
             {
-                unreadableReportFileNames.Add(unreadableFileName);
+                reportOnlyFileNames.Add(unreadableFileName);
             }
         }
 
-        return new CustomDestinationsAttributedChanges(deletableFileNames, unreadableReportFileNames);
+        return new CustomDestinationsAttributedChanges(deletableFileNames, reportOnlyFileNames);
     }
 }

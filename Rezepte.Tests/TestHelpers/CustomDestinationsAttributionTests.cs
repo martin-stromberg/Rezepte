@@ -8,8 +8,8 @@ namespace Rezepte.Tests.TestHelpers;
 /// pre-existing, unrelated jumplist file that changes between the "before" and "after" snapshot -
 /// whether by becoming briefly unreadable (locked by another application), by its content
 /// changing, or by becoming readable after having been unreadable before: in every case it must
-/// never be attributed to the test profile, and therefore never be reported or deleted (issue #287
-/// hotfix).
+/// never be deleted, because this run did not create it, regardless of whether its content later
+/// happens to name the test profile (issue #287 hotfix).
 /// </summary>
 public sealed class CustomDestinationsAttributionTests
 {
@@ -41,7 +41,7 @@ public sealed class CustomDestinationsAttributionTests
         var result = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
 
         result.DeletableFileNames.Should().ContainSingle().Which.Should().Be("new.customDestinations-ms");
-        result.UnreadableReportFileNames.Should().BeEmpty();
+        result.ReportOnlyFileNames.Should().BeEmpty();
     }
 
     /// <summary>
@@ -88,7 +88,7 @@ public sealed class CustomDestinationsAttributionTests
 
         var result = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
 
-        result.UnreadableReportFileNames.Should().ContainSingle().Which.Should().Be("locked.customDestinations-ms");
+        result.ReportOnlyFileNames.Should().ContainSingle().Which.Should().Be("locked.customDestinations-ms");
         result.DeletableFileNames.Should().BeEmpty();
     }
 
@@ -126,37 +126,44 @@ public sealed class CustomDestinationsAttributionTests
     }
 
     /// <summary>
-    /// A pre-existing, readable file that changes and now references the test profile is still
-    /// excluded entirely - neither reported nor deleted - because it already existed before the
-    /// run in a readable form. Regression test: the previous logic only skipped such a file when
-    /// its content was unchanged, so a changed pre-existing file was wrongly attributed and deleted.
+    /// A pre-existing, readable file that changes and now references the test profile is reported
+    /// (so the caller's assertion fails, per the plan's "no new or changed jumplist" requirement)
+    /// but is never deletable, because it already existed before the run in a readable form and a
+    /// file this run did not create is never safe to remove from a directory shared with every
+    /// other application on the machine. Regression test: an earlier version of the hotfix skipped
+    /// such a file entirely (neither reported nor deleted) once it existed before in any form,
+    /// which silently hid a real change; an even earlier version deleted it outright.
     /// </summary>
     [Fact]
-    public void FindChangesAttributedToProfile_PreExistingReadableFileChangesToReferenceProfile_IsExcludedEntirely()
+    public void FindChangesAttributedToProfile_PreExistingReadableFileChangesToReferenceProfile_IsReportedButNotDeletable()
     {
         var before = Snapshot([ReadableEntry("other-app.customDestinations-ms", referencesProfile: false, sha256: "before-hash")]);
         var after = Snapshot([ReadableEntry("other-app.customDestinations-ms", referencesProfile: true, sha256: "after-hash")]);
 
         var result = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
 
-        result.AllFileNames.Should().BeEmpty();
+        result.ReportOnlyFileNames.Should().ContainSingle().Which.Should().Be("other-app.customDestinations-ms");
+        result.DeletableFileNames.Should().BeEmpty();
     }
 
     /// <summary>
     /// A pre-existing file that was unreadable before the run and becomes readable, now
-    /// referencing the test profile, is still excluded entirely - neither reported nor deleted -
-    /// because it already existed before the run, just in an unreadable form. Regression test: the
-    /// previous logic only checked prior existence for files that stayed unreadable in "after", so
-    /// a previously unreadable file that became readable was wrongly attributed and deleted.
+    /// referencing the test profile, is reported but never deletable - it already existed before
+    /// the run, just in an unreadable form, so it is never safe to remove even though its content
+    /// now matches the profile. Regression test: an earlier version of the hotfix skipped such a
+    /// file entirely once it existed before in any form, which silently hid a real change; an even
+    /// earlier version checked prior existence only for files that stayed unreadable in "after" and
+    /// deleted this case outright.
     /// </summary>
     [Fact]
-    public void FindChangesAttributedToProfile_PreExistingUnreadableFileBecomesReadableReferencingProfile_IsExcludedEntirely()
+    public void FindChangesAttributedToProfile_PreExistingUnreadableFileBecomesReadableReferencingProfile_IsReportedButNotDeletable()
     {
         var before = Snapshot(unreadableFiles: ["other-app.customDestinations-ms"]);
         var after = Snapshot([ReadableEntry("other-app.customDestinations-ms", referencesProfile: true)]);
 
         var result = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
 
-        result.AllFileNames.Should().BeEmpty();
+        result.ReportOnlyFileNames.Should().ContainSingle().Which.Should().Be("other-app.customDestinations-ms");
+        result.DeletableFileNames.Should().BeEmpty();
     }
 }
