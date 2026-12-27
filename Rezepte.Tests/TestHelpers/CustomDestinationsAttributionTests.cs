@@ -5,9 +5,11 @@ namespace Rezepte.Tests.TestHelpers;
 
 /// <summary>
 /// Tests for <see cref="CustomDestinationsAttribution"/>, in particular the hotfix for a
-/// pre-existing, unrelated jumplist file that becomes briefly unreadable (locked by another
-/// application) between the "before" and "after" snapshot: it must never be attributed to the
-/// test profile, and therefore never be reported or deleted (issue #287 hotfix).
+/// pre-existing, unrelated jumplist file that changes between the "before" and "after" snapshot -
+/// whether by becoming briefly unreadable (locked by another application), by its content
+/// changing, or by becoming readable after having been unreadable before: in every case it must
+/// never be attributed to the test profile, and therefore never be reported or deleted (issue #287
+/// hotfix).
 /// </summary>
 public sealed class CustomDestinationsAttributionTests
 {
@@ -117,6 +119,41 @@ public sealed class CustomDestinationsAttributionTests
     {
         var before = Snapshot(unreadableFiles: ["other-app.customDestinations-ms"]);
         var after = Snapshot(unreadableFiles: ["other-app.customDestinations-ms"]);
+
+        var result = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
+
+        result.AllFileNames.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A pre-existing, readable file that changes and now references the test profile is still
+    /// excluded entirely - neither reported nor deleted - because it already existed before the
+    /// run in a readable form. Regression test: the previous logic only skipped such a file when
+    /// its content was unchanged, so a changed pre-existing file was wrongly attributed and deleted.
+    /// </summary>
+    [Fact]
+    public void FindChangesAttributedToProfile_PreExistingReadableFileChangesToReferenceProfile_IsExcludedEntirely()
+    {
+        var before = Snapshot([ReadableEntry("other-app.customDestinations-ms", referencesProfile: false, sha256: "before-hash")]);
+        var after = Snapshot([ReadableEntry("other-app.customDestinations-ms", referencesProfile: true, sha256: "after-hash")]);
+
+        var result = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
+
+        result.AllFileNames.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A pre-existing file that was unreadable before the run and becomes readable, now
+    /// referencing the test profile, is still excluded entirely - neither reported nor deleted -
+    /// because it already existed before the run, just in an unreadable form. Regression test: the
+    /// previous logic only checked prior existence for files that stayed unreadable in "after", so
+    /// a previously unreadable file that became readable was wrongly attributed and deleted.
+    /// </summary>
+    [Fact]
+    public void FindChangesAttributedToProfile_PreExistingUnreadableFileBecomesReadableReferencingProfile_IsExcludedEntirely()
+    {
+        var before = Snapshot(unreadableFiles: ["other-app.customDestinations-ms"]);
+        var after = Snapshot([ReadableEntry("other-app.customDestinations-ms", referencesProfile: true)]);
 
         var result = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
 

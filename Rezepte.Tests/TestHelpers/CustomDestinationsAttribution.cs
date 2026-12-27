@@ -70,19 +70,23 @@ public sealed record CustomDestinationsAttributedChanges(
 public static class CustomDestinationsAttribution
 {
     /// <summary>
-    /// Attributes new or changed <c>CustomDestinations</c> files to the test's profile, split into
-    /// files that are safe to delete and files that must only be reported.
-    /// <see cref="CustomDestinationsAttributedChanges.DeletableFileNames"/> contains readable files
-    /// whose content names the profile's unique directory, which is the only basis strong enough
-    /// to delete a file in a directory shared with every other application on the machine (scope
-    /// exclusion: no deletion of pre-existing <c>CustomDestinations</c> files, issue #287).
+    /// Attributes new <c>CustomDestinations</c> files to the test's profile, split into files that
+    /// are safe to delete and files that must only be reported. A file is only ever attributed -
+    /// whether as deletable or report-only - when it did not exist in <paramref name="before"/> in
+    /// any form, neither in <see cref="CustomDestinationsSnapshot.Entries"/> nor in
+    /// <see cref="CustomDestinationsSnapshot.UnreadableFiles"/>. A file that existed before the
+    /// launch under test in any form - readable or unreadable - is always a pre-existing, unrelated
+    /// file and is therefore excluded entirely, neither reported nor deleted, regardless of its
+    /// state in <paramref name="after"/> (scope exclusion: no deletion of pre-existing
+    /// <c>CustomDestinations</c> files, issue #287).
+    /// <see cref="CustomDestinationsAttributedChanges.DeletableFileNames"/> contains files that did
+    /// not exist before, are now readable, and whose content names the profile's unique directory,
+    /// which is the only basis strong enough to delete a file in a directory shared with every
+    /// other application on the machine.
     /// <see cref="CustomDestinationsAttributedChanges.UnreadableReportFileNames"/> contains files
-    /// that could not be read in <paramref name="after"/> and did not exist at all (readable or
-    /// unreadable) in <paramref name="before"/>: their origin cannot be verified, so they are
-    /// reported as a possibly-attributed change (failing the caller's assertion) but are never
-    /// deleted. A file that already existed in <paramref name="before"/> in any form - readable or
-    /// unreadable - is always a pre-existing, unrelated file, even if it happens to be locked at
-    /// the time of this check, and is therefore excluded entirely: neither reported nor deleted.
+    /// that did not exist before and could not be read in <paramref name="after"/>: their origin
+    /// cannot be verified, so they are reported as a possibly-attributed change (failing the
+    /// caller's assertion) but are never deleted.
     /// </summary>
     /// <param name="before">The directory's state before the launch under test.</param>
     /// <param name="after">The directory's state after the launch under test.</param>
@@ -95,7 +99,9 @@ public static class CustomDestinationsAttribution
 
         foreach (var entry in after.Entries.Values)
         {
-            if (before.Entries.TryGetValue(entry.FileName, out var previous) && previous == entry)
+            var existedBefore = before.Entries.ContainsKey(entry.FileName)
+                || before.UnreadableFiles.Contains(entry.FileName);
+            if (existedBefore)
             {
                 continue;
             }

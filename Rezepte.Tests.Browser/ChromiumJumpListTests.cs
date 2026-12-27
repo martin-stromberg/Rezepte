@@ -78,8 +78,7 @@ public sealed class ChromiumJumpListTests
             var attributedChanges = CustomDestinationsAttribution.FindChangesAttributedToProfile(before, after);
 
             attributedChanges.AllFileNames.Should().BeEmpty(
-                "the central Chromium launch standard must prevent jumplist artifacts for this profile, " +
-                "and no pre-existing CustomDestinations file may become unreadable because of this run");
+                "the central Chromium launch standard must prevent jumplist artifacts for this profile");
         }
         finally
         {
