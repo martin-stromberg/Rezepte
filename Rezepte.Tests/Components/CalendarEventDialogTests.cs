@@ -133,6 +133,83 @@ public sealed class CalendarEventDialogTests : IDisposable
         cut.Find($"#{radioId}").TagName.Should().BeEquivalentTo("input");
     }
 
+    /// <summary>
+    /// Saving an edit of a recurring event opened from a later, virtually expanded occurrence,
+    /// without touching the date field, must keep sending the series' real <c>SeriesStartDate</c>;
+    /// before the fix, the dialog always re-sent the displayed occurrence date as the new
+    /// <c>StartDate</c>, silently moving the series start and losing earlier occurrences.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_InEditModeWithUntouchedDate_ShouldSendTheSeriesStartDateNotTheDisplayedOccurrence()
+    {
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var seriesStartDate = new DateTime(2026, 5, 5);
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
+        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
+        var body = await putRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain($"\"startDate\":\"{seriesStartDate:yyyy-MM-dd}T00:00:00\"");
+        body.Should().NotContain($"\"startDate\":\"{displayedOccurrence:yyyy-MM-dd}T00:00:00\"");
+    }
+
+    /// <summary>
+    /// If the user deliberately changes the date field, the newly entered date must be sent as
+    /// the start date, not the series' original start date.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_InEditModeWithChangedDate_ShouldSendTheNewlyEnteredDate()
+    {
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var seriesStartDate = new DateTime(2026, 5, 5);
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var userChosenDate = new DateTime(2026, 6, 16);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.Find("input[type=date]").Change(userChosenDate.ToString("yyyy-MM-dd")));
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
+        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
+        var body = await putRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain($"\"startDate\":\"{userChosenDate:yyyy-MM-dd}T00:00:00\"");
+    }
+
     private IRenderedComponent<CalendarEventDialog> RenderDialog(ApiClientTestFactory factory, string? editingId, CalendarEventDto? initialEvent)
     {
         _context.Services.AddSingleton(factory.Create());

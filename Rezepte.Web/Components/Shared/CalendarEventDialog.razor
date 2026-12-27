@@ -296,6 +296,12 @@ else
     private bool mainCalendarEventCreated;
     private HashSet<string> createdSideDishIds = new();
 
+    // The clicked occurrence's displayed date and the series' real StartDate at the time the
+    // dialog was opened, used by SubmitForm to tell an untouched date field (which must keep
+    // preserving the series start) apart from a date the user deliberately changed.
+    private DateTime displayedStartDateAtLoad;
+    private DateTime seriesStartDateAtLoad;
+
     // DTOs / local types
     private record RecipeSearchResultDto(string Id, string Title, string? Snippet, string? PrimaryImageUrl, int? DefaultPortions);
     private record RecipeSideDishDto(string Id, string Title, string? Description, string? ImageUrl, int Portions);
@@ -315,6 +321,8 @@ else
         {
             form.RecipeId = InitialEvent.RecipeId;
             form.StartDate = InitialEvent.StartDate;
+            displayedStartDateAtLoad = InitialEvent.StartDate;
+            seriesStartDateAtLoad = InitialEvent.SeriesStartDate ?? InitialEvent.StartDate;
             form.TimeOfDay = InitialEvent.TimeOfDay;
             form.Portions = InitialEvent.Portions;
             form.Recurrence = InitialEvent.Recurrence;
@@ -358,6 +366,8 @@ else
         {
             // Neu: Standardwerte zurücksetzen
             form = new FormModel();
+            displayedStartDateAtLoad = form.StartDate;
+            seriesStartDateAtLoad = form.StartDate;
             isWeeklyRecurrence = false;
             foreach (var k in bindWeekDays.Keys.ToList()) bindWeekDays[k] = false;
             selectedRecipeTitle = null;
@@ -409,7 +419,11 @@ else
             }
             else
             {
-                var dto = new UpdateDto(form.RecipeId, form.StartDate, form.TimeOfDay, form.Portions, form.Recurrence, form.RecurrenceDays);
+                // If the user left the date field untouched, keep the series' real StartDate
+                // instead of the clicked occurrence's date shown for context; otherwise, the
+                // user deliberately changed the date, and that becomes the new start date.
+                var startDateToSend = form.StartDate == displayedStartDateAtLoad ? seriesStartDateAtLoad : form.StartDate;
+                var dto = new UpdateDto(form.RecipeId, startDateToSend, form.TimeOfDay, form.Portions, form.Recurrence, form.RecurrenceDays);
                 var resp = await Client.Http.PutAsJsonAsync($"api/calendar/{EditingId}", dto);
                 resp.EnsureSuccessStatusCode();
             }

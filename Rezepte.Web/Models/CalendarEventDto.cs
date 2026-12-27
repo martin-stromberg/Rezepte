@@ -10,6 +10,12 @@ namespace Rezepte.Web.Models;
 /// <param name="Portions">The portions parameter.</param>
 /// <param name="Recurrence">The recurrence parameter.</param>
 /// <param name="RecurrenceDays">The recurrence days parameter.</param>
+/// <param name="SeriesStartDate">
+/// The underlying <see cref="Rezepte.Web.Entities.CalendarEvent"/>'s actual <c>StartDate</c> in
+/// the database. For a recurring event edited from a later occurrence, this differs from
+/// <paramref name="StartDate"/>, which only carries the clicked occurrence's date for display
+/// context. When <see langword="null"/>, it is treated as equal to <paramref name="StartDate"/>.
+/// </param>
 /// <returns>The result.</returns>
 public sealed record CalendarEventDto(
     string? EventId,
@@ -18,5 +24,6 @@ public sealed record CalendarEventDto(
     TimeSpan TimeOfDay,
     int Portions,
     Rezepte.Web.Entities.RecurrenceType Recurrence,
-    Rezepte.Web.Entities.WeekDays RecurrenceDays
+    Rezepte.Web.Entities.WeekDays RecurrenceDays,
+    DateTime? SeriesStartDate = null
 );

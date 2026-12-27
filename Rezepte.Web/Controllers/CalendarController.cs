@@ -51,6 +51,29 @@ namespace Rezepte.Web.Controllers
         }
 
         /// <summary>
+        /// Gets a single calendar event by its id, with its original, unexpanded <c>StartDate</c>.
+        /// </summary>
+        /// <param name="id">The id parameter.</param>
+        /// <param name="ct">The ct parameter.</param>
+        /// <returns>The result.</returns>
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetById(string id, CancellationToken ct)
+        {
+            var ev = await _calendar.GetEventAsync(CurrentUserId, id, ct);
+            if (ev == null) return NotFound();
+            return Ok(new
+            {
+                id = ev.Id,
+                recipeId = ev.RecipeId,
+                startDate = ev.StartDate,
+                timeOfDay = ev.TimeOfDay,
+                portions = ev.Portions,
+                recurrence = ev.Recurrence,
+                recurrenceDays = ev.RecurrenceDays
+            });
+        }
+
+        /// <summary>
         /// Creates the value.
         /// </summary>
         /// <param name="dto">The dto parameter.</param>
