@@ -76,7 +76,7 @@ namespace Rezepte.Web.Controllers
         public async Task<IActionResult> Update(string id, [FromBody] UpdateCalendarEventDto dto, CancellationToken ct)
         {
             if (dto == null) return BadRequest();
-            var (ok, error) = await _calendar.UpdateEventAsync(CurrentUserId, id, dto.StartDate.Date, dto.TimeOfDay, dto.Portions, dto.Recurrence, dto.RecurrenceDays, ct);
+            var (ok, error) = await _calendar.UpdateEventAsync(CurrentUserId, id, dto.RecipeId, dto.StartDate.Date, dto.TimeOfDay, dto.Portions, dto.Recurrence, dto.RecurrenceDays, ct);
             if (!ok) return BadRequest(new { error });
             return NoContent();
         }
@@ -109,12 +109,13 @@ namespace Rezepte.Web.Controllers
         /// <summary>
         /// Updates the calendar event dto.
         /// </summary>
+        /// <param name="RecipeId">The recipe id parameter.</param>
         /// <param name="StartDate">The start date parameter.</param>
         /// <param name="TimeOfDay">The time of day parameter.</param>
         /// <param name="Portions">The portions parameter.</param>
         /// <param name="Recurrence">The recurrence parameter.</param>
         /// <param name="RecurrenceDays">The recurrence days parameter.</param>
         /// <returns>The result.</returns>
-        public sealed record UpdateCalendarEventDto(DateTime StartDate, TimeSpan TimeOfDay, int Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
+        public sealed record UpdateCalendarEventDto(string? RecipeId, DateTime StartDate, TimeSpan TimeOfDay, int Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
     }
 }

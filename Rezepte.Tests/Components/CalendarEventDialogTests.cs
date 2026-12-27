@@ -1,0 +1,145 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Bunit;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using Rezepte.Tests.ViewModels;
+using Rezepte.Web;
+using Rezepte.Web.Components.Shared;
+using Rezepte.Web.Entities;
+using Rezepte.Web.Models;
+using Rezepte.Web.Services;
+using Xunit;
+
+namespace Rezepte.Tests.Components;
+
+/// <summary>
+/// bUnit tests for <see cref="CalendarEventDialog"/> covering the usability-review findings
+/// that were pre-existing, but outside the originally changed diff: a changed recipe
+/// assignment was not sent on update, the weekly recurrence toggle had no effect on the
+/// persisted recurrence type, the weekday checkboxes rendered unlocalized English enum names,
+/// and the time-of-day label text was not associated with its radio button.
+/// </summary>
+public sealed class CalendarEventDialogTests : IDisposable
+{
+    private readonly BunitContext _context = new();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CalendarEventDialogTests"/> class.
+    /// </summary>
+    public CalendarEventDialogTests()
+    {
+        _context.Services.AddLocalization();
+        _context.Services.AddSingleton<ILogger<CalendarEventDialog>>(NullLogger<CalendarEventDialog>.Instance);
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _context.Dispose();
+
+    /// <summary>
+    /// Changing the assigned recipe of an existing event and saving must send the new recipe
+    /// id to the server; before the fix, <c>UpdateDto</c> had no <c>RecipeId</c> field at all.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_InEditMode_ShouldSendTheChangedRecipeId()
+    {
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, """{"id":"recipe-old","title":"Alt","description":null,"imageUrl":null}""");
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var initialEvent = new CalendarEventDto("event-1", "recipe-old", DateTime.Today, new TimeSpan(18, 0, 0), 1, RecurrenceType.None, WeekDays.None);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find(".input-group input"));
+
+        await cut.InvokeAsync(() => cut.Find(".input-group input").Change("recipe-new"));
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
+        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
+        var body = await putRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain("\"recipeId\":\"recipe-new\"");
+    }
+
+    /// <summary>
+    /// Checking the "repeat weekly" toggle and a weekday, then saving a new event, must send
+    /// a Weekly recurrence; before the fix, no UI element ever set <c>form.Recurrence</c> away
+    /// from <c>RecurrenceType.None</c>, so the weekday selection was silently ignored by the
+    /// server-side occurrence expansion.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_InCreateMode_WithWeeklyToggleChecked_ShouldSendWeeklyRecurrence()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(true));
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[0].Change(true)); // Monday, the first WeekDays flag
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Post), TimeSpan.FromSeconds(5));
+        var postRequest = factory.Requests.First(r => r.Method == HttpMethod.Post && r.RequestUri!.AbsolutePath == "/api/calendar");
+        var body = await postRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain("\"recurrence\":1", "RecurrenceType.Weekly must be sent once the toggle is checked");
+        body.Should().Contain("\"recurrenceDays\":1", "WeekDays.Monday must still be sent as before");
+    }
+
+    /// <summary>
+    /// The weekday checkboxes must show localized day names, not the raw English
+    /// <see cref="WeekDays"/> enum identifiers.
+    /// </summary>
+    [Fact]
+    public void Render_ShouldShowLocalizedWeekdayNames_NotRawEnglishEnumNames()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+        cut.Markup.Should().Contain("Montag");
+        cut.Markup.Should().NotContain("Monday");
+    }
+
+    /// <summary>
+    /// Each time-of-day label must be associated with its radio button via "for"/"id", so a
+    /// click on the label text selects the option.
+    /// </summary>
+    /// <param name="radioId">The expected id of the time-of-day radio button.</param>
+    [Theory]
+    [InlineData("periodMorningModal")]
+    [InlineData("periodNoonModal")]
+    [InlineData("periodEveningModal")]
+    [InlineData("periodNightModal")]
+    public void Render_ShouldLinkTageszeitLabelToItsRadioButton(string radioId)
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+        var label = cut.Find($"label[for='{radioId}']");
+        label.Should().NotBeNull();
+        cut.Find($"#{radioId}").TagName.Should().BeEquivalentTo("input");
+    }
+
+    private IRenderedComponent<CalendarEventDialog> RenderDialog(ApiClientTestFactory factory, string? editingId, CalendarEventDto? initialEvent)
+    {
+        _context.Services.AddSingleton(factory.Create());
+        _context.Services.AddSingleton(new Mock<IRecipeService>(MockBehavior.Loose).Object);
+        return _context.Render<CalendarEventDialog>(parameters => parameters
+            .Add(p => p.Modal, true)
+            .Add(p => p.EditingId, editingId)
+            .Add(p => p.InitialEvent, initialEvent));
+    }
+}

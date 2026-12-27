@@ -107,6 +107,7 @@ namespace Rezepte.Web.Services
         /// </summary>
         /// <param name="userId">The user id parameter.</param>
         /// <param name="eventId">The event id parameter.</param>
+        /// <param name="recipeId">The recipe id parameter.</param>
         /// <param name="startDate">The start date parameter.</param>
         /// <param name="timeOfDay">The time of day parameter.</param>
         /// <param name="portions">The portions parameter.</param>
@@ -117,10 +118,18 @@ namespace Rezepte.Web.Services
         /// <param>...</param>
         /// <param>...</param>
         /// <returns>The result. error: The error parameter. ok: The ok parameter.</returns>
-        public async Task<(bool ok, string? error)> UpdateEventAsync(string userId, string eventId, DateTime startDate, TimeSpan timeOfDay, int portions, RecurrenceType recurrence, WeekDays recurrenceDays, CancellationToken ct)
+        public async Task<(bool ok, string? error)> UpdateEventAsync(string userId, string eventId, string? recipeId, DateTime startDate, TimeSpan timeOfDay, int portions, RecurrenceType recurrence, WeekDays recurrenceDays, CancellationToken ct)
         {
             var ev = await _db.Set<CalendarEvent>().FirstOrDefaultAsync(e => e.Id == eventId && e.UserId == userId, ct);
             if (ev == null) return (false, "Event not found");
+
+            if (!string.IsNullOrWhiteSpace(recipeId))
+            {
+                var recipe = await _recipeService.GetByIdAsync(userId, recipeId, ct);
+                if (recipe == null) return (false, "Recipe not found");
+            }
+
+            ev.RecipeId = string.IsNullOrWhiteSpace(recipeId) ? null : recipeId;
             ev.StartDate = startDate.Date;
             ev.TimeOfDay = timeOfDay;
             ev.Portions = portions;

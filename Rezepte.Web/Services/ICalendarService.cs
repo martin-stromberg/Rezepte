@@ -50,6 +50,7 @@ namespace Rezepte.Web.Services
         /// </summary>
         /// <param name="userId">The user id parameter.</param>
         /// <param name="eventId">The event id parameter.</param>
+        /// <param name="recipeId">The recipe id parameter.</param>
         /// <param name="startDate">The start date parameter.</param>
         /// <param name="timeOfDay">The time of day parameter.</param>
         /// <param name="portions">The portions parameter.</param>
@@ -60,7 +61,7 @@ namespace Rezepte.Web.Services
         /// <param>...</param>
         /// <param>...</param>
         /// <returns>The result. error: The error parameter. ok: The ok parameter.</returns>
-        Task<(bool ok, string? error)> UpdateEventAsync(string userId, string eventId, DateTime startDate, TimeSpan timeOfDay, int portions, RecurrenceType recurrence, WeekDays recurrenceDays, CancellationToken ct);
+        Task<(bool ok, string? error)> UpdateEventAsync(string userId, string eventId, string? recipeId, DateTime startDate, TimeSpan timeOfDay, int portions, RecurrenceType recurrence, WeekDays recurrenceDays, CancellationToken ct);
         /// <summary>
         /// Initializes a new instance of the <see cref="Task"/> class.
         /// </summary>

@@ -72,20 +72,20 @@
                     <label class="form-label">Tageszeit</label>
                     <InputRadioGroup class="d-flex gap-2" @bind-Value="form.Period">
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Morning" />
-                            <label class="form-check-label">Morgens</label>
+                            <InputRadio class="form-check-input" id="periodMorningModal" Value="AppointmentPeriod.Morning" />
+                            <label class="form-check-label" for="periodMorningModal">Morgens</label>
                         </div>
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Noon" />
-                            <label class="form-check-label">Mittags</label>
+                            <InputRadio class="form-check-input" id="periodNoonModal" Value="AppointmentPeriod.Noon" />
+                            <label class="form-check-label" for="periodNoonModal">Mittags</label>
                         </div>
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Evening" />
-                            <label class="form-check-label">Abends</label>
+                            <InputRadio class="form-check-input" id="periodEveningModal" Value="AppointmentPeriod.Evening" />
+                            <label class="form-check-label" for="periodEveningModal">Abends</label>
                         </div>
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Night" />
-                            <label class="form-check-label">Nachts</label>
+                            <InputRadio class="form-check-input" id="periodNightModal" Value="AppointmentPeriod.Night" />
+                            <label class="form-check-label" for="periodNightModal">Nachts</label>
                         </div>
                     </InputRadioGroup>
                 </div>
@@ -119,6 +119,11 @@
                     <div class="alert alert-danger py-2">@submitError</div>
                 }
 
+                <div class="mb-2 form-check">
+                    <input class="form-check-input" type="checkbox" id="repeatWeeklyModal" @bind="isWeeklyRecurrence" />
+                    <label class="form-check-label" for="repeatWeeklyModal">@Localizer["RepeatWeekly"]</label>
+                </div>
+
                 <div class="mb-2">
                     <label class="form-label">@Localizer["WeeklyOn"]</label>
                     <div>
@@ -126,7 +131,7 @@
                         {
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" @bind="bindWeekDays[wd]" />
-                                <label class="form-check-label">@wd</label>
+                                <label class="form-check-label">@GetWeekDayName(wd)</label>
                             </div>
                         }
                     </div>
@@ -172,20 +177,20 @@ else
             <label class="form-label">Tageszeit</label>
             <InputRadioGroup class="d-flex gap-2" @bind-Value="form.Period">
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Morning" />
-                    <label class="form-check-label">Morgens</label>
+                    <InputRadio class="form-check-input" id="periodMorningInline" Value="AppointmentPeriod.Morning" />
+                    <label class="form-check-label" for="periodMorningInline">Morgens</label>
                 </div>
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Noon" />
-                    <label class="form-check-label">Mittags</label>
+                    <InputRadio class="form-check-input" id="periodNoonInline" Value="AppointmentPeriod.Noon" />
+                    <label class="form-check-label" for="periodNoonInline">Mittags</label>
                 </div>
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Evening" />
-                    <label class="form-check-label">Abends</label>
+                    <InputRadio class="form-check-input" id="periodEveningInline" Value="AppointmentPeriod.Evening" />
+                    <label class="form-check-label" for="periodEveningInline">Abends</label>
                 </div>
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Night" />
-                    <label class="form-check-label">Nachts</label>
+                    <InputRadio class="form-check-input" id="periodNightInline" Value="AppointmentPeriod.Night" />
+                    <label class="form-check-label" for="periodNightInline">Nachts</label>
                 </div>
             </InputRadioGroup>
         </div>
@@ -270,6 +275,7 @@ else
 
     private FormModel form = new();
     private Dictionary<WeekDays, bool> bindWeekDays = Enum.GetValues(typeof(WeekDays)).Cast<WeekDays>().Where(w => w != WeekDays.None).ToDictionary(w => (WeekDays)w, _ => false);
+    private bool isWeeklyRecurrence;
 
     // recipe picker state
     private bool showRecipePicker;
@@ -295,7 +301,7 @@ else
     private record RecipeSideDishDto(string Id, string Title, string? Description, string? ImageUrl, int Portions);
 
     private record CreateDto(string? RecipeId, DateTime StartDate, TimeSpan TimeOfDay, Int32 Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
-    private record UpdateDto(DateTime StartDate, TimeSpan TimeOfDay, Int32 Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
+    private record UpdateDto(string? RecipeId, DateTime StartDate, TimeSpan TimeOfDay, Int32 Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
 
     private enum AppointmentPeriod { Morning, Noon, Evening, Night }
 
@@ -314,6 +320,7 @@ else
             form.Recurrence = InitialEvent.Recurrence;
             form.RecurrenceDays = InitialEvent.RecurrenceDays;
             form.Period = MapTimeSpanToPeriod(form.TimeOfDay);
+            isWeeklyRecurrence = form.Recurrence == RecurrenceType.Weekly;
 
             // bindWeekDays aus RecurrenceDays setzen
             foreach (var k in bindWeekDays.Keys.ToList())
@@ -351,6 +358,7 @@ else
         {
             // Neu: Standardwerte zurücksetzen
             form = new FormModel();
+            isWeeklyRecurrence = false;
             foreach (var k in bindWeekDays.Keys.ToList()) bindWeekDays[k] = false;
             selectedRecipeTitle = null;
             selectedRecipeSnippet = null;
@@ -374,6 +382,7 @@ else
     {
         submitError = null;
         form.RecurrenceDays = bindWeekDays.Where(p => p.Value).Select(p => p.Key).Aggregate(WeekDays.None, (acc, d) => acc | d);
+        form.Recurrence = isWeeklyRecurrence ? RecurrenceType.Weekly : RecurrenceType.None;
 
         // Map selected period to a representative TimeSpan before sending to API
         form.TimeOfDay = MapPeriodToTimeSpan(form.Period);
@@ -400,7 +409,7 @@ else
             }
             else
             {
-                var dto = new UpdateDto(form.StartDate, form.TimeOfDay, form.Portions, form.Recurrence, form.RecurrenceDays);
+                var dto = new UpdateDto(form.RecipeId, form.StartDate, form.TimeOfDay, form.Portions, form.Recurrence, form.RecurrenceDays);
                 var resp = await Client.Http.PutAsJsonAsync($"api/calendar/{EditingId}", dto);
                 resp.EnsureSuccessStatusCode();
             }
@@ -433,6 +442,21 @@ else
         if (hour >= 11 && hour < 15) return AppointmentPeriod.Noon;
         if (hour >= 15 && hour < 21) return AppointmentPeriod.Evening;
         return AppointmentPeriod.Night;
+    }
+
+    private static string GetWeekDayName(WeekDays weekDay)
+    {
+        var dayOfWeek = weekDay switch
+        {
+            WeekDays.Monday => DayOfWeek.Monday,
+            WeekDays.Tuesday => DayOfWeek.Tuesday,
+            WeekDays.Wednesday => DayOfWeek.Wednesday,
+            WeekDays.Thursday => DayOfWeek.Thursday,
+            WeekDays.Friday => DayOfWeek.Friday,
+            WeekDays.Saturday => DayOfWeek.Saturday,
+            _ => DayOfWeek.Sunday
+        };
+        return System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(dayOfWeek);
     }
 
     private Task ShowRecipePickerAsync()
