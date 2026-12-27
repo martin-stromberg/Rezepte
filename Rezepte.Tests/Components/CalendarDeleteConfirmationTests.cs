@@ -59,7 +59,12 @@ public sealed class CalendarDeleteConfirmationTests : IAsyncLifetime
         var cut = RenderCalendar(client);
         cut.WaitForAssertion(() => cut.Find(".action-buttons .btn-outline-danger"));
 
-        await cut.InvokeAsync(() => cut.Find(".action-buttons .btn-outline-danger").Click());
+        // Click() only dispatches the event and does not wait for the async handler to finish;
+        // without awaiting ClickAsync(), this test would pass even if Delete() deleted the event
+        // right after a declined confirmation, because the server request below could race ahead
+        // of that handler. ClickAsync() awaits the handler's own Task, including the delete call
+        // it would make if the confirmation check were missing.
+        await cut.Find(".action-buttons .btn-outline-danger").ClickAsync(new());
 
         _context.JSInterop.VerifyInvoke("confirm", 1);
         var fromLocal = DateTime.SpecifyKind(today, DateTimeKind.Unspecified);
