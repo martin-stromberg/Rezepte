@@ -460,7 +460,7 @@ public class RezepteAppFixture : IAsyncLifetime
                     $"but the resolved path '{overriddenDllPath}' does not exist.");
             }
 
-            return overriddenDllPath;
+            return Path.Combine(ResolveStartDirectory(overrideDirectory), "Rezepte.Web.dll");
         }
 
         // A plain `dotnet build` output does not serve static assets correctly through
@@ -480,11 +480,21 @@ public class RezepteAppFixture : IAsyncLifetime
 
         if (File.Exists(dllPath))
         {
-            return dllPath;
+            return Path.Combine(ResolveStartDirectory(Path.GetDirectoryName(dllPath)!), "Rezepte.Web.dll");
         }
 
         ApplicationUnavailableSkipReason =
             $"Rezepte.Web is not published at '{dllPath}'. Run 'dotnet publish Rezepte.Web -c {configuration}' before running the browser tests.";
         return null;
     }
+
+    /// <summary>
+    /// Determines the directory the application process is actually started from, given the
+    /// resolved publish directory. Fixtures that must not share the publish directory's
+    /// <c>plugins</c> state with other fixtures or with a previous run of themselves override
+    /// this to start from their own copy instead.
+    /// </summary>
+    /// <param name="publishDirectory">The resolved publish directory.</param>
+    /// <returns>The directory to start the application process from.</returns>
+    protected virtual string ResolveStartDirectory(string publishDirectory) => publishDirectory;
 }

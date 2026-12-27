@@ -101,4 +101,39 @@ public class PluginWorkspaceBrowserTests
             _appFixture.UnblockPluginsWorkDirectory();
         }
     }
+
+    /// <summary>
+    /// Verifies the fixture's copy logic itself: a test-plugin directory added to the shared
+    /// publish directory's <c>plugins</c> folder after the fixture already started must not
+    /// appear in a fresh copy of the application directory, because only the shipped
+    /// <c>Rezepte.Import.Plugins.*</c> directories are carried over. The marker directory is
+    /// created only right before the copy, so the assertion cannot pass merely because the
+    /// target happened to be empty.
+    /// </summary>
+    [Fact]
+    public void ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory()
+    {
+        Assert.SkipUnless(_appFixture.ApplicationAvailable, _appFixture.ApplicationUnavailableSkipReason);
+
+        var sharedPublishDirectory = _appFixture.SharedPublishDirectory
+            ?? throw new InvalidOperationException("The application fixture has not been initialized.");
+        var markerDirectory = Directory.CreateDirectory(Path.Combine(
+            sharedPublishDirectory, "plugins", $"Rezepte.E2E.Marker.{Guid.NewGuid():N}")).FullName;
+        var copyTarget = Directory.CreateTempSubdirectory("rezepte-plugin-workspace-copy-test-").FullName;
+
+        try
+        {
+            PluginWorkspaceAppFixture.CopyApplicationDirectory(sharedPublishDirectory, copyTarget);
+
+            Directory.Exists(Path.Combine(copyTarget, "plugins", Path.GetFileName(markerDirectory))).Should().BeFalse(
+                "the copy must not carry test-plugin directories from the shared publish directory over");
+            Directory.Exists(Path.Combine(copyTarget, "plugins", "Rezepte.Import.Plugins.Backup")).Should().BeTrue(
+                "the copy must still carry the shipped plugins over");
+        }
+        finally
+        {
+            TempDirectoryCleanup.DeleteBestEffort(markerDirectory);
+            TempDirectoryCleanup.DeleteBestEffort(copyTarget);
+        }
+    }
 }
