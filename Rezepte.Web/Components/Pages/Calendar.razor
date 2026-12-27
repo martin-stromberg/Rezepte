@@ -36,7 +36,7 @@ else
 {
     @if (!string.IsNullOrWhiteSpace(editError))
     {
-        <div class="alert alert-danger" role="alert">@editError</div>
+        <div class="alert alert-danger calendar-edit-error" role="alert">@editError</div>
     }
 
     <div class="calendar-root">
@@ -199,6 +199,7 @@ else
     {
         isLoading = true;
         loadError = false;
+        editError = null;
         occurrences.Clear();
         recipePreviews.Clear();
 
@@ -389,6 +390,7 @@ else
     private async Task OnDialogSaved()
     {
         editRequestVersion++;
+        editError = null;
         showForm = false;
         await LoadMonthAsync(currentMonthStart);
     }
@@ -396,6 +398,7 @@ else
     private Task OnDialogCanceled()
     {
         editRequestVersion++;
+        editError = null;
         showForm = false;
         return Task.CompletedTask;
     }

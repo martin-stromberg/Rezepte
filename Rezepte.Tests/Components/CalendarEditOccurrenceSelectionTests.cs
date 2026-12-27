@@ -130,6 +130,43 @@ public sealed class CalendarEditOccurrenceSelectionTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// The error shown when <c>GET api/calendar/{id}</c> fails must not linger forever once the
+    /// user has moved on to a different month; before the fix, nothing reset <c>editError</c> on
+    /// month navigation, so it stayed visible even though it no longer described anything the
+    /// user was currently looking at.
+    /// </summary>
+    [Fact]
+    public async Task Edit_WhenLoadingTheOriginalEventFails_ThenChangingMonth_ShouldClearTheError()
+    {
+        var today = DateTime.Today;
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath == "/api/calendar")
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, ListJson("event-1", today, RecurrenceType.Weekly, WeekDays.Monday));
+            }
+
+            if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath == "/api/calendar/event-1")
+            {
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+
+        var cut = RenderCalendar(factory);
+        cut.WaitForAssertion(() => cut.Markup.Should().NotContain("lade…"), TimeSpan.FromSeconds(10));
+
+        await cut.InvokeAsync(() => cut.Find(".action-buttons .btn-outline-secondary").Click());
+        cut.WaitForAssertion(() => cut.Find(".alert-danger").TextContent.Should().NotBeNullOrWhiteSpace(), TimeSpan.FromSeconds(10));
+
+        await cut.InvokeAsync(() => cut.FindAll("button.btn-outline-secondary.btn-sm")[1].Click());
+        cut.WaitForAssertion(() => cut.Markup.Should().NotContain("lade…"), TimeSpan.FromSeconds(10));
+
+        cut.FindAll(".alert-danger").Should().BeEmpty("changing the month must clear a now-outdated edit-load error");
+    }
+
+    /// <summary>
     /// If <c>GET api/calendar/{id}</c> fails for a non-recurring event, there is no series start
     /// that a wrong date assumption could move, so <c>Edit</c> must still fall back to the
     /// already-displayed occurrence data and open the dialog, as it did before the hardening.
