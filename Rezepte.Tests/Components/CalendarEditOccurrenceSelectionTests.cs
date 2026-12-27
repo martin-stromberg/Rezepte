@@ -222,12 +222,12 @@ public sealed class CalendarEditOccurrenceSelectionTests : IAsyncLifetime
             if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath == "/api/calendar/event-a")
             {
                 await releaseEventA.Task;
-                return ApiClientTestFactory.Json(HttpStatusCode.OK, EventJson("event-a", null, today, RecurrenceType.None, WeekDays.None));
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, EventJson("event-a", null, today, RecurrenceType.None, WeekDays.None, portions: 1));
             }
 
             if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath == "/api/calendar/event-b")
             {
-                return ApiClientTestFactory.Json(HttpStatusCode.OK, EventJson("event-b", null, today.AddDays(1), RecurrenceType.None, WeekDays.None));
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, EventJson("event-b", null, today, RecurrenceType.None, WeekDays.None, portions: 9));
             }
 
             return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
@@ -247,7 +247,7 @@ public sealed class CalendarEditOccurrenceSelectionTests : IAsyncLifetime
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("input[type=date]").GetAttribute("value").Should().Be(today.AddDays(1).ToString("yyyy-MM-dd"),
+            cut.Find("input[type=number]").GetAttribute("value").Should().Be("9",
                 "the dialog must show event B's data once B's (faster) response has been applied");
         }, TimeSpan.FromSeconds(10));
 
@@ -255,23 +255,26 @@ public sealed class CalendarEditOccurrenceSelectionTests : IAsyncLifetime
         await editATask;
         await Task.Delay(200);
 
-        cut.Find("input[type=date]").GetAttribute("value").Should().Be(today.AddDays(1).ToString("yyyy-MM-dd"),
+        cut.Find("input[type=number]").GetAttribute("value").Should().Be("9",
             "event A's late, stale response must not overwrite event B's data once it finally arrives");
     }
 
     private static string ListJson(string id, DateTime occurrence, RecurrenceType recurrence, WeekDays recurrenceDays)
         => $$"""{"items":[{"id":"{{id}}","recipeId":null,"occurrence":"{{occurrence:yyyy-MM-ddTHH:mm:ss}}","portions":1,"recurrence":{{(int)recurrence}},"recurrenceDays":{{(int)recurrenceDays}}}]}""";
 
+    // Both events occur on the same day, distinguished by portions instead of date: a one-day
+    // offset between them breaks on the last day of any month, since the next occurrence would
+    // then fall in the following month and never render alongside the first.
     private static string TwoItemListJson(DateTime today)
         => $$"""
         {"items":[
             {"id":"event-a","recipeId":null,"occurrence":"{{today:yyyy-MM-ddTHH:mm:ss}}","portions":1,"recurrence":0,"recurrenceDays":0},
-            {"id":"event-b","recipeId":null,"occurrence":"{{today.AddDays(1):yyyy-MM-ddTHH:mm:ss}}","portions":1,"recurrence":0,"recurrenceDays":0}
+            {"id":"event-b","recipeId":null,"occurrence":"{{today:yyyy-MM-ddTHH:mm:ss}}","portions":9,"recurrence":0,"recurrenceDays":0}
         ]}
         """;
 
-    private static string EventJson(string id, string? recipeId, DateTime startDate, RecurrenceType recurrence, WeekDays recurrenceDays)
-        => $$"""{"id":"{{id}}","recipeId":{{(recipeId is null ? "null" : $"\"{recipeId}\"")}},"startDate":"{{startDate:yyyy-MM-ddTHH:mm:ss}}","timeOfDay":"18:00:00","portions":1,"recurrence":{{(int)recurrence}},"recurrenceDays":{{(int)recurrenceDays}}}""";
+    private static string EventJson(string id, string? recipeId, DateTime startDate, RecurrenceType recurrence, WeekDays recurrenceDays, int portions = 1)
+        => $$"""{"id":"{{id}}","recipeId":{{(recipeId is null ? "null" : $"\"{recipeId}\"")}},"startDate":"{{startDate:yyyy-MM-ddTHH:mm:ss}}","timeOfDay":"18:00:00","portions":{{portions}},"recurrence":{{(int)recurrence}},"recurrenceDays":{{(int)recurrenceDays}}}""";
 
     private static DateTime FirstWeekdayOfMonth(int year, int month, DayOfWeek dayOfWeek)
     {
