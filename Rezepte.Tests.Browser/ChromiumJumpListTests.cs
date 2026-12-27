@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using System.Text;
+using System.Threading;
 using FluentAssertions;
 using Microsoft.Playwright;
 using Rezepte.Tests.Browser.Infrastructure;
@@ -16,24 +16,11 @@ namespace Rezepte.Tests.Browser;
 /// (navigation, window close), so the test waits before comparing the directory's contents.
 /// </summary>
 [Trait(TestCategories.Category, TestCategories.OsInterface)]
-public sealed class ChromiumJumpListTests : IAsyncLifetime
+public sealed class ChromiumJumpListTests
 {
     private static readonly TimeSpan JumpListUpdateDelay = TimeSpan.FromSeconds(12);
-
-    private IPlaywright? _playwright;
-
-    /// <inheritdoc />
-    public async ValueTask InitializeAsync()
-    {
-        _playwright = await Playwright.CreateAsync();
-    }
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
-    {
-        _playwright?.Dispose();
-        return ValueTask.CompletedTask;
-    }
+    private const int MaxReadAttempts = 3;
+    private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(50);
 
     /// <summary>
     /// Starts the full Chromium build in its new headless mode with a persistent profile through
@@ -45,6 +32,8 @@ public sealed class ChromiumJumpListTests : IAsyncLifetime
     public async Task LaunchPersistentContextAsync_FullChromiumOnWindows_CreatesNoCustomDestinationsFile()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Jumplist artifacts only exist on Windows.");
+
+        using var playwright = await Playwright.CreateAsync();
 
         var profileName = $"rezepte-jumplist-test-{Guid.NewGuid():N}";
         var userDataDir = Path.Combine(Path.GetTempPath(), "rezepte-jumplist-tests", profileName);
@@ -58,7 +47,7 @@ public sealed class ChromiumJumpListTests : IAsyncLifetime
             IBrowserContext context;
             try
             {
-                context = await ChromiumLauncher.LaunchPersistentContextAsync(_playwright!, userDataDir, fullChromium: true);
+                context = await ChromiumLauncher.LaunchPersistentContextAsync(playwright, userDataDir, fullChromium: true);
             }
             catch (PlaywrightException ex)
             {
@@ -85,9 +74,16 @@ public sealed class ChromiumJumpListTests : IAsyncLifetime
         }
         finally
         {
-            foreach (var attributedChange in FindChangesAttributedToProfile(before, CaptureCustomDestinations(), profileName))
+            try
             {
-                TempDirectoryCleanup.DeleteFileBestEffort(attributedChange);
+                foreach (var attributedChange in FindChangesAttributedToProfile(before, CaptureCustomDestinations(), profileName))
+                {
+                    TempDirectoryCleanup.DeleteFileBestEffort(attributedChange);
+                }
+            }
+            catch (IOException ex)
+            {
+                Console.Error.WriteLine($"Failed to clean up jumplist artifacts for this test run: {ex.Message}");
             }
 
             TempDirectoryCleanup.DeleteBestEffort(userDataDir);
@@ -99,6 +95,14 @@ public sealed class ChromiumJumpListTests : IAsyncLifetime
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Microsoft", "Windows", "Recent", "CustomDestinations");
 
+    /// <summary>
+    /// Snapshots the <c>CustomDestinations</c> directory. The directory is shared with every
+    /// other application on the machine, so a file can be deleted or briefly locked by another
+    /// process between enumeration and reading; such files are skipped (reported to
+    /// <see cref="Console.Error"/> after a short retry for a lock) rather than failing the test
+    /// with a reason unrelated to the launch standard.
+    /// </summary>
+    /// <returns>The directory's current entries, keyed by file name.</returns>
     private static IReadOnlyDictionary<string, CustomDestinationsEntry> CaptureCustomDestinations()
     {
         var directory = GetCustomDestinationsDirectory();
@@ -107,13 +111,45 @@ public sealed class ChromiumJumpListTests : IAsyncLifetime
             return new Dictionary<string, CustomDestinationsEntry>(StringComparer.OrdinalIgnoreCase);
         }
 
-        return Directory.EnumerateFiles(directory)
-            .Select(path => new CustomDestinationsEntry(
-                Path.GetFileName(path),
-                new FileInfo(path).Length,
-                File.GetLastWriteTimeUtc(path),
-                Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))))
-            .ToDictionary(entry => entry.FileName, entry => entry, StringComparer.OrdinalIgnoreCase);
+        var entries = new Dictionary<string, CustomDestinationsEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in Directory.EnumerateFiles(directory))
+        {
+            var entry = TryReadEntry(path);
+            if (entry is not null)
+            {
+                entries[entry.FileName] = entry;
+            }
+        }
+
+        return entries;
+    }
+
+    private static CustomDestinationsEntry? TryReadEntry(string path)
+    {
+        for (var attempt = 1; attempt <= MaxReadAttempts; attempt++)
+        {
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                var hash = Convert.ToHexString(SHA256.HashData(stream));
+                return new CustomDestinationsEntry(Path.GetFileName(path), stream.Length, File.GetLastWriteTimeUtc(path), hash);
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+            catch (IOException) when (attempt < MaxReadAttempts)
+            {
+                Thread.Sleep(ReadRetryDelay);
+            }
+            catch (IOException ex)
+            {
+                Console.Error.WriteLine($"Skipping '{path}': still locked by another process after {MaxReadAttempts} attempts ({ex.Message}).");
+                return null;
+            }
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<string> FindChangesAttributedToProfile(
@@ -131,8 +167,16 @@ public sealed class ChromiumJumpListTests : IAsyncLifetime
 
     private static bool FileReferencesProfile(string path, string profileName)
     {
-        var text = Encoding.Unicode.GetString(File.ReadAllBytes(path));
-        return text.Contains(profileName, StringComparison.Ordinal);
+        try
+        {
+            return CustomDestinationsProfileMatcher.ContainsProfileReference(File.ReadAllBytes(path), profileName);
+        }
+        catch (IOException)
+        {
+            // The file vanished or is locked between the snapshot and this read; it cannot be
+            // attributed to the profile either way, so it is treated as unrelated.
+            return false;
+        }
     }
 
     private sealed record CustomDestinationsEntry(string FileName, long Size, DateTime LastWriteTimeUtc, string Sha256);
