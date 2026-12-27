@@ -235,11 +235,12 @@ public sealed class CalendarEventDialogTests : IDisposable
     }
 
     /// <summary>
-    /// If the user deliberately changes the date field, the newly entered date must be sent as
-    /// the start date, not the series' original start date.
+    /// If the user deliberately changes the date field of a weekly series and confirms the
+    /// resulting warning, the newly entered date must be sent as the start date, not the
+    /// series' original start date.
     /// </summary>
     [Fact]
-    public async Task SubmitForm_InEditModeWithChangedDate_ShouldSendTheNewlyEnteredDate()
+    public async Task SubmitForm_InEditModeWithChangedDate_WhenConfirmed_ShouldSendTheNewlyEnteredDate()
     {
         var factory = new ApiClientTestFactory(request =>
         {
@@ -260,6 +261,70 @@ public sealed class CalendarEventDialogTests : IDisposable
         var userChosenDate = new DateTime(2026, 6, 16);
         var initialEvent = new CalendarEventDto(
             "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        _context.JSInterop.Setup<bool>("confirm", _ => true).SetResult(true);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.Find("input[type=date]").Change(userChosenDate.ToString("yyyy-MM-dd")));
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        _context.JSInterop.VerifyInvoke("confirm", 1);
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
+        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
+        var body = await putRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain($"\"startDate\":\"{userChosenDate:yyyy-MM-dd}T00:00:00\"");
+    }
+
+    /// <summary>
+    /// If the user deliberately changes the date field of a weekly series but declines the
+    /// resulting warning, the dialog must not save, so the series' earlier occurrences are not
+    /// silently dropped.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_InEditModeWithChangedDate_WhenDeclined_ShouldNotSave()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var seriesStartDate = new DateTime(2026, 5, 5);
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var userChosenDate = new DateTime(2026, 6, 16);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        _context.JSInterop.Setup<bool>("confirm", _ => true).SetResult(false);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.Find("input[type=date]").Change(userChosenDate.ToString("yyyy-MM-dd")));
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        _context.JSInterop.VerifyInvoke("confirm", 1);
+        factory.Requests.Should().BeEmpty("declining the warning must leave the dialog open and unsaved");
+    }
+
+    /// <summary>
+    /// Changing the date of an event that is not part of a weekly series must save immediately,
+    /// without any confirmation, because there is no series start that could be moved.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_InEditModeWithChangedDate_ForANonRecurringEvent_ShouldNotAskForConfirmation()
+    {
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var userChosenDate = new DateTime(2026, 6, 16);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.None, WeekDays.None);
         var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
         cut.WaitForAssertion(() => cut.Find("input[type=date]"));
 
@@ -267,9 +332,7 @@ public sealed class CalendarEventDialogTests : IDisposable
         await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
 
         cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
-        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
-        var body = await putRequest.Content!.ReadAsStringAsync();
-        body.Should().Contain($"\"startDate\":\"{userChosenDate:yyyy-MM-dd}T00:00:00\"");
+        _context.JSInterop.VerifyNotInvoke("confirm");
     }
 
     /// <summary>

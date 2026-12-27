@@ -4,10 +4,12 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
 @using System.Security.Claims
+@using Microsoft.JSInterop
 @inject ApiClient Client
 @inject IRecipeService RecipeService
 @inject ILogger<Rezepte.Web.Components.Shared.CalendarEventDialog> Logger
 @inject IStringLocalizer<UiStrings> Localizer
+@inject IJSRuntime JS
 
 @* Render content: modal (zentriert) oder inline *@
 @if (Modal)
@@ -303,6 +305,12 @@ else
     private DateTime displayedStartDateAtLoad;
     private DateTime seriesStartDateAtLoad;
 
+    // Whether the event being edited was part of a weekly series when the dialog was opened,
+    // captured once and independent of the "Wöchentlich wiederholen" checkbox the user may
+    // toggle afterwards; used to decide whether a deliberate date change is about to move an
+    // existing series' start (and silently drop its earlier occurrences), which needs a warning.
+    private bool wasWeeklyAtLoad;
+
     // DTOs / local types
     private record RecipeSearchResultDto(string Id, string Title, string? Snippet, string? PrimaryImageUrl, int? DefaultPortions);
     private record RecipeSideDishDto(string Id, string Title, string? Description, string? ImageUrl, int Portions);
@@ -330,6 +338,7 @@ else
             form.RecurrenceDays = InitialEvent.RecurrenceDays;
             form.Period = MapTimeSpanToPeriod(form.TimeOfDay);
             isWeeklyRecurrence = form.Recurrence == RecurrenceType.Weekly;
+            wasWeeklyAtLoad = form.Recurrence == RecurrenceType.Weekly;
 
             // bindWeekDays aus RecurrenceDays setzen
             foreach (var k in bindWeekDays.Keys.ToList())
@@ -370,6 +379,7 @@ else
             displayedStartDateAtLoad = form.StartDate;
             seriesStartDateAtLoad = form.StartDate;
             isWeeklyRecurrence = false;
+            wasWeeklyAtLoad = false;
             foreach (var k in bindWeekDays.Keys.ToList()) bindWeekDays[k] = false;
             selectedRecipeTitle = null;
             selectedRecipeSnippet = null;
@@ -404,6 +414,29 @@ else
         {
             submitError = Localizer["WeekDaySelectedWithoutWeeklyRecurrence"];
             return;
+        }
+
+        // A deliberate date change on an event that was part of a weekly series when the dialog
+        // was opened, and that is still weekly, would be sent below as the series' new
+        // StartDate, silently dropping every earlier occurrence. Warn before doing that, the same
+        // way Calendar.razor's Delete() warns before removing a whole series.
+        if (EditingId != null && wasWeeklyAtLoad && isWeeklyRecurrence && form.StartDate != displayedStartDateAtLoad)
+        {
+            var confirmed = false;
+            try
+            {
+                confirmed = await JS.InvokeAsync<bool>("confirm", Localizer["ConfirmMoveSeriesStart"].Value);
+            }
+            catch (JSDisconnectedException)
+            {
+                // circuit is already gone; there is no client left to confirm on — do not save
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "The move-series-start confirmation for event {EditingId} could not be shown", EditingId);
+            }
+
+            if (!confirmed) return;
         }
 
         form.RecurrenceDays = selectedWeekDays;
