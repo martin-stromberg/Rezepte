@@ -196,9 +196,13 @@ function waitFor(predicate, timeoutMs = 120000, intervalMs = 500) {
     await page.goto(`${baseUrl}/recipes/search?q=&page=1&pageSize=100`, { waitUntil: 'load' });
     const firstRecipe = page.locator('.list-group .list-group-item').first();
     if (await firstRecipe.count() > 0) {
-      const href = await firstRecipe.getAttribute('href');
-      if (href) {
-        await page.goto(`${baseUrl}${href}`, { waitUntil: 'load' });
+      // The anchor's href attribute is relative (e.g. "recipes/{id}"), resolved against the
+      // app's <base href> by the browser. Reading the DOM property instead of the attribute
+      // gets that already-resolved absolute URL, instead of naively concatenating baseUrl with
+      // a relative path that is missing its leading slash.
+      const absoluteHref = await firstRecipe.evaluate(el => el.href);
+      if (absoluteHref) {
+        await page.goto(absoluteHref, { waitUntil: 'load' });
         await page.waitForTimeout(1000);
         await page.screenshot({ path: path.join(outputDir, 'recipe-detail.png'), fullPage: false });
       }
