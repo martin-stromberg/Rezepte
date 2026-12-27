@@ -3,11 +3,13 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Rezepte.Web.Components.Shared
 @using Rezepte.Web.Models
+@using Microsoft.JSInterop
 @rendermode InteractiveServer
 @inject ApiClient Client
 @inject NavigationManager Nav
 @inject ILogger<Rezepte.Web.Components.Pages.Calendar> Logger
 @inject IStringLocalizer<UiStrings> Localizer
+@inject IJSRuntime JS
 
 <PageTitle>@Localizer["MyCalendar"]</PageTitle>
 
@@ -325,6 +327,26 @@ else
 
     private async Task Delete(string eventId)
     {
+        var occ = occurrences.FirstOrDefault(o => o.EventId == eventId);
+        if (occ != null && occ.Recurrence == RecurrenceType.Weekly)
+        {
+            var confirmed = false;
+            try
+            {
+                confirmed = await JS.InvokeAsync<bool>("confirm", Localizer["ConfirmDeleteRecurringSeries"].Value);
+            }
+            catch (JSDisconnectedException)
+            {
+                // circuit is already gone; there is no client left to confirm on — do not delete
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "The delete confirmation for calendar event {EventId} could not be shown", eventId);
+            }
+
+            if (!confirmed) return;
+        }
+
         await Client.Http.DeleteAsync($"api/calendar/{eventId}");
         await LoadMonthAsync(currentMonthStart);
     }
