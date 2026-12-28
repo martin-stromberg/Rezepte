@@ -137,11 +137,14 @@ public class PluginWorkspaceBrowserTests
 
             File.WriteAllText(Path.Combine(source, "plugins", ".install-state.json"), "{}");
 
-            foreach (var runtimeDirectory in new[] { "logs", "data-protection-keys", "exports", "updates" })
+            foreach (var runtimeDirectory in new[] { "logs", "exports", "updates" })
             {
                 var directory = Directory.CreateDirectory(Path.Combine(source, runtimeDirectory)).FullName;
                 File.WriteAllText(Path.Combine(directory, "runtime-file.txt"), "runtime data");
             }
+
+            var keyRingDirectory = Directory.CreateDirectory(Path.Combine(source, "data-protection-keys")).FullName;
+            File.WriteAllText(Path.Combine(keyRingDirectory, "key-12345.xml"), "<key />");
 
             var ordinarySubdirectory = Directory.CreateDirectory(Path.Combine(source, "wwwroot", "css")).FullName;
             File.WriteAllText(Path.Combine(ordinarySubdirectory, "site.css"), "body {}");
@@ -157,11 +160,15 @@ public class PluginWorkspaceBrowserTests
             File.Exists(Path.Combine(copyTarget, "plugins", ".install-state.json")).Should().BeFalse(
                 "the copy must not carry the shared install-state file over");
 
-            foreach (var runtimeDirectory in new[] { "logs", "data-protection-keys", "exports", "updates" })
+            foreach (var runtimeDirectory in new[] { "logs", "exports", "updates" })
             {
                 Directory.Exists(Path.Combine(copyTarget, runtimeDirectory)).Should().BeFalse(
                     $"the copy must not carry the runtime directory '{runtimeDirectory}' over");
             }
+
+            File.Exists(Path.Combine(copyTarget, "data-protection-keys", "key-12345.xml")).Should().BeTrue(
+                "an existing key ring must be carried over so the fixture's application reuses it instead of " +
+                "generating a new key under its deliberately broken TMP/TEMP/TMPDIR environment");
 
             File.Exists(Path.Combine(copyTarget, "wwwroot", "css", "site.css")).Should().BeTrue(
                 "ordinary subdirectories must be carried over recursively");

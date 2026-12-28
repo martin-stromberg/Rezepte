@@ -15,7 +15,7 @@ public sealed class PluginWorkspaceAppFixture : RezepteAppFixture
 {
     private const string PluginDirectoryName = "Rezepte.E2E.TestPlugin";
     private const string ShippedPluginDirectoryPrefix = "Rezepte.Import.Plugins.";
-    private static readonly string[] ExcludedRuntimeDirectories = ["logs", "data-protection-keys", "exports", "updates"];
+    private static readonly string[] ExcludedRuntimeDirectories = ["logs", "exports", "updates"];
 
     private readonly GitHubStubServer _gitHubStub = GitHubStubServer.Start();
     private readonly string _blockerRoot = Directory.CreateTempSubdirectory("rezepte-plugin-workspace-tests-").FullName;
@@ -170,7 +170,10 @@ public sealed class PluginWorkspaceAppFixture : RezepteAppFixture
     /// <c>plugins</c> directory is special-cased: only the shipped <c>Rezepte.Import.Plugins.*</c>
     /// directories are carried over, so neither test plugins nor <c>.install-state.json</c> reach
     /// the copy. Runtime directories that other, parallel application processes write to
-    /// (<c>logs</c>, <c>data-protection-keys</c>, <c>exports</c>, <c>updates</c>) are not copied.
+    /// (<c>logs</c>, <c>exports</c>, <c>updates</c>) are not copied. <c>data-protection-keys</c>
+    /// is copied like an ordinary subdirectory: starting the fixture's application with an empty
+    /// key ring would force it to generate a new key on first use, which fails under this
+    /// fixture's deliberately broken <c>TMP</c>/<c>TEMP</c>/<c>TMPDIR</c> environment.
     /// </summary>
     /// <param name="sourceDirectory">The publish directory.</param>
     /// <param name="targetDirectory">The fixture's own application directory.</param>
