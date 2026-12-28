@@ -34,7 +34,8 @@ public class RemoteContentHttpClientTests
     [InlineData("http://[::1]/")]
     public async Task Request_ShouldBlockInternalAddressLiteral(string url)
     {
-        using var client = new HttpClient(RemoteContentHttpClient.CreateHandler((_, _) => throw new InvalidOperationException("No DNS lookup expected.")));
+        // Asserts no DNS lookup happens for an address that must already be blocked before one.
+        using var client = new HttpClient(RemoteContentHttpClient.CreateHandler((_, _) => throw new InvalidOperationException("No DNS lookup expected."))); // stub-check: intentional
 
         var act = () => client.GetAsync(url);
 

@@ -163,6 +163,9 @@ public sealed class AdminExportsControllerTests
     /// HTTP 400 and HTTP 500 restore error responses do not contain internal exception messages
     /// thrown by <see cref="IExportService"/>.
     /// </summary>
+    /// <param name="throwInvalidData">Whether the fake export service throws <see cref="InvalidDataException"/> (true) or <see cref="InvalidOperationException"/> (false).</param>
+    /// <param name="expectedStatus">The HTTP status code the endpoint is expected to return for that exception.</param>
+    /// <param name="expectedTitle">The problem-details title the endpoint is expected to return for that exception.</param>
     [Theory]
     [InlineData(true, HttpStatusCode.BadRequest, "Invalid restore archive")]
     [InlineData(false, HttpStatusCode.InternalServerError, "Restore failed")]
@@ -288,13 +291,15 @@ public sealed class AdminExportsControllerTests
         }
     }
 
+    // This fake only exercises RestoreFromZipAsync; the other two members must never be
+    // called by this test and throw permanently on purpose (not forgotten placeholders).
     private sealed class FailingRestoreExportService(Exception exceptionToThrow) : IExportService
     {
         public Task<Stream> ExportUserAsync(string userId, bool includeImages, bool includePdf, CancellationToken ct = default)
-            => throw new NotSupportedException();
+            => throw new NotSupportedException(); // stub-check: intentional
 
         public Task<Stream> ExportAllAsync(string adminUserId, bool includeImages, bool includePdf, CancellationToken ct = default)
-            => throw new NotSupportedException();
+            => throw new NotSupportedException(); // stub-check: intentional
 
         public Task RestoreFromZipAsync(Stream zipStream, string adminUserId, CancellationToken ct = default)
             => throw exceptionToThrow;
