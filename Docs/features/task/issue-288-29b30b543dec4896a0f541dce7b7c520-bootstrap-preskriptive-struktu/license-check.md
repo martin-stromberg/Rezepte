@@ -3,8 +3,8 @@
 ## unbewiesen
 
 - Die Eignung der QuestPDF-Community-Lizenz (Kategorie 1 „Individuelle Nutzung" bzw. Kategorie 5 „Open-Source-Projekt") beruht auf Selbstzertifizierung durch den Lizenznehmer und auf den in der Umgebungsbeschreibung dokumentierten Fakten (persönliches, nicht-kommerzielles Projekt ohne Umsatz, öffentliches MIT-lizenziertes Repository). Ein Nachweis des tatsächlichen Jahresumsatzes/Geschäftsmodells wurde nicht erbracht und ist durch diesen Agenten nicht erbringbar.
-- Die npm-Lizenzen von `semantic-release` und den `@semantic-release/*`-Paketen sowie `playwright`, `pngjs`, `gifenc` wurden nur über `npm view <paket> license` gegen die npm-Registry abgefragt (kein lokales `node_modules`, keine Installation vorhanden); eine Prüfung der tatsächlich mitgelieferten `LICENSE`-Datei je Paket fand nicht statt.
-- Transitive npm-Abhängigkeiten (z. B. von `semantic-release` selbst) wurden nicht ermittelt, da kein `package-lock.json`-Eintrag mit vollständigem Abhängigkeitsbaum ausgewertet und kein Werkzeug wie `license-checker` eingesetzt wurde.
+- Die npm-Lizenzen von `semantic-release` und den `@semantic-release/*`-Paketen sowie `playwright`, `pngjs`, `gifenc` wurden nicht gegen eine installierte `node_modules`-Kopie oder eine mitgelieferte `LICENSE`-Datei je Paket geprüft (kein `node_modules` im Arbeitsverzeichnis vorhanden).
+- Transitive npm-Abhängigkeiten (z. B. von `semantic-release` selbst) wurden nicht ermittelt, da kein vollständiger Abhängigkeitsbaum ausgewertet und kein Werkzeug wie `license-checker` eingesetzt wurde.
 
 ## kaputt
 
@@ -23,13 +23,15 @@ Keine.
 ## Projektlizenz und Vertriebsmodell
 
 - Projektlizenz: MIT (Quelle: `LICENSE` im Repository-Root, mit zusätzlichem, nicht rechtlich bindendem Hinweis „AI Training Restriction")
-- Vertriebsmodell: Öffentliches Open-Source-Release (GitHub, `martin-stromberg/Rezepte`) **und** Betrieb als persönlicher Netzwerkdienst durch den Projekteigentümer selbst (laut Umgebungsbeschreibung der Entwicklungsmaschine, Revision r2, Stand 2026-12-27: Eigenbetrieb ohne kommerziellen Charakter, keine Fremdkunden/Umsatz bekannt)
+- Vertriebsmodell: Öffentliches Open-Source-Release (GitHub, `martin-stromberg/Rezepte`) **und** Betrieb als persönlicher Netzwerkdienst durch den Projekteigentümer selbst (laut Umgebungsbeschreibung der Entwicklungsmaschine, Revision r2, Prüfdatum 2026-12-28: Eigenbetrieb ohne kommerziellen Charakter, keine Fremdkunden/Umsatz bekannt)
 
-## Diff gegenüber Fork-Punkt
+## Diff gegenüber Fork-Punkt (Iteration 2, nach Korrektur-Commit `bdaca5a`)
 
-`git merge-base HEAD origin/staging` und `git merge-base HEAD 890af6b` liefern beide `890af6b66d79bc8d3e0f9678e37807f0bc769842` — der vom Auftraggeber genannte Fork-Punkt ist bestätigt.
+`git merge-base HEAD origin/staging` liefert `890af6b66d79bc8d3e0f9678e37807f0bc769842` — der vom Auftraggeber genannte Fork-Punkt ist bestätigt.
 
-`git diff --name-only --diff-filter=AM 890af6b HEAD` auf allen relevanten Manifestmustern (`*.csproj`, `packages.lock.json`, `package.json`, `package-lock.json`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `pom.xml`, `*.gradle*`, `requirements.txt`, `pyproject.toml`, `Directory.Packages.props`, `packages.config`) ergibt **keine Treffer** — es wurde im Branch keine Abhängigkeit hinzugefügt, entfernt oder in der Version geändert. Die Aussage aus dem Auftrag ist damit bestätigt, nicht nur übernommen.
+`git diff --name-only --diff-filter=AM 890af6b66d79bc8d3e0f9678e37807f0bc769842 HEAD` auf allen relevanten Manifestmustern (`*.csproj`, `packages.config`, `Directory.Packages.props`, `package.json`, `package-lock.json`, `yarn.lock`, `requirements.txt`, `pyproject.toml`, `Pipfile.lock`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `pom.xml`, `build.gradle`, `build.gradle.kts`) ergibt **keine Treffer**. Der Korrektur-Commit `bdaca5a` (ungenutztes `using` entfernt, `.gitignore`-Kommentar korrigiert) hat damit, wie vom Auftraggeber angegeben und hier eigenständig anhand des Diffs verifiziert, keine Abhängigkeit hinzugefügt, entfernt oder in der Version geändert. Der gesamte Branch (seit `890af6b`) enthält keine Abhängigkeitsänderung.
+
+Zusätzlich zur reinen Diff-Prüfung wurde `dotnet list Rezepte.sln package --include-transitive` erneut ausgeführt: Das Ergebnis (Paketnamen und Versionen, u. a. QuestPDF 2026.9.2, msTools.Updater 0.10.4, Serilog-Ökosystem, Microsoft.* 10.0.7–11.0.1, Microsoft.IdentityModel.* 8.19.2) stimmt mit dem vorherigen Prüflauf (Iteration 1) überein — keine Drift festgestellt.
 
 ## Abhängigkeiten
 
@@ -85,5 +87,5 @@ Keine festgestellten Unstimmigkeiten. Zwei Pakete (QuestPDF, FluentAssertions) v
 ## Einschränkungen der Prüfung
 
 - Die Eignung der Community-Lizenzen von QuestPDF und FluentAssertions beruht auf dokumentierten Fakten zum Projekt (persönliches, nicht-kommerzielles, öffentliches MIT-Projekt), nicht auf einer rechtlichen Prüfung des tatsächlichen Umsatzes/Geschäftsmodells.
-- Für die vier npm-Pakete von `semantic-release`/`@semantic-release/*` sowie `playwright`, `pngjs`, `gifenc` wurde die Lizenz ausschließlich über `npm view <paket> license` gegen die npm-Registry abgefragt (kein installiertes `node_modules`); die tatsächlich mitgelieferte `LICENSE`-Datei wurde nicht gegengeprüft. Deren transitive Abhängigkeiten wurden nicht ermittelt.
+- Für die vier npm-Pakete von `semantic-release`/`@semantic-release/*` sowie `playwright`, `pngjs`, `gifenc` wurde keine installierte `node_modules`-Kopie oder mitgelieferte `LICENSE`-Datei je Paket gegengeprüft; deren transitive Abhängigkeiten wurden nicht ermittelt.
 - Diese Prüfung bewertet ausschließlich Software-Lizenzkompatibilität, keine Patente, Markenrechte oder sonstigen Rechtsfragen, und ersetzt keine rechtliche Prüfung durch eine Juristin/einen Juristen.
