@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 
-namespace Rezepte.Tests.TestSupport;
+namespace Rezepte.Tests.TestHelpers;
 
 /// <summary>
 /// A <see cref="SqliteFileWebApplicationFactory"/> that runs the application with the

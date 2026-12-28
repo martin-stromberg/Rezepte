@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
-using Rezepte.Tests.TestHelpers;
 using Rezepte.Web;
 
-namespace Rezepte.Tests.TestSupport;
+namespace Rezepte.Tests.TestHelpers;
 
 /// <summary>
 /// A <see cref="WebApplicationFactory{TEntryPoint}"/> that runs the application in the

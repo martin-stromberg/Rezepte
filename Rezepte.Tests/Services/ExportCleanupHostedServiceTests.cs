@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using Moq;
 using Rezepte.Web.Services;
 using Xunit;

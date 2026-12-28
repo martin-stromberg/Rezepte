@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Moq;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Controllers;
 using Rezepte.Web.Services;
 using Rezepte.Web.Services.BackgroundJobs;

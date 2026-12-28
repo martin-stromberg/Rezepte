@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using System.Net;
 using Xunit;
 

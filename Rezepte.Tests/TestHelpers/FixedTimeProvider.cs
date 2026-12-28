@@ -1,4 +1,4 @@
-namespace Rezepte.Tests.TestSupport;
+namespace Rezepte.Tests.TestHelpers;
 
 /// <summary>
 /// Minimal controllable <see cref="TimeProvider"/> for tests.

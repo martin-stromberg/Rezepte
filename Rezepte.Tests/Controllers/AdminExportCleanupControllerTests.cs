@@ -3,7 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using Moq;
 using Rezepte.Web.Controllers;
 using Rezepte.Web.Services;

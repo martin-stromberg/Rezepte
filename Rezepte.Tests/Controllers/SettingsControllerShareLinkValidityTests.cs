@@ -2,7 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Controllers;
 using Rezepte.Web.Services;
 using System.Net;
