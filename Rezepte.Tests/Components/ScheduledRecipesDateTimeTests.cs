@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Rezepte.Tests.TestSupport;
 using Rezepte.Tests.ViewModels;
 using Rezepte.Web;
-using Rezepte.Web.Components.Pages;
+using Rezepte.Web.Components.Shared;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services;
 using Xunit;
