@@ -2,7 +2,7 @@
 
 Aufgaben ab Nr. 11 sind gesperrt, bis der Repository-Inhaber über Regeltext und alle IDs entschieden hat und der Nachweis committet ist (Nr. 5 bis 10). Aufgaben mit einer ID (K1–K16) entfallen, wenn die ID nicht freigegeben wird; die Abweichung wird dann als Ausnahme in `AGENTS.md` aufgenommen.
 
-Stand nach `/review-plan` (2026-12-28, Commit `7f5c215`): Nr. 1 bis 61 umgesetzt. Offen sind Nr. 62 bis 68; sie bilden Schritt 20 „Gesamtprüfung“ und folgen später. Die Spalte „Testnachweis“ nennt den Test, der die Aufgabe absichert. Ein protokollierter Testlauf nach der Umsetzung liegt noch nicht vor (Nr. 63).
+Stand nach der Abschlussprüfung (2026-12-28): Alle 68 Aufgaben umgesetzt. Die Spalte „Testnachweis“ nennt den Test, der die Aufgabe absichert.
 
 | # | Bereich | Aufgabe | Status | Testnachweis |
 |---|---------|---------|--------|--------------|
@@ -67,13 +67,13 @@ Stand nach `/review-plan` (2026-12-28, Commit `7f5c215`): Nr. 1 bis 61 umgesetzt
 | 59 | Dokumentation | Ordnerzeile in `.github/copilot-instructions.md` (4.3, .NET MAUI) entfernen | Erledigt | Kein direkter Test; Commit `735c8a5` |
 | 60 | Dokumentation | Ressourcenpfad in `.github/copilot-instructions.md` (Abschnitt 7) an die Konvention angleichen | Erledigt | Kein direkter Test; Commit `735c8a5` |
 | 61 | Dokumentation | Eintrag in `changes.log` ergänzen | Erledigt | Kein direkter Test; Commit `735c8a5` |
-| 62 | Prüfung | Release-Build der Solution und Formatprüfung ausführen | Offen | — |
-| 63 | Prüfung | Alle drei Testreihen ausführen und Testanzahl mit dem Ausgangszustand vergleichen | Offen | — |
-| 64 | Prüfung | Profil, Passwortänderung, Nutzungsstatistik, geplante Rezepte auf der Startseite sowie Export, Exportliste und Download einmal manuell aufrufen (K1, K8, K11, K12, K15) | Offen | — |
-| 65 | Prüfung | Regelabgleich R1–R29 mit den bekannten Fällen als Probe gegen den freigegebenen Regeltext ausführen, jeden Treffer zuordnen und `structure-check.md` committen | Offen | — |
-| 66 | Prüfung | Namespace jeder verschobenen Datei gegen ihren Ordnerpfad prüfen und nach entfallenen Namespaces (K1, K5, K6) als ganze Wörter suchen | Offen | — |
-| 67 | Prüfung | `AGENTS.md`, Commits und Strukturdokumente gegen `approval.md` und Repository-Bestand abgleichen | Offen | — |
-| 68 | Prüfung | Prüfpunkt F2: Der letzte Stand von `approval.md` ist committet und im Abschnitt „Freigabe“ mit Commit-ID genannt | Offen | — |
+| 62 | Prüfung | Release-Build der Solution und Formatprüfung ausführen | Erledigt | Release-Build 0 Warnungen/0 Fehler, Formatprüfung ohne Beanstandung (Abschlussprüfung `review-code.md`, Stand `9d180d8`) |
+| 63 | Prüfung | Alle drei Testreihen ausführen und Testanzahl mit dem Ausgangszustand vergleichen | Erledigt | `Category!=OsInterface` 1173/0/2 (1175 gesamt), `Category=OsInterface` 25/0, `Rezepte.Tests.Browser` 60/0 — identisch zum Ausgangszustand `890af6b` (`review-code.md`) |
+| 64 | Prüfung | Profil, Passwortänderung, Nutzungsstatistik, geplante Rezepte auf der Startseite sowie Export, Exportliste und Download einmal manuell aufrufen (K1, K8, K11, K12, K15) | Erledigt | Alle fünf Szenarien bestanden (manuell, 2026-12-28), siehe `test-results.1.md` |
+| 65 | Prüfung | Regelabgleich R1–R29 mit den bekannten Fällen als Probe gegen den freigegebenen Regeltext ausführen, jeden Treffer zuordnen und `structure-check.md` committen | Erledigt | `structure-check.md` fortgeschrieben (alle 869 Dateien zugeordnet, Probe mit bekannten Fällen bestanden), Commit `siehe Freigabe-Abschnitt unten` |
+| 66 | Prüfung | Namespace jeder verschobenen Datei gegen ihren Ordnerpfad prüfen und nach entfallenen Namespaces (K1, K5, K6) als ganze Wörter suchen | Erledigt | Kein Treffer für entfallene Namespaces außerhalb von Arbeitsartefakten früherer Aufgaben (`review-code.md`) |
+| 67 | Prüfung | `AGENTS.md`, Commits und Strukturdokumente gegen `approval.md` und Repository-Bestand abgleichen | Erledigt | R1–R29 zeichengleich, alle 30 IDs stimmen überein, zu jeder K-ID genau ein Commit (`review-code.md`) |
+| 68 | Prüfung | Prüfpunkt F2: Der letzte Stand von `approval.md` ist committet und im Abschnitt „Freigabe“ mit Commit-ID genannt | Erledigt | F2 bestanden: `approval.md` Stand 1 committet (`43a05f0`, Korrektur `c890472`), im Abschnitt „Freigabe“ genannt |
 
 ## Freigabe
 

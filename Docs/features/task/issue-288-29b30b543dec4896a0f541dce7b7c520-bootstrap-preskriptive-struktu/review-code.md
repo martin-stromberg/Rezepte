@@ -1,14 +1,14 @@
-# Code-Review
+# Code-Review (Abschlussprüfung)
 
 ## unbewiesen
 
-- **Tests nach dem Korrektur-Commit `bdaca5a`:** In diesem Review wurden keine Tests gestartet. Der archivierte Testbericht `test-results.1.md` entstand vor der Korrektur.
-- **Formatprüfung für `Rezepte.Tests.Browser`:** `dotnet format` meldete für dieses Projekt nicht geladene Verweise. Der Exit-Code 0 belegt die Formatprüfung deshalb nur für die übrigen Projekte.
-- **Extern gebaute Import-Plugins:** nicht geprüft. Die mitgelieferten Plugins mussten für die Verschiebungen nicht geändert werden.
+- **Manuelle Abnahme:** nicht wiederholt. Die fünf Szenarien hat der Repository-Inhaber am 2026-12-28 selbst ausgeführt; Nachweis ist `test-results.1.md`. Der einzige spätere Commit an Quelltext oder Konfiguration (`b3acbd6`) entfernt ein ungenutztes `using` und ändert einen Kommentar.
+- **Linux-Build und CI:** nicht ausgeführt. Build und Tests liefen nur unter Windows.
+- **Extern gebaute Import-Plugins:** nicht geprüft. Die Projekte `Rezepte.Import.*` sind gegenüber `890af6b` unverändert.
 
 ## kaputt
 
-Kein Funktionsfehler im Quelltext gefunden. Der ursprünglich hier geführte Befund (reale Produktivadresse in `license-check.md`/`license-check.1.md`) ist behoben — siehe „Befunde“ und „Nachtrag des Orchestrators“.
+Kein Fehler im Quelltext gefunden. Der ursprünglich hier geführte Befund (toter Commit-Verweis in `license-check.md`) ist behoben — siehe „Nachtrag des Orchestrators”.
 
 ## unbekannt
 
@@ -18,109 +18,164 @@ Kein Funktionsfehler im Quelltext gefunden. Der ursprünglich hier geführte Bef
 
 **Status:** Keine Befunde
 
-Der ursprünglich einzige blockierende Befund (Produktivadresse in einem Arbeitsartefakt) ist behoben, siehe „Nachtrag des Orchestrators“. Quelltext, Konfiguration und Dokumentation sind ohne Befund, es gibt keinen Strukturverstoß. Beide Befunde der ersten Iteration sind ebenfalls behoben.
+Der einzige blockierende Befund (toter Verweis auf den ersetzten Commit `bdaca5a` in `license-check.md`) ist behoben, siehe „Nachtrag des Orchestrators”. Quelltext, Konfiguration, `AGENTS.md` und Dokumentation sind ohne Befund, und es gibt keinen Strukturverstoß. Release-Build und alle drei Testreihen sind erfolgreich.
 
-**Verglichene Stände:** Merge-Base `890af6b` (`origin/staging`) gegen den vom Unteragenten geprüften Arbeitsstand auf `29c5f71`. Dieser Commit kam während des Reviews hinzu und enthielt nur die Lizenzprüfung; Quelltext und Konfiguration entsprachen `bdaca5a`. Der Orchestrator hat `29c5f71` und den davor liegenden `4ce5cd4` danach durch inhaltsgleiche, aber bereinigte Commits ersetzt (siehe „Nachtrag des Orchestrators“) — der aktuelle Stand trägt deshalb neue Hashes.
+**Verglichene Stände:** Merge-Base `890af6b` (`origin/staging`) gegen `9d180d8` einschließlich der noch nicht committeten Änderungen an `todo.md` und `review-code.2.md`.
 
 **Nachweisumgebung:**
 
-| Snapshot | Anwendung / Commit | Laufzeitumgebung | Konfiguration | Externe Dienste | Testdaten | Rechte | Zielabweichungen | Beschreibungsrevision / Zeitpunkt |
+| Snapshot | Anwendung / Version oder Commit | Betriebs-/Laufzeitumgebung | relevante Konfiguration | externe Dienste | Test-/Seed-Daten | Rechte / Kontenrollen | Zielabweichungen | lokale Beschreibungsrevision / Zeitpunkt |
 |---|---|---|---|---|---|---|---|---|
-| S1 (alle Aussagen außer Build und Format) | `29c5f71` und Arbeitsstand | Windows 11, Git; Anwendung nicht ausgeführt | nicht relevant, statische Prüfung | GitHub nur lesend (Sichtbarkeit, Branch-Stand) | keine | lokaler Lesezugriff | Dateisystem ohne Unterscheidung von Groß- und Kleinschreibung; Pfade deshalb über Git geprüft | laut Umgebungsbeschreibung der Entwicklungsmaschine, r2 (2026-12-27); Prüfdatum 2026-12-28 |
-| S2 (Build und Format) | exportierte Kopien von `bdaca5a` und `890af6b` außerhalb des Arbeitsverzeichnisses | Windows 11, .NET SDK 11.0.101 | Release; für den Build zusätzlich Analyzer IDE0005 als Warnung | keine | keine | lokaler Benutzer | kein Linux-Build | wie S1 |
+| S1 (Diff, Regelabgleich, Suchen) | `9d180d8` und Arbeitsstand; Vergleich mit einem Export von `890af6b` | Windows 11, Git; Anwendung nicht ausgeführt | nicht relevant, statische Prüfung | keine | keine | lokaler Lesezugriff | Dateisystem ohne Unterscheidung von Groß- und Kleinschreibung; Pfade deshalb über Git geprüft | laut Umgebungsbeschreibung der Entwicklungsmaschine, r2 (2026-12-27); Prüfdatum 2026-12-28 |
+| S2 (Build, Format, Tests) | `9d180d8`, Arbeitsverzeichnis | Windows 11, .NET SDK 11.0.101 | Release | keine | Testdaten der Testprojekte | lokaler Benutzer | kein Linux, keine produktionsnahe Umgebung | wie S1 |
 
 ## Befunde
 
-### Docs/features/task/issue-288-29b30b543dec4896a0f541dce7b7c520-bootstrap-preskriptive-struktu/license-check.md und license-check.1.md
+### Docs/features/task/issue-288-29b30b543dec4896a0f541dce7b7c520-bootstrap-preskriptive-struktu/license-check.md
 
-- **Vertraulichkeit (Betriebsvertrag, Abschnitt 0)** — Zeile 26 beider Dateien („Vertriebsmodell“) nennt die vollständige Adresse der produktiven Installation und beruft sich dabei auf die Umgebungsbeschreibung. Der Betriebsvertrag verbietet reale Hostnamen und Inhalte dieser Beschreibung in Repo-Artefakten; erlaubt ist nur der Verweis mit Revision und Prüfdatum. Die Adresse kam mit diesem Branch ins Repository: Am Fork-Punkt `890af6b` kommt sie nicht vor, in der gesamten lokalen Historie nur in den Commits `4ce5cd4` und `29c5f71`. Der Branch ist auf `origin` noch nicht vorhanden, die Adresse über dieses Repository also noch nicht veröffentlicht.
+- **Toter Verweis** — Zeile 28 und Zeile 32 nennen den Korrektur-Commit als `bdaca5a`. Dieser Commit wurde beim Neuaufbau der Historie durch `b3acbd6` ersetzt und ist kein gültiges Objekt mehr. `review-code.2.md` hatte in Empfehlung 2 verlangt, diesen Verweis anzupassen. Der Nachtrag dort meldet beide Punkte als umgesetzt, dieser Teil fehlt aber.
 
-  Empfehlung:
-  1. In beiden Dateien die Klammer in Zeile 26 ersetzen durch „(laut Umgebungsbeschreibung der Entwicklungsmaschine, Revision r2, Prüfdatum 2026-12-28: nicht kommerzieller Eigenbetrieb)“.
-  2. Vor dem ersten Push auch die Historie bereinigen. Ein Folge-Commit oder das spätere Löschen des Feature-Verzeichnisses entfernt die Adresse nicht aus `4ce5cd4` und `29c5f71`. Dafür müssen die lokalen Commits ab `4ce5cd4` neu geschrieben werden; das braucht die Zustimmung des Repository-Inhabers. Die in `approval.md` und in der Aufgabenliste genannten Commits liegen alle davor und bleiben gültig. Verweise auf spätere Commits, etwa `bdaca5a` in `license-check.md`, sind danach anzupassen.
+  Empfehlung: In beiden Zeilen `bdaca5a` durch `b3acbd6` ersetzen. Build und Tests müssen danach nicht wiederholt werden. Zur Kontrolle nach `bdaca5a` suchen: Treffer dürfen nur noch in `review-code.1.md`, `review-code.2.md` (dort bewusst mit Zuordnung alt → neu) und in diesem Bericht stehen.
 
 ## Nachtrag des Orchestrators (nach diesem Review)
 
-Beide Punkte der Empfehlung sind umgesetzt, mit ausdrücklicher Zustimmung des Repository-Inhabers (2026-12-28) zum Neuschreiben der Historie:
+Der Verweis ist korrigiert: `license-check.md`, Zeile 28 und 32, nennt jetzt `b3acbd6` statt `bdaca5a`. Build und Tests wurden wie empfohlen nicht wiederholt, da die Korrektur nur Text in einem Arbeitsartefakt ändert. Kontrollsuche nach `bdaca5a` im Arbeitsbaum: Treffer nur noch in `review-code.1.md`, `review-code.2.md` und diesem Bericht (alle drei bewusst, als historischer Befund).
 
-1. In `license-check.md` und `license-check.1.md` ist die Klammer in Zeile 26 durch den reinen Revisions-/Datumsverweis ohne Adresse ersetzt.
-2. Die Commits `4ce5cd4` und `29c5f71` sind per Cherry-Pick-Neuaufbau durch inhaltsgleiche, bereinigte Commits ersetzt worden (neue Hashes: `6481639` statt `4ce5cd4`, `79f858b` statt `29c5f71`; die drei dazwischenliegenden Commits `41d0240`→`73d22b8`, `0150ff2`→`ee0f743`, `bdaca5a`→`b3acbd6` haben dabei zwangsläufig ebenfalls neue Hashes erhalten, aber inhaltlich unverändert). Geprüft: `git diff` zwischen altem und neuem Stand zeigt außer den beiden genannten Dateien keinen Unterschied. Die alten Commit-Objekte sind per `git reflog expire --expire-unreachable=now --all` und `git gc --prune=now --aggressive` endgültig aus der Objektdatenbank entfernt (verifiziert: `git cat-file -t` auf die alten Hashes schlägt fehl). Der Branch war zu keinem Zeitpunkt auf `origin` vorhanden (kein Upstream, `git ls-remote` lieferte nichts), die Adresse wurde also nie veröffentlicht. Verweise auf die alten Hashes in `review-code.md` oben sind bewusst unverändert gelassen (historischer Befund des Unteragenten), gelten aber als durch diesen Nachtrag erledigt.
+## Prüfung der Adresskorrektur
 
-## Behobene Befunde der ersten Iteration
+| Prüfung | Ergebnis |
+|---|---|
+| Adresse der produktiven Installation in versionierten und ungetrackten Dateien | kein Treffer, auch nicht in `license-check.md` und `license-check.1.md` |
+| Adresse in den Commits `890af6b..HEAD` | kein Treffer |
+| Adresse in allen 5123 Commit- und Dateiobjekten der Objektdatenbank | kein Treffer; Gegenprobe mit einem bekannten Wort liefert Treffer |
+| Alte Commits `4ce5cd4`, `41d0240`, `0150ff2`, `bdaca5a`, `29c5f71` | keiner ist noch ein gültiges Objekt |
+| Verweise auf alte Hashes in versionierten Dateien | nur `bdaca5a` in `license-check.md`, siehe Befund |
+| Übrige Commit-Hashes in Artefakten, `AGENTS.md` und `changes.log` | alle auflösbar |
+| Lokale Pfade, IP-Adressen, Hostnamen, Mailadressen in den Artefakten dieses Branches | kein Treffer |
 
-- `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs`: Das ungenutzte `using Rezepte.Web.Services.BackgroundJobs;` ist entfernt. Der Build läuft fehlerfrei, der Analyzer meldet die Datei nicht mehr wegen dieser Zeile.
-- `.gitignore:431`: Der Kommentar nennt jetzt `UpdateBackups:Directory`. Das stimmt mit `Rezepte.Web/appsettings.json:38` und `ServiceCollectionExtensions.cs:56` überein.
+## Gesamtprüfung (Schritt 20 des Plans)
+
+### Build und Tests
+
+| Prüfung | Ergebnis |
+|---|---|
+| `dotnet build Rezepte.sln --configuration Release --no-incremental -p:TreatWarningsAsErrors=true` | 0 Warnungen, 0 Fehler |
+| `dotnet format Rezepte.sln --verify-no-changes --no-restore --severity error` | Exit-Code 0, keine Ausgabe |
+| `Rezepte.Tests`, `Category!=OsInterface` | 1173 erfolgreich, 0 fehlgeschlagen, 2 übersprungen, gesamt 1175 |
+| `Rezepte.Tests`, `Category=OsInterface` | 25 von 25 erfolgreich |
+| `Rezepte.Tests.Browser` | 60 von 60 erfolgreich |
+
+Die Testanzahl entspricht in allen drei Reihen dem Ausgangszustand in `plan.md`. Übersprungen wurden `PluginIntegrityVerifierTests.VerifyPermissionsOnStartup_ShouldWarn_WhenGroupOrOthersWritable` und `VerifyPermissionsOnStartup_ShouldNotWarn_WhenPluginRootRestrictive`.
+
+### Abgleich mit der Freigabe
+
+- **Regeltext:** R1–R29 stimmen in `AGENTS.md`, `approval.md` und `plan.md` zeichengenau überein. Im Einleitungssatz unterscheidet sich `approval.md` nur in einem schließenden Anführungszeichen.
+- **IDs:** Alle 30 IDs sind freigegeben (K1–K16 und A1–A4, A6, A7, A9–A12, A14–A17). `AGENTS.md` führt genau diese 14 Ausnahmen. Die verletzte Regel ist je Ausnahme gleich, fünf Begründungen (A2, A3, A4, A10, A11) sind sprachlich geglättet und inhaltlich gleich.
+- **Commits:** Zu jeder K-ID gibt es genau einen Commit, alle nach der Freigabe (`43a05f0`) und dem Regel-Commit (`a9b625c`). `AGENTS.md` wurde danach nur in den Pfaden zu A2 und A3 geändert, passend zu K10 und K11.
+- **Prüfpunkt F2:** erfüllt. `approval.md` hat keine offenen Änderungen. Der letzte Commit ist `c890472`; die Aufgabenliste nennt ihn und `43a05f0`.
+- **Abschnitte „Freigabe“ und „Abschlussprüfung“ der Aufgabenliste:** seit `7f5c215` unverändert.
+
+### Entfallene Namen und Pfade
+
+Gesucht wurde im ganzen versionierten Bestand, ohne die Artefakte dieses Branches:
+
+- `Rezepte.Web.Contracts`, `Rezepte.Web.Dto`, `Rezepte.Web.Models`, `Rezepte.Tests.TestSupport`, `Rezepte.Tests.Browser.Auth` als ganze Wörter: kein Treffer.
+- `ScheduledRecipeDto`, `LoginRequest`: nur der Eintrag in `changes.log`, der die Entfernung beschreibt.
+- 47 alte Dateipfade, auch mit `\` und ohne Projektordner: Treffer nur in Artefakten früherer Aufgaben unter `Docs/features/` und `Docs/projects/`. Sie beschreiben den damaligen Stand; nichts ist nachzuziehen.
+- Die fünf Altordner enthalten keine versionierten Dateien und existieren auch auf der Platte nicht mehr.
+
+### Regelabgleich R1–R29
+
+Der Abgleich lief in drei Durchgängen über den ganzen Bestand, jeweils auf `890af6b` und `9d180d8`.
+
+- **Datei → Regel:** Auf `9d180d8` haben alle 869 Dateien eine Regel. Auf `890af6b` blieben 7 von 841 ohne Regel; das sind genau die Dateien aus K1 (4) und K6 (3).
+- **Inhalt → Ablageort und Ablageort → Inhalt:** siehe Tabelle. Kein Treffer ist ohne Zuordnung.
+- **Probe:** Auf `890af6b` finden die Prüfwege alle 16 K-IDs, alle 14 A-IDs und alle Einträge aus „Geprüft, keine Abweichung“ wieder. Der Prüfweg zu R5 war zunächst zu eng und wurde um `Ok(…)`, `ReadFromJsonAsync` und `JsonElement` erweitert.
+- **Gegenprobe:** Jeder Pfad und jeder Typname der Ausnahmetabelle existiert. Die Anzahlen stimmen: A1 (31 Records, 8 Controller), A2 (19), A3 (12), A6 (35 Dateien), A9 (15 und 26), A12 (11), A14 (Snapshot und 6 Designer), A16 (20 Dateien, davon 12 Tests).
+
+„Geprüft“ verweist auf den Abschnitt „Geprüft, keine Abweichung“ in `plan.md`.
+
+| Regel | Suchweg | Treffer auf `9d180d8` | Zuordnung |
+|---|---|---|---|
+| R1 | Projekte gegen `Rezepte.sln`, Wurzel von `Rezepte.Web/` | 11 von 11 Projekten, 6 Dateien in der Wurzel | regelkonform |
+| R2 | Gleichnamige Dateien in Host und SDK, Host-Typen in Plugins | 2 doppelte Dateien | A4; Host-Typen „Geprüft“ |
+| R3 | Implementierungen von `IImportPlugin` | 5 | regelkonform |
+| R4 | Namespace je `*.cs` gegen Ordner, `@namespace` in Razor | 1 Abweichung; 3 Dateien ohne Namespace; 1 `@namespace`, passt zum Ordner | A6; `GlobalUsings.cs` und zwei `Program.cs` erlaubt |
+| R5 | Rückgaben und Request-Körper aller Controller, Client-Aufrufe, `JsonSerializer`; alle Typen in `Dtos/` | 31 Records in Controllern, 19 `Export*Dto`, 8 Typen in `Dtos/` | A1, A2; übrige „Geprüft“ |
+| R6 | Klassen in `ViewModels/`, `ViewModel` außerhalb | 3, außerhalb keine | regelkonform |
+| R7 | `DbSet<T>` gegen Ablageort, alle Enums, DbContext, Migrationen | 20 `DbSet`, davon 1 außerhalb; 7 Enums in C#, 3 private in Razor | A14; 3 Enums „Geprüft“ |
+| R8 | Ableitungen von `ControllerBase` | 20 Dateien, außerhalb keine | regelkonform |
+| R9 | Dateien direkt in `Services/` nach Namensstamm, Inhalt der Themenordner | 25 flache Dateien, ein Stamm mit mindestens drei Dateien (`Recipe`, 4) | A15 |
+| R10 | 40 Interfaces gegen Dateiname und Ordner der Implementierung | 12 abweichende Dateinamen, kein abweichender Ordner | A3 |
+| R11 | Verwender aller Service-Typen | `RecipeCreateIngredient` wird von anderen Themen genutzt, liegt aber bei seinem Service | regelkonform, A15 |
+| R12 | `@page`, Verwender, `*.razor.css`, C#-Dateien in `Components/` | 15 CSS-Dateien neben ihrer Komponente; keine Seite ohne Route in `Pages/`, keine mit Route außerhalb | regelkonform |
+| R13 | Bindungen, `*Options` und `*Settings`, statische Bibliothekseinstellungen | 4 Typen außerhalb von `Configuration/` | „Geprüft“ |
+| R14 | Erweiterungsmethoden, DI-Registrierungen, Dateien in `Extensions/` | 3 abweichende Dateien; 2 `Use…`-Methoden bei ihrer Middleware | A7; `DataProtectionKeyRing` „Geprüft“ |
+| R15 | Anmeldung, Passwörter, Schlüssel, Rate Limits, Adressprüfung, Enricher, Prozessoren, Middleware, Health Checks | eigene Bausteine außerhalb: `TokenService`, `LogRedaction`, `TraceContextEnricher` | A16, A7; übrige nur Nutzung oder „Geprüft“ |
+| R16 | Alle `*.resx`; neue Zeichenketten in C# und Razor seit `890af6b` | 1 Ressourcendatei, keine neue Zeichenkette | Bestand A17 |
+| R17 | CSS, JavaScript, HTML, Bilder, Schriften, Archive im ganzen Repository | keine Datei am falschen Ort | regelkonform; `release.config.js` R25, `status.html` R28 |
+| R18 | Testklasse gegen Ordner der Quelle | 67 passend, 40 mit anderem Ordner, 13 ohne namensgleiche Quelle | 38 Dateien A9; übrige „Geprüft“ (nach Thema benannt, Wächtertests) |
+| R19 | Tests mit Zugriff auf Repository-Dateien; Inhalt von `Deployment/`, `Scripts/`, `ContractExport/` | 4, 1 und 1 Datei | A10; übrige regelkonform |
+| R20 | Dateien ohne Testmethode außerhalb von `TestHelpers/` | 3 Testbasisklassen | regelkonform |
+| R21 | Browser-Projekt je Ordner | keine Abweichung | regelkonform |
+| R22 | Projekte nur für Tests | `Rezepte.Updater.TestHost` | A11 |
+| R23 | Alle Skripte außerhalb von `wwwroot/` und `site/` | nur `scripts/`, `.githooks/` und `release.config.js` | regelkonform; letzte R25 |
+| R24 | Alle Dateien in `.github/` | 19 | regelkonform |
+| R25 | Root-Dateien, `lib/`, `contract-baselines/`, `*.dll`, `*.nupkg` | 4 DLL, 1 Paket am vorgesehenen Ort | regelkonform |
+| R26 | Alle `*.md`, Ordner und Dateien in `Docs/` | 15 Dateien direkt in `Docs/`, 29 in `Docs/help/`, jeder Unterordner mit `index.md` | regelkonform |
+| R27 | Änderungsprotokolle | 2 | regelkonform |
+| R28 | `Docs/features/`, `Docs/projects/` | 11 Aufgabenlisten am alten Ort | A12 |
+| R29 | Laufzeitordner mit `git check-ignore` | `exports/`, `update-backups/`, `updates/`, `plugins/`, `logs/`, `data-protection-keys/` ignoriert; `AGENTS.md` nicht mehr ignoriert | regelkonform |
+
+**Grenzen der Suche:** Die Suchen arbeiten mit Textmustern, nicht mit einem Syntaxbaum. Bei R16 wurden nur neue Texte gesucht; der Bestand ist mit A17 ausgenommen und wurde nicht neu gezählt.
 
 ## Strukturprüfung
 
 ### Quellen
 
-- `AGENTS.md` (Repository-Root), Abschnitt „Projektstruktur und Ablagekonventionen“ mit R1–R29 und Tabelle „Dokumentierte Ausnahmen“ (A1–A4, A6, A7, A9–A12, A14–A17), vollständig gelesen. Geltungsbereich: gesamtes Repository. Es ist die einzige versionierte `AGENTS.md`; sie verweist auf keine weitere Strukturdokumentation.
-- `approval.md`, Stand 1: alle 30 IDs freigegeben. R1–R29 stimmen in `AGENTS.md`, `approval.md` und `plan.md` zeilenweise überein.
+- `AGENTS.md` (Repository-Root), Abschnitt „Projektstruktur und Ablagekonventionen“ mit R1–R29 und Tabelle „Dokumentierte Ausnahmen“, vollständig gelesen. Geltungsbereich: gesamtes Repository.
+- `approval.md`, Stand 1.
 
 ### Abdeckung
 
-Alle 130 geprüften Dateien sind einer Regel oder einer bestätigten Ausnahme zugeordnet. Ergebnis je Gruppe: richtig abgelegt.
-
-| Gruppe | Vorgabe |
-|---|---|
-| `Rezepte.Web/Dtos/` (4 Dateien) | R5, R4 |
-| `Rezepte.Web/Controllers/` (8) | R8, R4. Verschachtelte Records in `AdminExportCleanupController` und `AuthController`: Ausnahme A1 |
-| `Rezepte.Web/Services/DemoData/` (5), `Services/SecurityTxt/` (4), `Services/Export/` (5), `Services/Updates/UpdateBackupService.cs` | R9, R10, R11, R4. `Export*Dto` in `ExportService.cs`: Ausnahme A2. `IExportService`, `IPdfGenerator`, `IExportCleanupService`, `IUpdateBackupService`: Ausnahme A3 |
-| `Rezepte.Web/Services/BackgroundJobs/BackgroundJobHostedService.cs`, `BackgroundJobs/Handlers/` (4) | R9, R10 |
-| `Rezepte.Web/Services/IRecipeService.cs`, `RecipeService.cs` | R10; flache Ablage: Ausnahme A15 |
-| `Rezepte.Web/Services/SettingsService.cs`, `UserService.cs` | R9; `IUserService` in `UserService.cs`: Ausnahme A3 |
-| `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs` | R14 |
-| `Rezepte.Web/ViewModels/UserProfileViewModel.cs` | R6 |
-| `Rezepte.Web/Components/Pages/` (2), `Components/Settings/UsageStats.razor`, `Components/Shared/` (3) | R12. `ScheduledRecipes.razor` hat keine Route; das CSS liegt daneben |
-| `Rezepte.Tests/TestHelpers/` (7) | R20 |
-| `Rezepte.Tests/Components/Layout/LoadingBarWiringTests.cs`, `Rezepte.Tests/Services/` (17) | R18; der gespiegelte Quellordner ist jeweils vorhanden |
-| `Rezepte.Tests/Controllers/` (10), `Health/` (1), `Security/` (2), `ViewModels/` (2) | R18; nach einem Thema benannte Tests liegen beim geprüften Verhalten |
-| `Rezepte.Tests/Components/` (9 Dateien direkt im Ordner) | Ausnahme A9; alle neun sind dort namentlich genannt |
-| `Rezepte.Tests.Browser/RegisterTests.cs`, `Infrastructure/LoginPage.cs`, `Infrastructure/RegisterPage.cs` | R21 |
-| `AGENTS.md`, `CLAUDE.md`, `README.md`, `Docs/index.md`, `Docs/project-structure.md` | R26 |
-| `changes.log` | R26, R27 |
-| `.github/copilot-instructions.md` | R24 |
-| `.gitignore` | R25, R29 |
-| `Docs/features/<branch>/` und `Docs/features/<branch>-tasks.md` (26 Dateien) | R28 |
-
-- **Parallelstrukturen:** `Rezepte.Web/Contracts/`, `Dto/`, `Models/`, `Rezepte.Tests/TestSupport/` und `Rezepte.Tests.Browser/Auth/` existieren nicht mehr, weder in Git noch auf der Platte. Es ist keine neue doppelte Ablagestelle entstanden.
-- **Namespaces:** Unter allen versionierten C#-Dateien mit Namespace weicht nur `Rezepte.Web/Services/ApiClient.cs` vom Ordnerpfad ab (Ausnahme A6). Keinen Namespace haben nur `GlobalUsings.cs` und zwei `Program.cs`; das erlaubt R4.
-- **Ausnahmen nachgezählt:** A1 (31 Records in 8 Controllern), A2 (19), A3 (12), A6 (35 Dateien), A9 (15 und 26), A12 (11), A14 (Snapshot und 6 Designer), A16 (20 Dateien, davon 12 Tests). Alle Angaben stimmen.
-- **Pfade und Links:** Alle in `AGENTS.md` genannten Repository-Pfade und alle relativen Links in `README.md`, `Docs/index.md`, `Docs/project-structure.md` und `.github/copilot-instructions.md` führen zu vorhandenen Zielen.
+Alle 132 geprüften Dateien sind einer Regel oder einer bestätigten Ausnahme zugeordnet und liegen richtig. Gegenüber der Zuordnung in `review-code.2.md` kamen nur `test-results.md` und `review-code.2.md` hinzu, beide nach R28. Es gibt keine neue doppelte Ablagestelle und keine neue Parallelstruktur.
 
 ## Weitere Prüfungen
 
-- **Keine Logikänderung:** Von 96 geänderten C#-, Razor- und CSS-Dateien unterscheiden sich 90 vom Fork-Punkt höchstens in `using`-, Namespace- und Leerzeilen. Die übrigen sechs:
-  - `IRecipeService.cs` und `RecipeService.cs`: Interface zeilengleich umgezogen (K4)
-  - `AuthDtos.cs`: `LoginRequest` entfernt (K2)
-  - `CalendarEventDialog.razor` und `ScheduledRecipes.razor`: nur voll qualifizierte Typnamen
-  - `CalendarOccurrenceLocalTimeGuardTests.cs`: nur der Dateipfad
-- **Build (S2):** Release-Build der ganzen Solution mit 0 Fehlern. Razor meldet keine unbekannte Komponente; `Home.razor` findet `ScheduledRecipes` am neuen Ort.
-- **Ungenutzte `using`-Zeilen (S2):** Der Analyzer IDE0005 lief über Fork-Punkt und Branch. Der Branch bringt keine neue ungenutzte Zeile in C#-Dateien. Die drei geänderten `@using` in Razor-Dateien werden gebraucht.
-- **Format (S2):** Der CI-Befehl `dotnet format Rezepte.sln --verify-no-changes --no-restore --severity error` endet mit Exit-Code 0; Einschränkung siehe „unbewiesen“.
-- **Alte Muster im ganzen Repository:** Gesucht wurde nach den entfallenen Namespaces, den alten Dateipfaden, `ScheduledRecipeDto` und `LoginRequest`, ohne `Docs/features/`. Treffer gibt es nur in historischen Artefakten unter `Docs/projects/` und im neuen Eintrag in `changes.log`. Es ist nichts nachzuziehen.
-- **Namen als Text:** Job-Typen sind feste Zeichenketten und hängen nicht am Typnamen. `appsettings*.json` enthält keine Log-Kategorien der verschobenen Klassen.
-- **Private Angaben in Artefakten:** Gesucht wurde nach lokalen Pfaden, Hostnamen, Server- und Dienstbezeichnungen in `Docs/features/<branch>/`, der Aufgabenliste, `AGENTS.md` und `changes.log`. Einziger Treffer mit Umgebungsdetails ist der Befund oben.
+- **Keine Logikänderung:** Der Diff außerhalb der Artefakte enthält nur `using`- und Namespace-Zeilen, voll qualifizierte Typnamen, einen Dateipfad in einem Wächtertest und die Entfernung von `ScheduledRecipeDto` und `LoginRequest` (K2). `IRecipeService` ist zeilengleich umgezogen (K4).
+- **README:** Der neue Link auf `AGENTS.md` stimmt. Weitere Angaben sind durch die Umstellung nicht veraltet.
+- **Release Notes:** `Docs/RELEASE_NOTES.md` ist zu Recht unverändert, weil es keine Änderung für Anwender gibt (R27). Der technische Eintrag steht in `changes.log` und stimmt mit dem Diff überein.
+- **`Docs/help/`:** unverändert; keine Seite nennt einen alten Pfad oder Typ.
+- **`Docs/project-structure.md`:** Projekte, Ordner in `Rezepte.Web` und Themenordner in `Services` stimmen mit dem Bestand überein.
+- **Links:** Alle 43 relativen Links in `README.md`, `AGENTS.md`, `CLAUDE.md`, `Docs/index.md`, `Docs/project-structure.md` und `.github/copilot-instructions.md` führen zu vorhandenen Zielen.
+
+## Offen für den Abschluss
+
+Diese Punkte sind keine Befunde am Diff, gehören aber laut Plan oder Aufgabenliste zum Abschluss:
+
+1. **Aufgabenliste:** Nr. 62 bis 68 stehen noch auf „Offen“, und die Einleitung sagt, es liege noch kein protokollierter Testlauf vor. Die Datei bleibt nach dem Löschen des Feature-Verzeichnisses bestehen und sollte vorher aktualisiert werden. Die Abschnitte „Freigabe“ und „Abschlussprüfung“ bleiben dabei wörtlich erhalten.
+2. **`structure-check.md`:** Aufgabe 65 verlangt, das Ergebnis des Regelabgleichs dort festzuhalten und zu committen. Es steht nur in diesem Bericht. `structure-check.md` enthält noch den Stand vor der Freigabe, darunter drei falsche Angaben: 19 statt 20 `DbSet`, 0 statt 6 Dateien in der Wurzel von `Rezepte.Web/` und `IRecipeShareService` als Interface ohne eigene Datei.
+3. **`.claude/`:** Der ungetrackte Ordner enthält nur Sperrdateien des Werkzeugs und gehört nicht in den Commit.
 
 ## Nicht blockierende, auftragsfremde Hinweise
 
-- `Rezepte.Web/Services/UserService.cs:3`: `using Rezepte.Web.Dtos;` ist ungenutzt. Das war am Fork-Punkt mit `Rezepte.Web.Contracts` genauso; der Branch hat nur den Namespace umgestellt.
+- `Rezepte.Web/Services/UserService.cs:3`: `using Rezepte.Web.Dtos;` ist ungenutzt. Das war am Fork-Punkt mit dem alten Namespace genauso.
+- Die in `test-results.1.md` gesammelten Punkte F1 bis F3 (Pflicht zur E-Mail-Adresse beim Speichern des Profils, nicht übersetzte Meldungen „Password changed.“ und „Profile saved“) bestanden schon vor diesem Branch. Mit dem Feature-Verzeichnis entfällt auch diese Liste; für die Punkte ist deshalb vorher ein Folge-Issue sinnvoll.
 
 ## Geprüfte Dateien
 
-**Abgrenzung:** Geprüft wurden alle hinzugefügten, geänderten und umbenannten Dateien gegenüber `890af6b` sowie die ungetrackten Archive `review-code.1.md` und `test-results.1.md`. Nicht zum Auftrag gehört der ungetrackte Ordner `.claude/` (Sperrdateien des Werkzeugs).
+**Abgrenzung:** Geprüft wurden alle gegenüber `890af6b` hinzugefügten, geänderten und umbenannten Dateien sowie das ungetrackte `review-code.2.md`. Nicht dazu gehören der Ordner `.claude/` und dieser Bericht.
 
-**Prüftiefe:** Bei allen Quelltext-, Konfigurations- und Dokumentationsdateien wurden der vollständige Diff und der maschinelle Vergleich mit dem Fork-Punkt geprüft. Mit (v) markierte Dateien wurden zusätzlich im Endstand ganz gelesen. Der unveränderte Inhalt der übrigen Klassen wurde nicht neu bewertet. Bei nicht markierten Arbeitsartefakten unter `Docs/features/` wurden nur Ablage und private Angaben geprüft.
+**Prüftiefe:** Bei Quelltext, Konfiguration und Dokumentation wurde der vollständige Diff gelesen; bei `RecipeService.cs` und `IRecipeService.cs` wurde er maschinell auf Zeilengleichheit verglichen. Mit (v) markierte Dateien wurden im Endstand ganz gelesen. Bei den übrigen Arbeitsartefakten wurden nur Ablage, private Angaben und Commit-Hashes geprüft.
 
 - `.github/copilot-instructions.md`
 - `.gitignore`
 - `AGENTS.md` (v)
 - `CLAUDE.md` (v)
-- `Docs/features/task/issue-288-29b30b543dec4896a0f541dce7b7c520-bootstrap-preskriptive-struktu-tasks.md`
+- `Docs/features/task/issue-288-29b30b543dec4896a0f541dce7b7c520-bootstrap-preskriptive-struktu-tasks.md` (v)
 - In `Docs/features/task/issue-288-29b30b543dec4896a0f541dce7b7c520-bootstrap-preskriptive-struktu/`:
   - `analysebericht.md`
-  - `approval.md`
+  - `approval.md` (v)
   - `inventory.md`
   - `inventory/artefakt-ablageorte.md`
   - `inventory/dokumentation.md`
@@ -129,20 +184,22 @@ Alle 130 geprüften Dateien sind einer Regel oder einer bestätigten Ausnahme zu
   - `inventory/tests.md`
   - `inventory/verzeichnislayout.md`
   - `inventory/vorab-analyse.md`
-  - `license-check.1.md`
+  - `license-check.1.md` (v)
   - `license-check.md` (v)
   - `plan-check.1.md`
   - `plan-check.2.md`
   - `plan-check.3.md`
   - `plan-check.4.md`
   - `plan-check.md`
-  - `plan.md`
+  - `plan.md` (v)
   - `requirement.md`
-  - `review-code.1.md` (v)
+  - `review-code.1.md`
+  - `review-code.2.md` (v)
   - `review-usability.md` (v)
-  - `review.md`
-  - `structure-check.md`
+  - `review.md` (v)
+  - `structure-check.md` (v)
   - `test-results.1.md` (v)
+  - `test-results.md` (v)
   - `todo.md` (v)
 - `Docs/index.md`
 - `Docs/project-structure.md` (v)
@@ -153,10 +210,10 @@ Alle 130 geprüften Dateien sind einer Regel oder einer bestätigten Ausnahme zu
 - `Rezepte.Tests/Components/CalendarDeleteConfirmationTests.cs`
 - `Rezepte.Tests/Components/CalendarEditOccurrenceSelectionTests.cs`
 - `Rezepte.Tests/Components/CalendarEventDialogTests.cs`
-- `Rezepte.Tests/Components/CalendarOccurrenceLocalTimeGuardTests.cs` (v)
+- `Rezepte.Tests/Components/CalendarOccurrenceLocalTimeGuardTests.cs`
 - `Rezepte.Tests/Components/CalendarPageDateTimeTests.cs`
 - `Rezepte.Tests/Components/CreateRecipeDialogTests.cs`
-- `Rezepte.Tests/Components/Layout/LoadingBarWiringTests.cs` (v)
+- `Rezepte.Tests/Components/Layout/LoadingBarWiringTests.cs`
 - `Rezepte.Tests/Components/ScheduledRecipesDateTimeTests.cs`
 - `Rezepte.Tests/Components/ShareLinkSettingsTests.cs`
 - `Rezepte.Tests/Components/ShareRecipeDialogTests.cs`
@@ -191,19 +248,19 @@ Alle 130 geprüften Dateien sind einer Regel oder einer bestätigten Ausnahme zu
 - `Rezepte.Tests/Services/Updates/ApplicationUpdateSettingsServiceTests.cs`
 - `Rezepte.Tests/Services/Updates/UpdateBackupServiceTests.cs`
 - `Rezepte.Tests/TestHelpers/ApiClientTestFactory.cs`
-- `Rezepte.Tests/TestHelpers/DemoDataSeederMocks.cs` (v)
-- `Rezepte.Tests/TestHelpers/FixedTimeProvider.cs` (v)
+- `Rezepte.Tests/TestHelpers/DemoDataSeederMocks.cs`
+- `Rezepte.Tests/TestHelpers/FixedTimeProvider.cs`
 - `Rezepte.Tests/TestHelpers/PathBaseSqliteFileWebApplicationFactory.cs`
 - `Rezepte.Tests/TestHelpers/SqliteFileWebApplicationFactory.cs`
-- `Rezepte.Tests/TestHelpers/StubWorkspaceProvider.cs` (v)
-- `Rezepte.Tests/TestHelpers/ThrowingWorkspaceProvider.cs` (v)
+- `Rezepte.Tests/TestHelpers/StubWorkspaceProvider.cs`
+- `Rezepte.Tests/TestHelpers/ThrowingWorkspaceProvider.cs`
 - `Rezepte.Tests/ViewModels/UserAdminViewModelTests.cs`
 - `Rezepte.Tests/ViewModels/UserProfileViewModelTests.cs`
 - `Rezepte.Web/Components/Pages/Calendar.razor`
 - `Rezepte.Web/Components/Pages/RecipePage.razor`
 - `Rezepte.Web/Components/Settings/UsageStats.razor`
 - `Rezepte.Web/Components/Shared/CalendarEventDialog.razor`
-- `Rezepte.Web/Components/Shared/ScheduledRecipes.razor` (v)
+- `Rezepte.Web/Components/Shared/ScheduledRecipes.razor`
 - `Rezepte.Web/Components/Shared/ScheduledRecipes.razor.css`
 - `Rezepte.Web/Controllers/AdminExportCleanupController.cs`
 - `Rezepte.Web/Controllers/AdminExportsController.cs`
@@ -211,38 +268,38 @@ Alle 130 geprüften Dateien sind einer Regel oder einer bestätigten Ausnahme zu
 - `Rezepte.Web/Controllers/JobsController.cs`
 - `Rezepte.Web/Controllers/SecurityTxtController.cs`
 - `Rezepte.Web/Controllers/UserExportFilesController.cs`
-- `Rezepte.Web/Controllers/UserStatsController.cs` (v)
+- `Rezepte.Web/Controllers/UserStatsController.cs`
 - `Rezepte.Web/Controllers/UsersController.cs`
-- `Rezepte.Web/Dtos/AuthDtos.cs` (v)
-- `Rezepte.Web/Dtos/CalendarEventDto.cs` (v)
-- `Rezepte.Web/Dtos/UserDtos.cs` (v)
-- `Rezepte.Web/Dtos/UserStatsDto.cs` (v)
-- `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs` (v)
-- `Rezepte.Web/Services/BackgroundJobs/BackgroundJobHostedService.cs` (v)
-- `Rezepte.Web/Services/BackgroundJobs/Handlers/DemoDataSeedingJobHandler.cs` (v)
-- `Rezepte.Web/Services/BackgroundJobs/Handlers/ExportAllJobHandler.cs` (v)
-- `Rezepte.Web/Services/BackgroundJobs/Handlers/ExportUserJobHandler.cs` (v)
-- `Rezepte.Web/Services/BackgroundJobs/Handlers/IBackgroundJobHandler.cs` (v)
-- `Rezepte.Web/Services/DemoData/DemoCookbook.cs` (v)
+- `Rezepte.Web/Dtos/AuthDtos.cs`
+- `Rezepte.Web/Dtos/CalendarEventDto.cs`
+- `Rezepte.Web/Dtos/UserDtos.cs`
+- `Rezepte.Web/Dtos/UserStatsDto.cs`
+- `Rezepte.Web/Extensions/ServiceCollectionExtensions.cs`
+- `Rezepte.Web/Services/BackgroundJobs/BackgroundJobHostedService.cs`
+- `Rezepte.Web/Services/BackgroundJobs/Handlers/DemoDataSeedingJobHandler.cs`
+- `Rezepte.Web/Services/BackgroundJobs/Handlers/ExportAllJobHandler.cs`
+- `Rezepte.Web/Services/BackgroundJobs/Handlers/ExportUserJobHandler.cs`
+- `Rezepte.Web/Services/BackgroundJobs/Handlers/IBackgroundJobHandler.cs`
+- `Rezepte.Web/Services/DemoData/DemoCookbook.cs`
 - `Rezepte.Web/Services/DemoData/DemoDataSeeder.cs`
 - `Rezepte.Web/Services/DemoData/DemoDataSource.cs`
-- `Rezepte.Web/Services/DemoData/DemoRecipe.cs` (v)
-- `Rezepte.Web/Services/DemoData/IDemoDataSeeder.cs` (v)
-- `Rezepte.Web/Services/Export/ExportCleanupHostedService.cs` (v)
-- `Rezepte.Web/Services/Export/ExportCleanupService.cs` (v)
-- `Rezepte.Web/Services/Export/ExportJobFileStore.cs` (v)
+- `Rezepte.Web/Services/DemoData/DemoRecipe.cs`
+- `Rezepte.Web/Services/DemoData/IDemoDataSeeder.cs`
+- `Rezepte.Web/Services/Export/ExportCleanupHostedService.cs`
+- `Rezepte.Web/Services/Export/ExportCleanupService.cs`
+- `Rezepte.Web/Services/Export/ExportJobFileStore.cs`
 - `Rezepte.Web/Services/Export/ExportService.cs`
 - `Rezepte.Web/Services/Export/PdfGenerator.cs`
-- `Rezepte.Web/Services/IRecipeService.cs` (v)
+- `Rezepte.Web/Services/IRecipeService.cs`
 - `Rezepte.Web/Services/RecipeService.cs`
-- `Rezepte.Web/Services/SecurityTxt/ISecurityTxtRenderer.cs` (v)
-- `Rezepte.Web/Services/SecurityTxt/ISecurityTxtSettingsService.cs` (v)
-- `Rezepte.Web/Services/SecurityTxt/SecurityTxtRenderer.cs` (v)
+- `Rezepte.Web/Services/SecurityTxt/ISecurityTxtRenderer.cs`
+- `Rezepte.Web/Services/SecurityTxt/ISecurityTxtSettingsService.cs`
+- `Rezepte.Web/Services/SecurityTxt/SecurityTxtRenderer.cs`
 - `Rezepte.Web/Services/SecurityTxt/SecurityTxtSettingsService.cs`
 - `Rezepte.Web/Services/SettingsService.cs`
-- `Rezepte.Web/Services/Updates/UpdateBackupService.cs` (v)
+- `Rezepte.Web/Services/Updates/UpdateBackupService.cs`
 - `Rezepte.Web/Services/UserService.cs`
 - `Rezepte.Web/ViewModels/UserProfileViewModel.cs`
 - `changes.log`
 
-Gelöscht und deshalb nicht auf die Ablage geprüft: `Rezepte.Web/Dtos/ScheduledRecipeDto.cs`. Ein Verwender ist im Repository nicht mehr zu finden.
+Gelöscht und deshalb nicht auf die Ablage geprüft: `Rezepte.Web/Dtos/ScheduledRecipeDto.cs`. Im Repository gibt es keinen Verwender mehr.
