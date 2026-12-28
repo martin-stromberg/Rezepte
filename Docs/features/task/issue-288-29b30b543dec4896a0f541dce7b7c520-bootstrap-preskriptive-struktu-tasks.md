@@ -1,0 +1,83 @@
+# Tasks: Bootstrap – Preskriptive Strukturkonvention erstellen und Bestand konsolidieren (Issue #288)
+
+Aufgaben ab Nr. 11 sind gesperrt, bis der Repository-Inhaber über Regeltext und alle IDs entschieden hat und der Nachweis committet ist (Nr. 5 bis 10). Aufgaben mit einer ID (K1–K16) entfallen, wenn die ID nicht freigegeben wird; die Abweichung wird dann als Ausnahme in `AGENTS.md` aufgenommen.
+
+| # | Bereich | Aufgabe | Status | Testnachweis |
+|---|---------|---------|--------|--------------|
+| 1 | Vorschlag (Phase A) | Regelabgleich R1–R29 nach dem Verfahren im Plan (ganzer Regeltext, nicht nur die Tabelle) über den gesamten Bestand wiederholen und neue Treffer in Teil 2 des Plans ergänzen | Offen | — |
+| 2 | Vorschlag (Phase A) | Ergebnis des Regelabgleichs in `structure-check.md` festhalten und mit dem ergänzten `plan.md` committen | Offen | — |
+| 3 | Vorschlag (Phase A) | Analysebericht in der Sitzung als Text vorlegen | Offen | — |
+| 4 | Vorschlag (Phase A) | Regelabschnitt und Abweichungsliste vollständig in der Sitzung vorlegen | Offen | — |
+| 5 | Freigabe (Gate) | Ausdrückliche Entscheidung des Repository-Inhabers zu Regeltext und allen 30 IDs (K1–K16, A1–A4, A6, A7, A9–A12, A14–A17) in der Sitzung einholen | Offen | — |
+| 6 | Freigabe (Gate) | `approval.md` mit den drei Statusfeldern im Kopf (Gesamtstatus, Stand, „F3 und F4 ausführen – offen bis zum Löschen“), Datum, Quelle (Sitzung), Wortlaut, genauem Regeltext und Entscheidung je ID anlegen; offene IDs als gesperrt führen | Offen | — |
+| 7 | Freigabe (Gate) | Sperre nach den fünf Punkten aus „Nachweis der Sperre“ im Plan prüfen (`.claude/` ist ein bekannter Eintrag) | Offen | — |
+| 8 | Freigabe (Nachweis) | Abschnitt „Freigabe“ mit Entscheidung je ID, Nummer des Stands und Commit-ID in dieser Aufgabenliste ergänzen und nach jedem neuen Stand committen | Offen | — |
+| 9 | Freigabe (Nachweis) | Jeden Stand von `approval.md` sofort in eigenem Commit sichern | Offen | — |
+| 10 | Freigabe (Nachweis) | Prüfpunkt F1 vor dem Regel-Commit ausführen und prüfen, dass `approval.md` alle drei Statusfelder und die committete Aufgabenliste den Abschnitt „Abschlussprüfung“ enthält | Offen | — |
+| 11 | Konvention | Eintrag `/AGENTS.md` aus `.gitignore` entfernen | Offen | — |
+| 12 | Konvention | `AGENTS.md` mit freigegebenem Regelabschnitt anlegen | Offen | — |
+| 13 | Konvention | Tabelle „Dokumentierte Ausnahmen“ in `AGENTS.md` mit allen nicht konsolidierten Abweichungen befüllen | Offen | — |
+| 14 | Konvention | `@AGENTS.md` in `CLAUDE.md` einbinden | Offen | — |
+| 15 | Konvention | Link auf `AGENTS.md` in `README.md` ergänzen | Offen | — |
+| 16 | Konvention | Link auf `AGENTS.md` in `Docs/index.md` ergänzen | Offen | — |
+| 17 | DTOs | K1: `AuthDtos.cs` nach `Rezepte.Web/Dtos/` verschieben, Namespace auf `Rezepte.Web.Dtos` ändern und Verwender anpassen | Offen | — |
+| 18 | DTOs | K1: `UserDtos.cs` nach `Rezepte.Web/Dtos/` verschieben, Namespace auf `Rezepte.Web.Dtos` ändern und Verwender anpassen | Offen | — |
+| 19 | DTOs | K1: `UserStatsDto.cs` nach `Rezepte.Web/Dtos/` verschieben, Namespace auf `Rezepte.Web.Dtos` ändern und Verwender anpassen | Offen | — |
+| 20 | DTOs | K1: `CalendarEventDto.cs` nach `Rezepte.Web/Dtos/` verschieben, Namespace auf `Rezepte.Web.Dtos` ändern und Verwender anpassen | Offen | — |
+| 21 | DTOs | K2: `ScheduledRecipeDto.cs` löschen und `@using` in `ScheduledRecipes.razor` entfernen | Offen | — |
+| 22 | DTOs | K2: Record `LoginRequest` aus `AuthDtos.cs` entfernen | Offen | — |
+| 23 | Controller | K8: Namespace `Rezepte.Web.Controllers` in `UserStatsController.cs` ergänzen und überflüssiges `using` entfernen | Offen | — |
+| 24 | Services | K3: `DemoRecipe.cs`, `DemoCookbook.cs` und `DemoDataSource.cs` nach `Services/DemoData/` verschieben und Namespace auf `Rezepte.Web.Services.DemoData` ändern | Offen | — |
+| 25 | Services | K3: `DemoDataSeeder.cs` und `IDemoDataSeeder.cs` nach `Services/DemoData/` verschieben und Namespace auf `Rezepte.Web.Services.DemoData` ändern | Offen | — |
+| 26 | Services | K3: `ServiceCollectionExtensions` und `DemoDataSeedingJobHandler` an den neuen Namespace anpassen | Offen | — |
+| 27 | Services | K4: `IRecipeService` aus `RecipeService.cs` nach `IRecipeService.cs` verschieben | Offen | — |
+| 28 | Services | K15: `IBackgroundJobHandler.cs` nach `Services/BackgroundJobs/Handlers/` verschieben, Namespace auf `Rezepte.Web.Services.BackgroundJobs.Handlers` ändern und `BackgroundJobHostedService` anpassen | Offen | — |
+| 29 | Services | K9: `ISecurityTxtRenderer.cs` und `SecurityTxtRenderer.cs` nach `Services/SecurityTxt/` verschieben, Namespace und Verwender anpassen | Offen | — |
+| 30 | Services | K9: `ISecurityTxtSettingsService.cs` und `SecurityTxtSettingsService.cs` nach `Services/SecurityTxt/` verschieben, Namespace und Verwender anpassen | Offen | — |
+| 31 | Services | K10: `UpdateBackupService.cs` nach `Services/Updates/` verschieben, Namespace und Verwender anpassen, Pfad in der Ausnahmetabelle nachführen | Offen | — |
+| 32 | Services | K11: `ExportService.cs` und `PdfGenerator.cs` nach `Services/Export/` verschieben, Namespace und Verwender anpassen, Pfade in der Ausnahmetabelle nachführen | Offen | — |
+| 33 | Services | K11: `ExportCleanupService.cs` und `ExportCleanupHostedService.cs` nach `Services/Export/` verschieben, Namespace und Verwender anpassen | Offen | — |
+| 34 | Services | K11: `ExportJobFileStore.cs` aus `Services/BackgroundJobs/` nach `Services/Export/` verschieben, Namespace ändern, `JobsController` und `UserExportFilesController` anpassen | Offen | — |
+| 35 | UI | K12: `ScheduledRecipes.razor` und `ScheduledRecipes.razor.css` nach `Components/Shared/` verschieben und `ILogger`-Typ anpassen | Offen | — |
+| 36 | Tests | K3: `DemoDataSeederTests_Errors` und `DemoDataSeederTests_Sequence` nach `Rezepte.Tests/Services/DemoData/` verschieben und Namespace auf `Rezepte.Tests.Services.DemoData` ändern | Offen | — |
+| 37 | Tests | K3: `DemoDataSeedingJobHandlerTests` und `DemoDataSeederMocks` an den neuen Namespace anpassen | Offen | — |
+| 38 | Tests | K5: `FixedTimeProvider.cs` nach `Rezepte.Tests/TestHelpers/` verschieben und Namespace auf `Rezepte.Tests.TestHelpers` ändern | Offen | — |
+| 39 | Tests | K5: `SqliteFileWebApplicationFactory.cs` nach `Rezepte.Tests/TestHelpers/` verschieben und Namespace auf `Rezepte.Tests.TestHelpers` ändern | Offen | — |
+| 40 | Tests | K5: `PathBaseSqliteFileWebApplicationFactory.cs` nach `Rezepte.Tests/TestHelpers/` verschieben und Namespace auf `Rezepte.Tests.TestHelpers` ändern | Offen | — |
+| 41 | Tests | K5: `using Rezepte.Tests.TestSupport` in 19 Testdateien ersetzen | Offen | — |
+| 42 | Tests | K9: `SecurityTxtRendererTests` nach `Rezepte.Tests/Services/SecurityTxt/` verschieben und vier weitere Testdateien an den neuen Namespace anpassen | Offen | — |
+| 43 | Tests | K10: `UpdateBackupServiceTests` nach `Rezepte.Tests/Services/Updates/` verschieben und `ApplicationUpdatePreInstallHandlerTests` anpassen | Offen | — |
+| 44 | Tests | K11: sechs Export-Testklassen nach `Rezepte.Tests/Services/Export/` verschieben und vier weitere Testdateien (auch `ExportJobPayloadTests`) anpassen | Offen | — |
+| 45 | Tests | K12: `ScheduledRecipesDateTimeTests` (Namespace) und `CalendarOccurrenceLocalTimeGuardTests` (Dateipfad) anpassen | Offen | — |
+| 46 | Tests | K13: `ApplicationUpdatePreInstallHandlerTests` und `ApplicationUpdateSettingsServiceTests` nach `Rezepte.Tests/Services/Updates/` verschieben und Namespace anpassen | Offen | — |
+| 47 | Tests | K13: `DemoDataSeedingJobHandlerTests` nach `Rezepte.Tests/Services/BackgroundJobs/Handlers/` verschieben und Namespace anpassen | Offen | — |
+| 48 | Tests | K14: `ApiClientTestFactory.cs` nach `Rezepte.Tests/TestHelpers/` verschieben, Namespace und 8 Verwender anpassen | Offen | — |
+| 49 | Tests | K14: `StubWorkspaceProvider.cs` und `ThrowingWorkspaceProvider.cs` nach `Rezepte.Tests/TestHelpers/` verschieben, Namespace und 4 Verwender anpassen | Offen | — |
+| 50 | Tests | K14: `DemoDataSeederMocks.cs` nach `Rezepte.Tests/TestHelpers/` verschieben, Namespace und 2 Verwender anpassen | Offen | — |
+| 51 | Tests | K16: `LoadingBarWiringTests.cs` nach `Rezepte.Tests/Components/Layout/` verschieben und Namespace auf `Rezepte.Tests.Components.Layout` ändern | Offen | — |
+| 52 | E2E-Tests | K6: `LoginPage.cs` nach `Rezepte.Tests.Browser/Infrastructure/` verschieben und Namespace auf `Rezepte.Tests.Browser.Infrastructure` ändern | Offen | — |
+| 53 | E2E-Tests | K6: `RegisterPage.cs` nach `Rezepte.Tests.Browser/Infrastructure/` verschieben und Namespace auf `Rezepte.Tests.Browser.Infrastructure` ändern | Offen | — |
+| 54 | E2E-Tests | K6: `RegisterTests.cs` in die Wurzel von `Rezepte.Tests.Browser/` verschieben (Namespace `Rezepte.Tests.Browser` bleibt) und `using Rezepte.Tests.Browser.Auth` entfernen | Offen | — |
+| 55 | Konfiguration | K7: `/Rezepte.Web/exports/` in `.gitignore` ergänzen | Offen | — |
+| 56 | Konfiguration | K7: `/Rezepte.Web/update-backups/` in `.gitignore` ergänzen | Offen | — |
+| 57 | Dokumentation | `Docs/project-structure.md` mit dem Bestand synchronisieren und auf `AGENTS.md` verweisen | Offen | — |
+| 58 | Dokumentation | Ordnerlisten in `.github/copilot-instructions.md` (4.1, 4.2) durch Verweis auf `AGENTS.md` ersetzen | Offen | — |
+| 59 | Dokumentation | Ordnerzeile in `.github/copilot-instructions.md` (4.3, .NET MAUI) entfernen | Offen | — |
+| 60 | Dokumentation | Ressourcenpfad in `.github/copilot-instructions.md` (Abschnitt 7) an die Konvention angleichen | Offen | — |
+| 61 | Dokumentation | Eintrag in `changes.log` ergänzen | Offen | — |
+| 62 | Prüfung | Release-Build der Solution und Formatprüfung ausführen | Offen | — |
+| 63 | Prüfung | Alle drei Testreihen ausführen und Testanzahl mit dem Ausgangszustand vergleichen | Offen | — |
+| 64 | Prüfung | Profil, Passwortänderung, Nutzungsstatistik, geplante Rezepte auf der Startseite sowie Export, Exportliste und Download einmal manuell aufrufen (K1, K8, K11, K12, K15) | Offen | — |
+| 65 | Prüfung | Regelabgleich R1–R29 mit den bekannten Fällen als Probe gegen den freigegebenen Regeltext ausführen, jeden Treffer zuordnen und `structure-check.md` committen | Offen | — |
+| 66 | Prüfung | Namespace jeder verschobenen Datei gegen ihren Ordnerpfad prüfen und nach entfallenen Namespaces (K1, K5, K6) als ganze Wörter suchen | Offen | — |
+| 67 | Prüfung | `AGENTS.md`, Commits und Strukturdokumente gegen `approval.md` und Repository-Bestand abgleichen | Offen | — |
+| 68 | Prüfung | Prüfpunkt F2: Der letzte Stand von `approval.md` ist committet und im Abschnitt „Freigabe“ mit Commit-ID genannt | Offen | — |
+
+## Abschlussprüfung durch den Orchestrator
+
+Diese Punkte folgen nach der Umsetzung und nach `/review-plan`. Sie sind keine Umsetzungsaufgaben und gehören nicht in die Tabelle oben. Dieser Abschnitt und der spätere Abschnitt „Freigabe“ sind bei jedem Neuschreiben der Datei unverändert zu übernehmen. Bei jedem Lifecycle-Aufruf zuerst den Kopf von `approval.md` lesen, nicht `todo.md`; ist das Feature-Verzeichnis schon gelöscht, mit F5 fortfahren.
+
+- **F3**, nach jedem Lauf von `/review-plan`: Abschnitte „Freigabe“ und „Abschlussprüfung“ mit dem letzten Commit `docs: reference approval state <n>` vergleichen, bei Abweichung wiederherstellen und committen.
+- **F4**, unmittelbar vor dem Löschen des Feature-Verzeichnisses: Der letzte Stand von `approval.md` ist committet; die Abschnitte „Freigabe“ und „Abschlussprüfung“ sind beide unverändert vorhanden und committet. Sonst nicht löschen.
+- **F5**, nach dem Löschen und nach dem Abschluss-Commit: Diese Datei steht mit beiden Abschnitten in `HEAD`, und `git show` liefert `approval.md` zur genannten Commit-ID. Diese Datei wird nicht mitgelöscht.
+- **Pull Request:** Beschreibung enthält die Entscheidungstabelle, Ziel ist `staging`, `Closes #288` ist gesetzt.
