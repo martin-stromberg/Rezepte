@@ -2,8 +2,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rezepte.Web.Dtos;
-using Rezepte.Web.Controllers;
 using Rezepte.Web.Services;
+
+namespace Rezepte.Web.Controllers;
 
 /// <summary>
 /// Represents the user stats controller class.
