@@ -8,7 +8,7 @@ using Rezepte.Web.Services;
 using Rezepte.Web.Services.Updates;
 using Xunit;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.Services.Updates;
 
 /// <summary>
 /// Class representing the application update pre install handler tests.

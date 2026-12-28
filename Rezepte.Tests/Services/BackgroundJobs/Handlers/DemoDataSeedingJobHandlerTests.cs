@@ -7,7 +7,7 @@ using Rezepte.Web.Services.BackgroundJobs.Handlers;
 using Rezepte.Web.Services.DemoData;
 using Xunit;
 
-namespace Rezepte.Tests.Services.BackgroundJobs;
+namespace Rezepte.Tests.Services.BackgroundJobs.Handlers;
 
 /// <summary>
 /// Class representing the demo data seeding job handler tests.

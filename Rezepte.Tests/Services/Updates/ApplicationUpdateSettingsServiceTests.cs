@@ -8,7 +8,7 @@ using Rezepte.Web.Entities;
 using Rezepte.Web.Services.Updates;
 using Xunit;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.Services.Updates;
 
 /// <summary>
 /// Class representing the application update settings service tests.
