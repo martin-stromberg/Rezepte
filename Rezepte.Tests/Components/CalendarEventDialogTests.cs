@@ -120,26 +120,62 @@ public sealed class CalendarEventDialogTests : IDisposable
     }
 
     /// <summary>
-    /// Selecting a weekday without checking "repeat weekly" must save a single, non-recurring
-    /// event, ignoring the leftover weekday selection, instead of showing an error; before this
-    /// fix, it showed a validation message that told the user to re-enable "Wöchentlich
-    /// wiederholen", which is counterproductive when ending a series is exactly what they want.
+    /// While "Wöchentlich wiederholen" is unchecked when creating a new event, the weekday
+    /// checkboxes must be disabled, so the user cannot get into the inconsistent state of having
+    /// weekdays checked that have no effect; before this fix, the checkboxes stayed enabled and
+    /// any leftover check mark was silently ignored on save.
     /// </summary>
     [Fact]
-    public async Task SubmitForm_WithWeekDaySelectedAndWeeklyToggleUnchecked_ShouldSaveAsSingleEventIgnoringTheWeekDay()
+    public void Render_InCreateMode_WhenWeeklyToggleIsUnchecked_WeekDayCheckboxesShouldBeDisabled()
     {
         var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
         var cut = RenderDialog(factory, editingId: null, initialEvent: null);
 
-        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[0].Change(true)); // Monday, the first WeekDays flag
-        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+        cut.FindAll(".form-check-inline input").Should().OnlyContain(input => input.HasAttribute("disabled"));
+    }
 
-        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Post), TimeSpan.FromSeconds(5));
-        var postRequest = factory.Requests.First(r => r.Method == HttpMethod.Post && r.RequestUri!.AbsolutePath == "/api/calendar");
-        var body = await postRequest.Content!.ReadAsStringAsync();
-        body.Should().Contain("\"recurrence\":0", "RecurrenceType.None must be saved while the toggle is unchecked");
-        body.Should().Contain("\"recurrenceDays\":0", "the leftover weekday selection must be ignored, not saved");
-        cut.FindAll(".alert-danger").Should().BeEmpty();
+    /// <summary>
+    /// Checking "Wöchentlich wiederholen" when creating a new event must re-enable the weekday
+    /// checkboxes.
+    /// </summary>
+    [Fact]
+    public async Task Render_InCreateMode_WhenWeeklyToggleIsChecked_WeekDayCheckboxesShouldBeEnabled()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(true));
+
+        cut.FindAll(".form-check-inline input").Should().OnlyContain(input => !input.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Editing an existing, non-recurring event must also show the weekday checkboxes disabled
+    /// while "Wöchentlich wiederholen" is unchecked.
+    /// </summary>
+    [Fact]
+    public void Render_InEditMode_WhenWeeklyToggleIsUnchecked_WeekDayCheckboxesShouldBeDisabled()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var initialEvent = new CalendarEventDto("event-1", null, DateTime.Today, new TimeSpan(18, 0, 0), 1, RecurrenceType.None, WeekDays.None);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        cut.FindAll(".form-check-inline input").Should().OnlyContain(input => input.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Editing an existing weekly series must show the weekday checkboxes enabled.
+    /// </summary>
+    [Fact]
+    public void Render_InEditMode_WhenWeeklyToggleIsChecked_WeekDayCheckboxesShouldBeEnabled()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var initialEvent = new CalendarEventDto("event-1", null, DateTime.Today, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Monday);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        cut.FindAll(".form-check-inline input").Should().OnlyContain(input => !input.HasAttribute("disabled"));
     }
 
     /// <summary>
@@ -339,13 +375,126 @@ public sealed class CalendarEventDialogTests : IDisposable
 
     /// <summary>
     /// Turning off "Wöchentlich wiederholen" for a later occurrence of a series, without
-    /// otherwise touching the date field, must send the displayed occurrence's date, not the
-    /// series' original start date; before the fix, the date field being "unchanged" always
-    /// sent the series start, even though the event is no longer part of any series, silently
-    /// moving the saved single event away from the occurrence the user was looking at.
+    /// otherwise touching the date field, ends the series - which GetOccurrencesAsync would
+    /// otherwise keep recomputing from scratch, silently dropping its earlier occurrences - so
+    /// it must ask for confirmation first; once confirmed, it must send the displayed
+    /// occurrence's date, not the series' original start date. Before the fix for the date-change
+    /// case, the date field being "unchanged" always sent the series start, even though the
+    /// event is no longer part of any series, silently moving the saved single event away from
+    /// the occurrence the user was looking at.
     /// </summary>
     [Fact]
-    public async Task SubmitForm_WhenWeeklyToggleIsTurnedOff_ShouldSendTheDisplayedDateNotTheSeriesStartDate()
+    public async Task SubmitForm_WhenWeeklyToggleIsTurnedOff_ShouldAskForConfirmationAndSendTheDisplayedDateNotTheSeriesStartDate()
+    {
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var seriesStartDate = new DateTime(2026, 5, 5);
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        _context.JSInterop.Setup<bool>("confirm", _ => true).SetResult(true);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(false));
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[1].Change(false)); // Tuesday, pre-selected by InitialEvent
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        _context.JSInterop.VerifyInvoke("confirm", 1);
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
+        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
+        var body = await putRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain($"\"startDate\":\"{displayedOccurrence:yyyy-MM-dd}T00:00:00\"",
+            "the occurrence the user was looking at, not the series start, must become the single event's date");
+        body.Should().NotContain($"\"startDate\":\"{seriesStartDate:yyyy-MM-dd}T00:00:00\"");
+        body.Should().Contain("\"recurrence\":0", "RecurrenceType.None must be sent once the toggle is unchecked");
+    }
+
+    /// <summary>
+    /// Declining the confirmation after turning off "Wöchentlich wiederholen" must leave the
+    /// series intact: nothing may be saved.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_WhenWeeklyToggleIsTurnedOff_WhenDeclined_ShouldNotSave()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var seriesStartDate = new DateTime(2026, 5, 5);
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        _context.JSInterop.Setup<bool>("confirm", _ => true).SetResult(false);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(false));
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[1].Change(false)); // Tuesday, pre-selected by InitialEvent
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        _context.JSInterop.VerifyInvoke("confirm", 1);
+        factory.Requests.Should().BeEmpty("declining the warning must leave the series unchanged and unsaved");
+    }
+
+    /// <summary>
+    /// Changing only the selected weekdays of an existing weekly series (leaving the date and
+    /// the "Wöchentlich wiederholen" toggle untouched) must also warn before saving, because
+    /// GetOccurrencesAsync recomputes all occurrences from the current weekday selection, so a
+    /// changed selection silently drops the earlier occurrences that no longer match it.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_WhenOnlyTheWeekDaySelectionChanges_ShouldAskForConfirmation()
+    {
+        var factory = new ApiClientTestFactory(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return ApiClientTestFactory.Json(HttpStatusCode.OK, "[]");
+        });
+        var seriesStartDate = new DateTime(2026, 5, 5);
+        var displayedOccurrence = new DateTime(2026, 6, 9);
+        var initialEvent = new CalendarEventDto(
+            "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
+        _context.JSInterop.Setup<bool>("confirm", _ => true).SetResult(true);
+        var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
+        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[1].Change(false)); // Tuesday, pre-selected by InitialEvent
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[3].Change(true)); // Thursday, newly added
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        _context.JSInterop.VerifyInvoke("confirm", 1);
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
+        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
+        var body = await putRequest.Content!.ReadAsStringAsync();
+        body.Should().Contain("\"recurrenceDays\":8", "WeekDays.Thursday must be sent once confirmed");
+    }
+
+    /// <summary>
+    /// Saving an existing weekly series without changing the date, the weekly toggle, or the
+    /// weekday selection - e.g. only changing the portions or the assigned recipe - must not
+    /// ask for confirmation at all.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_WhenNothingSeriesAffectingChanges_ShouldNotAskForConfirmation()
     {
         var factory = new ApiClientTestFactory(request =>
         {
@@ -366,19 +515,32 @@ public sealed class CalendarEventDialogTests : IDisposable
         var initialEvent = new CalendarEventDto(
             "event-1", null, displayedOccurrence, new TimeSpan(18, 0, 0), 1, RecurrenceType.Weekly, WeekDays.Tuesday, seriesStartDate);
         var cut = RenderDialog(factory, editingId: "event-1", initialEvent: initialEvent);
-        cut.WaitForAssertion(() => cut.Find("input[type=date]"));
+        cut.WaitForAssertion(() => cut.Find("input[type=number]"));
 
-        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(false));
-        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[1].Change(false)); // Tuesday, pre-selected by InitialEvent
+        await cut.InvokeAsync(() => cut.Find("input[type=number]").Change("3"));
         await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
 
         cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Put), TimeSpan.FromSeconds(5));
-        var putRequest = factory.Requests.Single(r => r.Method == HttpMethod.Put);
-        var body = await putRequest.Content!.ReadAsStringAsync();
-        body.Should().Contain($"\"startDate\":\"{displayedOccurrence:yyyy-MM-dd}T00:00:00\"",
-            "the occurrence the user was looking at, not the series start, must become the single event's date");
-        body.Should().NotContain($"\"startDate\":\"{seriesStartDate:yyyy-MM-dd}T00:00:00\"");
-        body.Should().Contain("\"recurrence\":0", "RecurrenceType.None must be sent once the toggle is unchecked");
+        _context.JSInterop.VerifyNotInvoke("confirm");
+    }
+
+    /// <summary>
+    /// A brand-new event (no <see cref="CalendarEventDialog.EditingId"/>) must never ask for a
+    /// series-affecting-change confirmation, regardless of which weekday or recurrence options
+    /// are chosen, because there is no existing series to affect.
+    /// </summary>
+    [Fact]
+    public async Task SubmitForm_InCreateMode_ShouldNeverAskForConfirmation()
+    {
+        var factory = new ApiClientTestFactory(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, "[]"));
+        var cut = RenderDialog(factory, editingId: null, initialEvent: null);
+
+        await cut.InvokeAsync(() => cut.Find("#repeatWeeklyModal").Change(true));
+        await cut.InvokeAsync(() => cut.FindAll(".form-check-inline input")[0].Change(true)); // Monday, the first WeekDays flag
+        await cut.InvokeAsync(() => cut.Find("button.btn-primary").Click());
+
+        cut.WaitForAssertion(() => factory.Requests.Should().Contain(r => r.Method == HttpMethod.Post), TimeSpan.FromSeconds(5));
+        _context.JSInterop.VerifyNotInvoke("confirm");
     }
 
     /// <summary>

@@ -296,7 +296,7 @@
   <data name="RepeatWeekly" xml:space="preserve"><value>Wöchentlich wiederholen</value></data>
   <data name="WeeklyRecurrenceRequiresWeekDay" xml:space="preserve"><value>Bitte mindestens einen Wochentag auswählen, wenn „Wöchentlich wiederholen" aktiviert ist.</value></data>
   <data name="ConfirmDeleteRecurringSeries" xml:space="preserve"><value>Dieser Termin gehört zu einer wöchentlichen Serie. Es wird nicht nur dieser Tag, sondern die GESAMTE Serie gelöscht. Fortfahren?</value></data>
-  <data name="ConfirmMoveSeriesStart" xml:space="preserve"><value>Dieser Termin gehört zu einer wöchentlichen Serie. Ein neues Datum verschiebt den Beginn der GESAMTEN Serie; frühere Termine der Serie werden dabei entfernt. Fortfahren?</value></data>
+  <data name="ConfirmSeriesAffectingChange" xml:space="preserve"><value>Dieser Termin gehört zu einer wöchentlichen Serie. Diese Änderung wirkt sich auf die GESAMTE Serie aus und kann frühere Termine der Serie entfernen. Fortfahren?</value></data>
   <data name="SearchRecipePlaceholder" xml:space="preserve"><value>Rezept suchen...</value></data>
   <data name="Selected" xml:space="preserve"><value>Ausgewählt</value></data>
   <data name="ChooseCreateMethod" xml:space="preserve"><value>Wähle, wie das neue Rezept angelegt werden soll:</value></data>

@@ -133,7 +133,7 @@
                         {
                             var weekDayCheckboxId = $"weekDay{wd}Modal";
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" id="@weekDayCheckboxId" @bind="bindWeekDays[wd]" />
+                                <input class="form-check-input" type="checkbox" id="@weekDayCheckboxId" disabled="@(!isWeeklyRecurrence)" @bind="bindWeekDays[wd]" />
                                 <label class="form-check-label" for="@weekDayCheckboxId">@GetWeekDayName(wd)</label>
                             </div>
                         }
@@ -307,9 +307,17 @@ else
 
     // Whether the event being edited was part of a weekly series when the dialog was opened,
     // captured once and independent of the "Wöchentlich wiederholen" checkbox the user may
-    // toggle afterwards; used to decide whether a deliberate date change is about to move an
-    // existing series' start (and silently drop its earlier occurrences), which needs a warning.
+    // toggle afterwards; used to decide whether a deliberate change is about to affect an
+    // existing series (and silently drop or alter its earlier occurrences), which needs a
+    // warning.
     private bool wasWeeklyAtLoad;
+
+    // The weekday selection at the time the dialog was opened, used alongside
+    // displayedStartDateAtLoad and wasWeeklyAtLoad to detect any change that would affect an
+    // existing weekly series: GetOccurrencesAsync recomputes ALL occurrences, past and future,
+    // purely from the event's current StartDate/Recurrence/RecurrenceDays, so changing any of
+    // them retroactively changes which occurrences "existed".
+    private WeekDays recurrenceDaysAtLoad;
 
     // Guards OnParametersSetAsync against re-initializing the form when the parent re-renders
     // without actually changing which event this dialog edits (e.g. after a click handler that
@@ -361,6 +369,7 @@ else
             form.Period = MapTimeSpanToPeriod(form.TimeOfDay);
             isWeeklyRecurrence = form.Recurrence == RecurrenceType.Weekly;
             wasWeeklyAtLoad = form.Recurrence == RecurrenceType.Weekly;
+            recurrenceDaysAtLoad = form.RecurrenceDays;
 
             // bindWeekDays aus RecurrenceDays setzen
             foreach (var k in bindWeekDays.Keys.ToList())
@@ -411,6 +420,7 @@ else
             seriesStartDateAtLoad = form.StartDate;
             isWeeklyRecurrence = false;
             wasWeeklyAtLoad = false;
+            recurrenceDaysAtLoad = WeekDays.None;
             foreach (var k in bindWeekDays.Keys.ToList()) bindWeekDays[k] = false;
             selectedRecipeTitle = null;
             selectedRecipeSnippet = null;
@@ -449,16 +459,25 @@ else
             return;
         }
 
-        // A deliberate date change on an event that was part of a weekly series when the dialog
-        // was opened, and that is still weekly, would be sent below as the series' new
-        // StartDate, silently dropping every earlier occurrence. Warn before doing that, the same
-        // way Calendar.razor's Delete() warns before removing a whole series.
-        if (EditingId != null && wasWeeklyAtLoad && isWeeklyRecurrence && form.StartDate != displayedStartDateAtLoad)
+        // GetOccurrencesAsync recomputes ALL occurrences of a series, past and future, purely
+        // from the event's current StartDate/Recurrence/RecurrenceDays; it keeps no history and
+        // no per-occurrence exceptions. So for an event that was part of a weekly series when
+        // the dialog was opened, a deliberate change to any of those three fields - the date, the
+        // "Wöchentlich wiederholen" toggle, or the selected weekdays - would be sent below as a
+        // change to the whole series, silently dropping or altering its earlier occurrences. Warn
+        // before doing that, the same way Calendar.razor's Delete() warns before removing a whole
+        // series.
+        var seriesAffectingChange = EditingId != null && wasWeeklyAtLoad &&
+            (form.StartDate != displayedStartDateAtLoad
+                || isWeeklyRecurrence != wasWeeklyAtLoad
+                || selectedWeekDays != recurrenceDaysAtLoad);
+
+        if (seriesAffectingChange)
         {
             var confirmed = false;
             try
             {
-                confirmed = await JS.InvokeAsync<bool>("confirm", Localizer["ConfirmMoveSeriesStart"].Value);
+                confirmed = await JS.InvokeAsync<bool>("confirm", Localizer["ConfirmSeriesAffectingChange"].Value);
             }
             catch (JSDisconnectedException)
             {
@@ -466,7 +485,7 @@ else
             }
             catch (Exception ex)
             {
-                Logger.LogWarning(ex, "The move-series-start confirmation for event {EditingId} could not be shown", EditingId);
+                Logger.LogWarning(ex, "The series-affecting-change confirmation for event {EditingId} could not be shown", EditingId);
             }
 
             if (!confirmed) return;
