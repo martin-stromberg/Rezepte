@@ -424,3 +424,9 @@ Rezepte.Web/google.gemini.api-key.json
 
 # ASP.NET Core Data Protection key ring (DataProtection:KeyRingPath default, created at runtime)
 data-protection-keys/
+
+# Recipe exports written at runtime by ExportJobFileStore
+/Rezepte.Web/exports/
+
+# Pre-update backups written at runtime (UpdateBackup:Directory default)
+/Rezepte.Web/update-backups/
