@@ -1,4 +1,4 @@
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.DemoData;
 
 /// <summary>
 /// Groups demo recipes under a demo cookbook name.

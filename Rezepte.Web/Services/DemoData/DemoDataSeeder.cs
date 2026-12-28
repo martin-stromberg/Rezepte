@@ -2,7 +2,7 @@ using System.IO.Compression;
 using Microsoft.Extensions.Logging;
 using Rezepte.Web.Entities;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.DemoData;
 
 /// <summary>
 /// Seeds the fixed demo data set (cookbooks, recipes, calendar events and shopping list items)

@@ -3,9 +3,10 @@ using Moq;
 using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services;
+using Rezepte.Web.Services.DemoData;
 using Xunit;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.Services.DemoData;
 
 /// <summary>
 /// Tests covering the happy-path call sequence of <see cref="DemoDataSeeder.SeedForUserAsync"/>.

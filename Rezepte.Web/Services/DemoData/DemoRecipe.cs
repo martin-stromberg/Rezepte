@@ -1,4 +1,4 @@
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.DemoData;
 
 /// <summary>
 /// Describes a single demo recipe used during seeding.

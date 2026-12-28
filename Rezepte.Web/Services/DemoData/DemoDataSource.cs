@@ -1,4 +1,4 @@
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.DemoData;
 
 /// <summary>
 /// Holds the fixed demo data set used to seed new accounts.

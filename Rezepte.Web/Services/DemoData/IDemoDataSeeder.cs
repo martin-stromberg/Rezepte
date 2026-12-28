@@ -1,4 +1,4 @@
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.DemoData;
 
 /// <summary>
 /// Defines the entry point for the business operation "seed demo data for a user".
