@@ -11,6 +11,15 @@ Background: such stubs tend to go unnoticed and turn into runtime errors
 instead of compile-time errors. Members should either be fully implemented
 or not exist yet.
 
+Rule 2 cannot tell a forgotten placeholder from a test double whose member
+is deliberately throw-only forever (e.g. a fake service method that must
+never be called, or a mocked callback that asserts a code path is never
+reached). For that narrow, intentional case, add a same-member comment
+containing "stub-check: intentional" (on the throwing line, the line
+before the member, or anywhere in between) with a short reason; the member
+is then exempt from rule 2. This does not apply to rule 1: a literal
+NotImplementedException is never allowed, marker or not.
+
 By default (as used in pre-commit) this only WARNS and always exits 0, so
 work in progress is allowed while a feature is being built. Pass --strict
 (as used in pre-push) to turn findings into a hard failure (exit 1), so
@@ -51,6 +60,10 @@ STUB_EXPR_RE = re.compile(
 # get/set/init accessors whose body consists of just one throw
 ACCESSOR_EXPR_RE = re.compile(r"\b(?:get|set|init)\s*=>\s*throw\s+new\s+\w+\s*\([^;]*\)\s*;")
 ACCESSOR_BLOCK_RE = re.compile(r"\b(?:get|set|init)\s*\{\s*throw\s+new\s+\w+\s*\([^;]*\)\s*;\s*\}")
+
+# Opt-out for rule 2 (not rule 1): marks a throw-only member as an
+# intentionally permanent test double, not a forgotten placeholder.
+STUB_OK_MARKER_RE = re.compile(r"stub-check:\s*intentional", re.IGNORECASE)
 
 
 def run(*args):
@@ -125,6 +138,14 @@ def find_stub_issues(content):
     def source_line_text(ln):
         return source_lines[ln - 1].strip() if 0 < ln <= len(source_lines) else ""
 
+    def is_marked_intentional(match):
+        start_ln = line_of(match.start())
+        end_ln = line_of(match.end())
+        for ln in range(max(1, start_ln - 1), end_ln + 1):
+            if STUB_OK_MARKER_RE.search(source_line_text(ln)):
+                return True
+        return False
+
     found = {}  # line -> message, dedupe
 
     for m in re.finditer(r"\bNotImplementedException\b", clean):
@@ -132,15 +153,21 @@ def find_stub_issues(content):
         found[ln] = f"  Zeile {ln}: NotImplementedException verwendet — {source_line_text(ln)[:120]}"
 
     for m in STUB_BLOCK_RE.finditer(clean):
+        if is_marked_intentional(m):
+            continue
         ln = line_of(m.start())
         found.setdefault(ln, f"  Zeile {ln}: Methode besteht nur aus einem throw-Statement (Stub)")
 
     for m in STUB_EXPR_RE.finditer(clean):
+        if is_marked_intentional(m):
+            continue
         ln = line_of(m.start())
         found.setdefault(ln, f"  Zeile {ln}: Expression-bodied Member besteht nur aus einem throw-Statement (Stub)")
 
     for pattern in (ACCESSOR_EXPR_RE, ACCESSOR_BLOCK_RE):
         for m in pattern.finditer(clean):
+            if is_marked_intentional(m):
+                continue
             ln = line_of(m.start())
             found.setdefault(ln, f"  Zeile {ln}: Accessor besteht nur aus einem throw-Statement (Stub)")
 
