@@ -36,6 +36,7 @@ public class DemoDataSeeder : IDemoDataSeeder
     private readonly ICalendarService _calendarService;
     private readonly IShoppingListService _shoppingListService;
     private readonly ILogger<DemoDataSeeder> _logger;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DemoDataSeeder"/> class.
@@ -45,18 +46,21 @@ public class DemoDataSeeder : IDemoDataSeeder
     /// <param name="calendarService">The calendar service.</param>
     /// <param name="shoppingListService">The shopping list service.</param>
     /// <param name="logger">The logger.</param>
+    /// <param name="timeProvider">The time provider used to determine "today" when seeding calendar events.</param>
     public DemoDataSeeder(
         ICookbookService cookbookService,
         IRecipeService recipeService,
         ICalendarService calendarService,
         IShoppingListService shoppingListService,
-        ILogger<DemoDataSeeder> logger)
+        ILogger<DemoDataSeeder> logger,
+        TimeProvider timeProvider)
     {
         _cookbookService = cookbookService;
         _recipeService = recipeService;
         _calendarService = calendarService;
         _shoppingListService = shoppingListService;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc />
@@ -218,7 +222,11 @@ public class DemoDataSeeder : IDemoDataSeeder
 
     /// <summary>
     /// Creates one demo calendar event per day for the next <see cref="CalendarEventCount"/> days
-    /// using the first recipes of the calendar cookbook.
+    /// using the first recipes of the calendar cookbook. All events stay within the current
+    /// calendar month so they remain visible in the calendar's default month view: near the end
+    /// of a month, with fewer than <see cref="CalendarEventCount"/> days left, the remaining
+    /// event offsets wrap back onto the days still available this month instead of spilling into
+    /// the next one.
     /// </summary>
     /// <param name="userId">The id of the user that owns the created events.</param>
     /// <param name="calendarRecipes">The demo/created recipe pairs of the calendar cookbook.</param>
@@ -230,9 +238,12 @@ public class DemoDataSeeder : IDemoDataSeeder
         CancellationToken ct)
     {
         var plannedRecipes = calendarRecipes.Take(CalendarEventCount).ToList();
+        var today = _timeProvider.GetLocalNow().Date;
+        var daysLeftInMonth = DateTime.DaysInMonth(today.Year, today.Month) - today.Day;
         for (var i = 0; i < plannedRecipes.Count; i++)
         {
-            var startDate = DateTime.Today.AddDays(i + 1);
+            var offset = daysLeftInMonth > 0 ? (i % daysLeftInMonth) + 1 : 0;
+            var startDate = today.AddDays(offset);
             var recipe = plannedRecipes[i].Recipe;
             var (ok, error, _) = await _calendarService.CreateEventAsync(
                 userId,

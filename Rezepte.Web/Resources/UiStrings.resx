@@ -24,6 +24,7 @@
   <data name="ShowPast" xml:space="preserve"><value>Vergangene anzeigen</value></data>
   <data name="CreateEvent" xml:space="preserve"><value>Termin erstellen</value></data>
   <data name="CalendarLoadFailed" xml:space="preserve"><value>Der Kalender konnte nicht geladen werden.</value></data>
+  <data name="EditEventLoadFailed" xml:space="preserve"><value>Der Termin konnte nicht zum Bearbeiten geladen werden. Bitte versuche es erneut.</value></data>
   <data name="NoRecipesScheduled" xml:space="preserve"><value>Keine Rezepte eingeplant</value></data>
   <data name="ViewRecipe" xml:space="preserve"><value>Rezept ansehen</value></data>
   <data name="Edit" xml:space="preserve"><value>Bearbeiten</value></data>
@@ -292,6 +293,10 @@
   <data name="ClickToSelectRecipe" xml:space="preserve"><value>Klicken, um ein Rezept auszuwählen</value></data>
   <data name="RecipeIdOrSelectPlaceholder" xml:space="preserve"><value>Rezept‑Id oder per Auswahl wählen</value></data>
   <data name="WeeklyOn" xml:space="preserve"><value>Wöchentlich an</value></data>
+  <data name="RepeatWeekly" xml:space="preserve"><value>Wöchentlich wiederholen</value></data>
+  <data name="WeeklyRecurrenceRequiresWeekDay" xml:space="preserve"><value>Bitte mindestens einen Wochentag auswählen, wenn „Wöchentlich wiederholen" aktiviert ist.</value></data>
+  <data name="ConfirmDeleteRecurringSeries" xml:space="preserve"><value>Dieser Termin gehört zu einer wöchentlichen Serie. Es wird nicht nur dieser Tag, sondern die GESAMTE Serie gelöscht. Fortfahren?</value></data>
+  <data name="ConfirmSeriesAffectingChange" xml:space="preserve"><value>Dieser Termin gehört zu einer wöchentlichen Serie. Diese Änderung wirkt sich auf die GESAMTE Serie aus und kann frühere Termine der Serie entfernen. Fortfahren?</value></data>
   <data name="SearchRecipePlaceholder" xml:space="preserve"><value>Rezept suchen...</value></data>
   <data name="Selected" xml:space="preserve"><value>Ausgewählt</value></data>
   <data name="ChooseCreateMethod" xml:space="preserve"><value>Wähle, wie das neue Rezept angelegt werden soll:</value></data>

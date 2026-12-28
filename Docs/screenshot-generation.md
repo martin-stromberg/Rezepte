@@ -14,6 +14,7 @@ Diese Anleitung dokumentiert, wie die Screenshots und das animierte GIF in der R
 |---|---|
 | `dotnet publish` | Erzeugt die Release-Ausgabe von `Rezepte.Web` mit korrekt ausgelieferten statischen Assets. |
 | `playwright` (Node.js) | Startet Chromium headless, fuehrt Registrierung/Demo-Daten-Seeding durch und erstellt die Screenshots. |
+| [`chromium-launcher.js`](../scripts/screenshots/chromium-launcher.js) | Einziges Modul, das `playwright` importiert; startet Chromium mit dem zentralen, fuer die Jumplist-Vermeidung unter Windows notwendigen Schalter (siehe [Docs/testing.md](testing.md)). |
 | `pngjs` | Dekodiert die PNG-Dateien fuer die GIF-Erzeugung. |
 | `gifenc` | Erzeugt das animierte GIF aus den einzelnen Screenshots. |
 
@@ -68,3 +69,5 @@ Die Skripte liegen unter [`scripts/screenshots/`](../scripts/screenshots/):
 1. In `generate-screenshots.js` eine neue `page.goto`/`page.screenshot`-Sequenz ergaenzen.
 2. Die neue PNG-Datei in das `frames`-Array in `make-gif.js` eintragen, damit sie auch im GIF erscheint.
 3. Die README ggf. aktualisieren.
+
+**Neue Diagnose- oder Screenshot-Skripte duerfen Chromium nicht direkt ueber `require('playwright')` starten.** Sie muessen `launchChromium` aus `chromium-launcher.js` verwenden; `ChromiumLaunchGuardTests` (siehe [Docs/testing.md](testing.md)) weist jeden direkten Import ausserhalb dieser Datei zurueck.

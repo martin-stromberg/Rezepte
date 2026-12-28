@@ -35,7 +35,7 @@ public sealed class PlaywrightBrowserFixture : IAsyncLifetime
         try
         {
             _playwright = await Playwright.CreateAsync();
-            Browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+            Browser = await ChromiumLauncher.LaunchAsync(_playwright);
             BrowsersAvailable = true;
         }
         catch (PlaywrightException ex)

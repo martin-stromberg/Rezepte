@@ -63,7 +63,10 @@ Aktuelle Vergaben:
   `LoadingBarFormNavigationBrowserTests`, `LoadingBarSafetyTimeoutBrowserTests`,
   `LoadingBarVisibilityBrowserTests`, `PluginSettingsBrowserTests`,
   `RecipeSearchBrowserTests`, `SecurityTxtBrowserTests`, `ShareLinkBrowserTests`,
-  `RegisterTests`) sowie `ContractExportScriptTests` in `Rezepte.Tests`
+  `RegisterTests`), `ChromiumJumpListTests` (echter, voller Chromium mit
+  persistentem Profil gegen `%AppData%\Microsoft\Windows\Recent\CustomDestinations`,
+  siehe [Docs/testing.md](../testing.md#chromium-launch-standard-jumplist-vermeidung))
+  sowie `ContractExportScriptTests` in `Rezepte.Tests`
   (pwsh-/`dotnet build`-Subprozesse inkl. NuGet-Restore).
 - **Methodenebene `OsInterface`:**
   `DeploymentDocumentationTests.FrameworkDependentLinuxPublish_ShouldProduceDocumentedEntrypointAndRuntimeFrameworks`
@@ -255,3 +258,4 @@ Mechanismus: Er würde den Test in die blockierende Lane zurückholen.
 | `GitHubStubServer.Dispose` 5-s-Budget | + Handler-Task-Tracking | angepasst (Budget bewusst belassen, `AggregateException`-Schlucken dokumentiert) |
 | `Directory.Delete`-/`File.Delete`-Teardowns | → `TempDirectoryCleanup` | angepasst (alle Teardown-Stellen; nie werfend) |
 | `PluginManagerTests` `File.Delete(adjacentContract)` | — | begründet belassen (Arrange-Logik „Plugin ohne Vertragsassembly"; ein Fehlschlag soll den Test laut scheitern lassen) |
+| `ChromiumJumpListTests.JumpListUpdateDelay` fest 12 s | — | begründet belassen (Chromium verzögert Jumplist-Aktualisierungen um bis zu 2 s nach der auslösenden Änderung; kein pollbares Signal für „keine Datei entstanden") |

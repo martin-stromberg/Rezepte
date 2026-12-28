@@ -3,11 +3,13 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Rezepte.Web.Components.Shared
 @using Rezepte.Web.Models
+@using Microsoft.JSInterop
 @rendermode InteractiveServer
 @inject ApiClient Client
 @inject NavigationManager Nav
 @inject ILogger<Rezepte.Web.Components.Pages.Calendar> Logger
 @inject IStringLocalizer<UiStrings> Localizer
+@inject IJSRuntime JS
 
 <PageTitle>@Localizer["MyCalendar"]</PageTitle>
 
@@ -32,6 +34,11 @@ else if (loadError)
 }
 else
 {
+    @if (!string.IsNullOrWhiteSpace(editError))
+    {
+        <div class="alert alert-danger calendar-edit-error" role="alert">@editError</div>
+    }
+
     <div class="calendar-root">
         @foreach (var d in monthDays)
         {
@@ -54,8 +61,8 @@ else
                     @{
 
                         var items = occurrences
-                            .Where(o => o.Occurrence.ToLocalTime().Date == d.Date)
-                            .OrderBy(o => o.Occurrence.ToLocalTime().TimeOfDay)
+                            .Where(o => o.Occurrence.Date == d.Date)
+                            .OrderBy(o => o.Occurrence.TimeOfDay)
                             .ToList();
                     }
 
@@ -70,7 +77,7 @@ else
                     {
                         @foreach (var period in periods)
                         {
-                            var perItems = items.Where(it => period.Pred(it.Occurrence.ToLocalTime().TimeOfDay)).ToList();
+                            var perItems = items.Where(it => period.Pred(it.Occurrence.TimeOfDay)).ToList();
 
                             @if (perItems.Any())
                             {
@@ -101,10 +108,10 @@ else
                                                     {
                                                         <div class="text-muted small">@preview.Description</div>
                                                     }
-                                                    <div class="text-muted small mt-1">@it.Occurrence.ToLocalTime():t · Portionen: @it.Portions</div>
+                                                    <div class="text-muted small mt-1">@it.Occurrence.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
                                                 </div>
                                                 <div class="action-buttons d-flex flex-column gap-1">
-                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
+                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId, it.Occurrence)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
                                                         <i class="bi bi-pencil"></i>
                                                     </button>
                                                     <button type="button" class="btn btn-outline-danger btn-icon" title="@Localizer["Delete"]" @onclick="() => Delete(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Delete"]">
@@ -118,10 +125,10 @@ else
                                             <div class="event-item d-flex justify-content-between align-items-start p-2 mb-2 border rounded">
                                                 <div>
                                                     <div class="fw-semibold">@it.Title</div>
-                                                    <div class="text-muted small">@it.Occurrence.ToLocalTime():t · Portionen: @it.Portions</div>
+                                                    <div class="text-muted small">@it.Occurrence.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · Portionen: @it.Portions</div>
                                                 </div>
                                                 <div class="action-buttons d-flex flex-column gap-1">
-                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
+                                                    <button type="button" class="btn btn-outline-secondary btn-icon" title="@Localizer["Edit"]" @onclick="() => Edit(it.EventId, it.Occurrence)" @onclick:stopPropagation aria-label="@Localizer["Edit"]">
                                                         <i class="bi bi-pencil"></i>
                                                     </button>
                                                     <button type="button" class="btn btn-outline-danger btn-icon" title="@Localizer["Delete"]" @onclick="() => Delete(it.EventId)" @onclick:stopPropagation aria-label="@Localizer["Delete"]">
@@ -160,12 +167,19 @@ else
     private bool showForm;
     private string? editingid;
     private CalendarEventDto? editingEvent;
+    private string? editError;
+
+    // Bumped by every action that may set showForm/editingid/editingEvent (Edit, ShowCreate,
+    // OnDialogSaved, OnDialogCanceled). An in-flight Edit() request captures the value current
+    // when it started and discards its response if the value has since changed, so a faster
+    // second click (or closing the dialog) can never be overwritten by a slower, stale response.
+    private int editRequestVersion;
 
     private Dictionary<string, RecipePreviewDto> recipePreviews = new();
 
-    private DateTime currentMonthStart = DateTime.UtcNow.Date.AddDays(-(DateTime.UtcNow.Day - 1)).ToLocalTime();
+    private DateTime currentMonthStart = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
     private List<DateTime> monthDays = new();
-    private DateTime today = DateTime.UtcNow.Date;
+    private DateTime today = DateTime.Now.Date;
     private bool showPastDays = false;
 
     private readonly (Func<TimeSpan, bool> Pred, string Label)[] periods = new[]
@@ -185,17 +199,20 @@ else
     {
         isLoading = true;
         loadError = false;
+        editError = null;
         occurrences.Clear();
         recipePreviews.Clear();
 
-        var fromLocal = new DateTime(monthStartLocal.Year, monthStartLocal.Month, 1, 0, 0, 0, DateTimeKind.Local);
+        // The server stores and compares the naive local wall-clock value the user entered
+        // (DateTimeKind.Unspecified), not a real UTC instant. Sending these boundaries
+        // through ToUniversalTime() would shift them by the machine's UTC offset and could
+        // exclude events near the start or end of the month from the raw tick comparison.
+        var fromLocal = new DateTime(monthStartLocal.Year, monthStartLocal.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
         var toLocal = fromLocal.AddMonths(1).AddTicks(-1);
-        var fromUtc = fromLocal.ToUniversalTime();
-        var toUtc = toLocal.ToUniversalTime();
 
         try
         {
-            var resp = await Client.Http.GetFromJsonAsync<ApiCalendarResponse>($"api/calendar?from={fromUtc:o}&to={toUtc:o}");
+            var resp = await Client.Http.GetFromJsonAsync<ApiCalendarResponse>($"api/calendar?from={fromLocal:o}&to={toLocal:o}");
             if (resp?.items != null)
             {
                 foreach (var it in resp.items)
@@ -215,7 +232,7 @@ else
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Loading calendar entries from {From} to {To} failed", fromUtc, toUtc);
+            Logger.LogError(ex, "Loading calendar entries from {From} to {To} failed", fromLocal, toLocal);
             loadError = true;
             occurrences.Clear();
         }
@@ -265,60 +282,135 @@ else
 
     private async Task ShowCreate()
     {
+        editRequestVersion++;
+        editError = null;
         editingid = null;
         editingEvent = null;
         showForm = true;
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task Edit(string eventId)
+    private async Task Edit(string eventId, DateTime occurrence)
     {
-        editingid = eventId;
-        var occ = occurrences.FirstOrDefault(o => o.EventId == eventId);
-        if (occ != null)
+        var requestVersion = ++editRequestVersion;
+        editError = null;
+
+        // A recurring series can list several occurrences under the same EventId (one per
+        // expanded weekday); matching on EventId alone would always return the chronologically
+        // first one in the displayed month, regardless of which card the user actually clicked.
+        var occ = occurrences.FirstOrDefault(o => o.EventId == eventId && o.Occurrence == occurrence);
+
+        // The occurrence list may hold a later, virtually expanded occurrence of a recurring
+        // series; its Occurrence date must only be shown to the user as context, never sent back
+        // as the series' real StartDate, or saving would move the series start and make earlier
+        // occurrences disappear. Fetch the event's own, unexpanded StartDate from the server.
+        ApiCalendarEventDto? original = null;
+        try
         {
+            original = await Client.Http.GetFromJsonAsync<ApiCalendarEventDto>($"api/calendar/{eventId}");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load the original calendar event {EventId}", eventId);
+        }
+
+        if (requestVersion != editRequestVersion)
+        {
+            // A newer Edit()/ShowCreate() call started while this one was awaiting the
+            // response; applying it now could overwrite data already set for that newer call.
+            return;
+        }
+
+        if (original != null)
+        {
+            editingid = eventId;
+            editingEvent = new CalendarEventDto(
+                eventId,
+                original.recipeId,
+                occ?.Occurrence.Date ?? original.startDate.Date,
+                original.timeOfDay,
+                original.portions,
+                original.recurrence,
+                original.recurrenceDays,
+                original.startDate.Date);
+            showForm = true;
+        }
+        else if (occ != null && occ.Recurrence != RecurrenceType.Weekly)
+        {
+            // Non-recurring event: there is no series start a wrong date assumption could move,
+            // so it is safe to fall back to the data already shown in the calendar.
+            editingid = eventId;
             editingEvent = new CalendarEventDto(
                 occ.EventId,
                 occ.RecipeId,
-                occ.Occurrence.ToLocalTime().Date,
-                occ.Occurrence.ToLocalTime().TimeOfDay,
+                occ.Occurrence.Date,
+                occ.Occurrence.TimeOfDay,
                 occ.Portions,
                 occ.Recurrence,
                 occ.RecurrenceDays);
+            showForm = true;
         }
         else
         {
-            editingEvent = null;
+            // Recurring event whose real series data could not be loaded: opening the dialog
+            // here risks resending the displayed occurrence's date as a new series start and
+            // silently dropping every earlier occurrence on save. Refuse to open it instead.
+            editError = Localizer["EditEventLoadFailed"];
         }
-        showForm = true;
+
         await InvokeAsync(StateHasChanged);
     }
 
     private async Task Delete(string eventId)
     {
+        var occ = occurrences.FirstOrDefault(o => o.EventId == eventId);
+        if (occ != null && occ.Recurrence == RecurrenceType.Weekly)
+        {
+            var confirmed = false;
+            try
+            {
+                confirmed = await JS.InvokeAsync<bool>("confirm", Localizer["ConfirmDeleteRecurringSeries"].Value);
+            }
+            catch (JSDisconnectedException)
+            {
+                // circuit is already gone; there is no client left to confirm on — do not delete
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "The delete confirmation for calendar event {EventId} could not be shown", eventId);
+            }
+
+            if (!confirmed) return;
+        }
+
         await Client.Http.DeleteAsync($"api/calendar/{eventId}");
         await LoadMonthAsync(currentMonthStart);
     }
 
     private async Task OnDialogSaved()
     {
+        editRequestVersion++;
+        editError = null;
         showForm = false;
         await LoadMonthAsync(currentMonthStart);
     }
 
     private Task OnDialogCanceled()
     {
+        editRequestVersion++;
+        editError = null;
         showForm = false;
         return Task.CompletedTask;
     }
 
     private string GetDaySummary(DateTime day)
     {
-        var count = occurrences.Count(o => o.Occurrence.ToLocalTime().Date == day.Date);
+        var count = occurrences.Count(o => o.Occurrence.Date == day.Date);
         return count == 0 ? "Keine Termine" : $"{count} Termin{(count == 1 ? "" : "e")}";
     }
 
     private record ApiCalendarResponseItem(String id, String? recipeId, DateTime occurrence, Int32 portions, RecurrenceType recurrence, WeekDays recurrenceDays);
     private record ApiCalendarResponse(ApiCalendarResponseItem[]? items);
+    private record ApiCalendarEventDto(String id, String? recipeId, DateTime startDate, TimeSpan timeOfDay, Int32 portions, RecurrenceType recurrence, WeekDays recurrenceDays);
     private record RecipePreviewDto(string Id, string Title, string? Description, string? ImageUrl);
 }

@@ -4,10 +4,12 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
 @using System.Security.Claims
+@using Microsoft.JSInterop
 @inject ApiClient Client
 @inject IRecipeService RecipeService
 @inject ILogger<Rezepte.Web.Components.Shared.CalendarEventDialog> Logger
 @inject IStringLocalizer<UiStrings> Localizer
+@inject IJSRuntime JS
 
 @* Render content: modal (zentriert) oder inline *@
 @if (Modal)
@@ -72,20 +74,20 @@
                     <label class="form-label">Tageszeit</label>
                     <InputRadioGroup class="d-flex gap-2" @bind-Value="form.Period">
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Morning" />
-                            <label class="form-check-label">Morgens</label>
+                            <InputRadio class="form-check-input" id="periodMorningModal" Value="AppointmentPeriod.Morning" />
+                            <label class="form-check-label" for="periodMorningModal">Morgens</label>
                         </div>
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Noon" />
-                            <label class="form-check-label">Mittags</label>
+                            <InputRadio class="form-check-input" id="periodNoonModal" Value="AppointmentPeriod.Noon" />
+                            <label class="form-check-label" for="periodNoonModal">Mittags</label>
                         </div>
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Evening" />
-                            <label class="form-check-label">Abends</label>
+                            <InputRadio class="form-check-input" id="periodEveningModal" Value="AppointmentPeriod.Evening" />
+                            <label class="form-check-label" for="periodEveningModal">Abends</label>
                         </div>
                         <div class="form-check">
-                            <InputRadio class="form-check-input" Value="AppointmentPeriod.Night" />
-                            <label class="form-check-label">Nachts</label>
+                            <InputRadio class="form-check-input" id="periodNightModal" Value="AppointmentPeriod.Night" />
+                            <label class="form-check-label" for="periodNightModal">Nachts</label>
                         </div>
                     </InputRadioGroup>
                 </div>
@@ -119,14 +121,20 @@
                     <div class="alert alert-danger py-2">@submitError</div>
                 }
 
+                <div class="mb-2 form-check">
+                    <input class="form-check-input" type="checkbox" id="repeatWeeklyModal" @bind="isWeeklyRecurrence" />
+                    <label class="form-check-label" for="repeatWeeklyModal">@Localizer["RepeatWeekly"]</label>
+                </div>
+
                 <div class="mb-2">
                     <label class="form-label">@Localizer["WeeklyOn"]</label>
                     <div>
                         @foreach (var wd in Enum.GetValues(typeof(WeekDays)).Cast<WeekDays>().Where(w => w != WeekDays.None))
                         {
+                            var weekDayCheckboxId = $"weekDay{wd}Modal";
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" @bind="bindWeekDays[wd]" />
-                                <label class="form-check-label">@wd</label>
+                                <input class="form-check-input" type="checkbox" id="@weekDayCheckboxId" disabled="@(!isWeeklyRecurrence)" @bind="bindWeekDays[wd]" />
+                                <label class="form-check-label" for="@weekDayCheckboxId">@GetWeekDayName(wd)</label>
                             </div>
                         }
                     </div>
@@ -172,20 +180,20 @@ else
             <label class="form-label">Tageszeit</label>
             <InputRadioGroup class="d-flex gap-2" @bind-Value="form.Period">
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Morning" />
-                    <label class="form-check-label">Morgens</label>
+                    <InputRadio class="form-check-input" id="periodMorningInline" Value="AppointmentPeriod.Morning" />
+                    <label class="form-check-label" for="periodMorningInline">Morgens</label>
                 </div>
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Noon" />
-                    <label class="form-check-label">Mittags</label>
+                    <InputRadio class="form-check-input" id="periodNoonInline" Value="AppointmentPeriod.Noon" />
+                    <label class="form-check-label" for="periodNoonInline">Mittags</label>
                 </div>
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Evening" />
-                    <label class="form-check-label">Abends</label>
+                    <InputRadio class="form-check-input" id="periodEveningInline" Value="AppointmentPeriod.Evening" />
+                    <label class="form-check-label" for="periodEveningInline">Abends</label>
                 </div>
                 <div class="form-check">
-                    <InputRadio class="form-check-input" Value="AppointmentPeriod.Night" />
-                    <label class="form-check-label">Nachts</label>
+                    <InputRadio class="form-check-input" id="periodNightInline" Value="AppointmentPeriod.Night" />
+                    <label class="form-check-label" for="periodNightInline">Nachts</label>
                 </div>
             </InputRadioGroup>
         </div>
@@ -270,6 +278,7 @@ else
 
     private FormModel form = new();
     private Dictionary<WeekDays, bool> bindWeekDays = Enum.GetValues(typeof(WeekDays)).Cast<WeekDays>().Where(w => w != WeekDays.None).ToDictionary(w => (WeekDays)w, _ => false);
+    private bool isWeeklyRecurrence;
 
     // recipe picker state
     private bool showRecipePicker;
@@ -290,12 +299,43 @@ else
     private bool mainCalendarEventCreated;
     private HashSet<string> createdSideDishIds = new();
 
+    // The clicked occurrence's displayed date and the series' real StartDate at the time the
+    // dialog was opened, used by SubmitForm to tell an untouched date field (which must keep
+    // preserving the series start) apart from a date the user deliberately changed.
+    private DateTime displayedStartDateAtLoad;
+    private DateTime seriesStartDateAtLoad;
+
+    // Whether the event being edited was part of a weekly series when the dialog was opened,
+    // captured once and independent of the "Wöchentlich wiederholen" checkbox the user may
+    // toggle afterwards; used to decide whether a deliberate change is about to affect an
+    // existing series (and silently drop or alter its earlier occurrences), which needs a
+    // warning.
+    private bool wasWeeklyAtLoad;
+
+    // The weekday selection at the time the dialog was opened, used alongside
+    // displayedStartDateAtLoad and wasWeeklyAtLoad to detect any change that would affect an
+    // existing weekly series: GetOccurrencesAsync recomputes ALL occurrences, past and future,
+    // purely from the event's current StartDate/Recurrence/RecurrenceDays, so changing any of
+    // them retroactively changes which occurrences "existed".
+    private WeekDays recurrenceDaysAtLoad;
+
+    // Guards OnParametersSetAsync against re-initializing the form when the parent re-renders
+    // without actually changing which event this dialog edits (e.g. after a click handler that
+    // discarded a stale response via Calendar's editRequestVersion still triggers a render that
+    // cascades the same InitialEvent instance back down); without this, the user's in-progress
+    // edits would be silently wiped out. Bumped on every genuine (re-)initialization and checked
+    // after awaiting the recipe preview, so a slower, now-stale preview load for a previously
+    // edited event cannot overwrite data already shown for a newer one.
+    private bool formInitialized;
+    private Rezepte.Web.Models.CalendarEventDto? loadedInitialEvent;
+    private int dialogParamsVersion;
+
     // DTOs / local types
     private record RecipeSearchResultDto(string Id, string Title, string? Snippet, string? PrimaryImageUrl, int? DefaultPortions);
     private record RecipeSideDishDto(string Id, string Title, string? Description, string? ImageUrl, int Portions);
 
     private record CreateDto(string? RecipeId, DateTime StartDate, TimeSpan TimeOfDay, Int32 Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
-    private record UpdateDto(DateTime StartDate, TimeSpan TimeOfDay, Int32 Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
+    private record UpdateDto(string? RecipeId, DateTime StartDate, TimeSpan TimeOfDay, Int32 Portions, RecurrenceType Recurrence, WeekDays RecurrenceDays);
 
     private enum AppointmentPeriod { Morning, Noon, Evening, Night }
 
@@ -304,16 +344,32 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (formInitialized && ReferenceEquals(InitialEvent, loadedInitialEvent))
+        {
+            // The parent re-rendered without actually changing which event this dialog edits;
+            // re-initializing the form here would silently wipe out the user's edits so far.
+            return;
+        }
+
+        formInitialized = true;
+        loadedInitialEvent = InitialEvent;
+        var requestVersion = ++dialogParamsVersion;
+
         // Wenn InitialEvent gesetzt ist -> lade Werte in Form
         if (InitialEvent != null)
         {
             form.RecipeId = InitialEvent.RecipeId;
             form.StartDate = InitialEvent.StartDate;
+            displayedStartDateAtLoad = InitialEvent.StartDate;
+            seriesStartDateAtLoad = InitialEvent.SeriesStartDate ?? InitialEvent.StartDate;
             form.TimeOfDay = InitialEvent.TimeOfDay;
             form.Portions = InitialEvent.Portions;
             form.Recurrence = InitialEvent.Recurrence;
             form.RecurrenceDays = InitialEvent.RecurrenceDays;
             form.Period = MapTimeSpanToPeriod(form.TimeOfDay);
+            isWeeklyRecurrence = form.Recurrence == RecurrenceType.Weekly;
+            wasWeeklyAtLoad = form.Recurrence == RecurrenceType.Weekly;
+            recurrenceDaysAtLoad = form.RecurrenceDays;
 
             // bindWeekDays aus RecurrenceDays setzen
             foreach (var k in bindWeekDays.Keys.ToList())
@@ -330,6 +386,15 @@ else
                 try
                 {
                     var dto = await Client.Http.GetFromJsonAsync<RecipePreviewDto>($"api/recipes/{form.RecipeId}");
+
+                    if (requestVersion != dialogParamsVersion)
+                    {
+                        // A newer OnParametersSetAsync call (for a different event) started while
+                        // this request was in flight; applying its result now could overwrite
+                        // data already shown for that newer call.
+                        return;
+                    }
+
                     if (dto != null)
                     {
                         selectedRecipeTitle = dto.Title;
@@ -351,6 +416,11 @@ else
         {
             // Neu: Standardwerte zurücksetzen
             form = new FormModel();
+            displayedStartDateAtLoad = form.StartDate;
+            seriesStartDateAtLoad = form.StartDate;
+            isWeeklyRecurrence = false;
+            wasWeeklyAtLoad = false;
+            recurrenceDaysAtLoad = WeekDays.None;
             foreach (var k in bindWeekDays.Keys.ToList()) bindWeekDays[k] = false;
             selectedRecipeTitle = null;
             selectedRecipeSnippet = null;
@@ -373,7 +443,56 @@ else
     private async Task SubmitForm()
     {
         submitError = null;
-        form.RecurrenceDays = bindWeekDays.Where(p => p.Value).Select(p => p.Key).Aggregate(WeekDays.None, (acc, d) => acc | d);
+
+        // Unchecking "Wöchentlich wiederholen" always ends up a single event, regardless of
+        // which weekday checkboxes still happen to be checked from before: ending a series must
+        // never fail validation just because the now-irrelevant weekday selection was not
+        // cleared first, which would force the user to re-enable weekly recurrence just to be
+        // allowed to turn it back off.
+        var selectedWeekDays = isWeeklyRecurrence
+            ? bindWeekDays.Where(p => p.Value).Select(p => p.Key).Aggregate(WeekDays.None, (acc, d) => acc | d)
+            : WeekDays.None;
+
+        if (isWeeklyRecurrence && selectedWeekDays == WeekDays.None)
+        {
+            submitError = Localizer["WeeklyRecurrenceRequiresWeekDay"];
+            return;
+        }
+
+        // GetOccurrencesAsync recomputes ALL occurrences of a series, past and future, purely
+        // from the event's current StartDate/Recurrence/RecurrenceDays; it keeps no history and
+        // no per-occurrence exceptions. So for an event that was part of a weekly series when
+        // the dialog was opened, a deliberate change to any of those three fields - the date, the
+        // "Wöchentlich wiederholen" toggle, or the selected weekdays - would be sent below as a
+        // change to the whole series, silently dropping or altering its earlier occurrences. Warn
+        // before doing that, the same way Calendar.razor's Delete() warns before removing a whole
+        // series.
+        var seriesAffectingChange = EditingId != null && wasWeeklyAtLoad &&
+            (form.StartDate != displayedStartDateAtLoad
+                || isWeeklyRecurrence != wasWeeklyAtLoad
+                || selectedWeekDays != recurrenceDaysAtLoad);
+
+        if (seriesAffectingChange)
+        {
+            var confirmed = false;
+            try
+            {
+                confirmed = await JS.InvokeAsync<bool>("confirm", Localizer["ConfirmSeriesAffectingChange"].Value);
+            }
+            catch (JSDisconnectedException)
+            {
+                // circuit is already gone; there is no client left to confirm on — do not save
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "The series-affecting-change confirmation for event {EditingId} could not be shown", EditingId);
+            }
+
+            if (!confirmed) return;
+        }
+
+        form.RecurrenceDays = selectedWeekDays;
+        form.Recurrence = isWeeklyRecurrence ? RecurrenceType.Weekly : RecurrenceType.None;
 
         // Map selected period to a representative TimeSpan before sending to API
         form.TimeOfDay = MapPeriodToTimeSpan(form.Period);
@@ -400,7 +519,15 @@ else
             }
             else
             {
-                var dto = new UpdateDto(form.StartDate, form.TimeOfDay, form.Portions, form.Recurrence, form.RecurrenceDays);
+                // If the user left the date field untouched AND the event is still weekly,
+                // keep the series' real StartDate instead of the clicked occurrence's date
+                // shown for context. If the user turned off "Wöchentlich wiederholen", there is
+                // no series left to preserve, and sending the series start would silently move
+                // the remaining single event away from the occurrence the user was looking at.
+                var startDateToSend = isWeeklyRecurrence && form.StartDate == displayedStartDateAtLoad
+                    ? seriesStartDateAtLoad
+                    : form.StartDate;
+                var dto = new UpdateDto(form.RecipeId, startDateToSend, form.TimeOfDay, form.Portions, form.Recurrence, form.RecurrenceDays);
                 var resp = await Client.Http.PutAsJsonAsync($"api/calendar/{EditingId}", dto);
                 resp.EnsureSuccessStatusCode();
             }
@@ -433,6 +560,21 @@ else
         if (hour >= 11 && hour < 15) return AppointmentPeriod.Noon;
         if (hour >= 15 && hour < 21) return AppointmentPeriod.Evening;
         return AppointmentPeriod.Night;
+    }
+
+    private static string GetWeekDayName(WeekDays weekDay)
+    {
+        var dayOfWeek = weekDay switch
+        {
+            WeekDays.Monday => DayOfWeek.Monday,
+            WeekDays.Tuesday => DayOfWeek.Tuesday,
+            WeekDays.Wednesday => DayOfWeek.Wednesday,
+            WeekDays.Thursday => DayOfWeek.Thursday,
+            WeekDays.Friday => DayOfWeek.Friday,
+            WeekDays.Saturday => DayOfWeek.Saturday,
+            _ => DayOfWeek.Sunday
+        };
+        return System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(dayOfWeek);
     }
 
     private Task ShowRecipePickerAsync()
@@ -600,7 +742,7 @@ else
     private class FormModel
     {
         public string? RecipeId { get; set; }
-        public DateTime StartDate { get; set; } = DateTime.UtcNow.Date;
+        public DateTime StartDate { get; set; } = DateTime.Now.Date;
         public TimeSpan TimeOfDay { get; set; } = new TimeSpan(8,0,0);
         public AppointmentPeriod Period { get; set; } = AppointmentPeriod.Morning;
         public int Portions { get; set; } = 1;
