@@ -7,9 +7,10 @@ using Microsoft.Extensions.Options;
 using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Configuration;
 using Rezepte.Web.Services;
+using Rezepte.Web.Services.Updates;
 using Xunit;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.Services.Updates;
 
 /// <summary>
 /// Class representing the update backup service tests.

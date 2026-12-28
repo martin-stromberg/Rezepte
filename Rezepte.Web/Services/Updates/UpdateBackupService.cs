@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 using Rezepte.Web.Configuration;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.Updates;
 
 /// <summary>
 /// Defines the iupdate backup service interface.

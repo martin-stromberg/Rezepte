@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using msTools.Updater;
 using Rezepte.Web.Configuration;
-using Rezepte.Web.Services;
 using Rezepte.Web.Services.Updates;
 using Xunit;
 
