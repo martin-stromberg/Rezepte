@@ -412,7 +412,6 @@ Rezepte.Web/google.gemini.api-key.json
 /Rezepte.Web/updates/
 /.external/
 /.agents/*
-/AGENTS.md
 
 # Runtime plugin install state managed by PluginDirectoryRegistry
 /Rezepte.Web/plugins/

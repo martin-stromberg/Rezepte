@@ -6,6 +6,7 @@ Diese Dokumentation ergänzt die [README](../README.md) mit detaillierten Inform
 
 - [Funktionsumfang](features.md) — vollständige Übersicht der unterstützten Features.
 - [Projektstruktur](project-structure.md) — Solution-Struktur und wichtige Bereiche in `Rezepte.Web`.
+- [Projektstruktur und Ablagekonventionen](../AGENTS.md) — verbindliche Regeln, wohin neue Dateien gehören, und dokumentierte Ausnahmen.
 - [Konfiguration](configuration.md) — alle wichtigen `appsettings.json`-Einstellungen.
 - [Sicherheit und Datenschutz](security.md) — Sicherheitsmassnahmen und Datenmodell.
 - [Tests und Qualitätssicherung](testing.md) — Testprojekte, Browser-Tests und NuGet-Sicherheitscheck.
