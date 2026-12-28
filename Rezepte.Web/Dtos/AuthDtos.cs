@@ -18,17 +18,6 @@ public record RegisterRequest(
 );
 
 /// <summary>
-/// logins the request.
-/// </summary>
-/// <param name="Username">The username parameter.</param>
-/// <param name="Password">The password parameter.</param>
-/// <returns>The result.</returns>
-public record LoginRequest(
-    [param: Required, MinLength(3)] string Username,
-    [param: Required] string Password
-);
-
-/// <summary>
 /// auths the response.
 /// </summary>
 /// <param name="UserId">The user id parameter.</param>
