@@ -98,7 +98,7 @@ Diese Tabelle wird bei jedem neuen Stand von `approval.md` ergänzt (nicht über
 | K15 | freigegeben | | |
 | K16 | freigegeben | | |
 
-  - **Commit von `approval.md` (Stand 1):** `43a05f0`
+  - **Commit von `approval.md` (Stand 1):** `43a05f0`; Korrektur eines Abschreibfehlers bei R18 (keine neue Entscheidung) in `c890472`
 
 ## Abschlussprüfung durch den Orchestrator
 
