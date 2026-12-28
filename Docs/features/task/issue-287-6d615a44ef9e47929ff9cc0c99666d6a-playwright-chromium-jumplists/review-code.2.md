@@ -4,100 +4,111 @@
 
 **Status:** Befunde vorhanden
 
-Geprüft wurde der Diff `956353d..1f80047` (Merge-Base mit `staging`). 12 Befunde: 3 hoch, 4 mittel, 5 niedrig. Die drei hohen betreffen Prüfungen, die grün bleiben können, obwohl der abgesicherte Fehler vorliegt.
+Geprüft wurde der Diff `956353d..9d3a28c` (Merge-Base mit `staging`), Iteration 2. 11 Befunde: 0 hoch, 4 mittel, 7 niedrig. Alle vier mittleren betreffen Tests, die grün bleiben können, obwohl der abgesicherte Fehler vorliegt. Im Produktivcode wurde kein Fehler gefunden.
 
-Es wurde kein Build und kein Testlauf ausgeführt. Die Befunde 1, 2 und 4 wurden mit eigenen Skripten außerhalb des Repositories nachgestellt, die übrigen beruhen auf dem Quelltext.
+Von den 12 Befunden aus `review-code.1.md` sind sieben behoben und fünf teilweise behoben (3, 5, 6, 7 und 9). Die drei hohen Befunde sind behoben.
+
+Ausgeführt wurden die Tests der Klassen `ChromiumLaunchGuardTests`, `CustomDestinationsProfileMatcherTests`, `DemoDataSeederTests_Sequence` und `PluginManagerTests` (Release, `--no-build`): 90 bestanden, 0 fehlgeschlagen. Die Befunde 1 bis 4 und 6 wurden zusätzlich mit einem Prüfprogramm außerhalb des Repositories nachgestellt. Browsertests und Screenshot-Skript liefen für dieses Review nicht.
+
+## Stand der Befunde aus Iteration 1
+
+| Nr. | Thema | Stand |
+|-----|-------|-------|
+| 1 | Kommentarerkennung im Scanner | Behoben. Für alle 492 versionierten C#-Dateien stimmt das Ergebnis mit der Kommentarerkennung von Roslyn überein. Eine kleinere Lücke bei JavaScript: Befund 6 |
+| 2 | Empfänger und Paketnamen im Scanner | Behoben. Alle genannten Varianten werden gemeldet, auch mit `new()` |
+| 3 | Aussagekraft der Guard-Tests | Teilweise, siehe Befunde 2 und 3 |
+| 4 | Suche des Profilnamens bei ungeradem Offset | Behoben |
+| 5 | Dateizugriffe im Jumplist-Test | Teilweise, siehe Befund 1 |
+| 6 | `Playwright.CreateAsync()` vor dem `try`-Block | Teilweise, siehe Befund 5 |
+| 7 | Isolationstest schreibt in den Publish-Ordner | Teilweise, siehe Befund 7 |
+| 8 | Aufräumen nach gescheiterter Kopie | Behoben. Die Auflösung liegt im `try`-Block, und das Zielverzeichnis ist vor dem Kopieren vermerkt |
+| 9 | Name und Seiteneffekt des Erweiterungspunkts | Teilweise, siehe Befund 8 |
+| 10 | Ungenutzte Optionen in `chromium-launcher.js` | Behoben |
+| 11 | Standardwert von `fullChromium` | Behoben |
+| 12 | Doppelter Verzeichnisaufbau in `PluginManagerTests` | Behoben |
 
 ## Befunde
 
-### ChromiumLaunchScanner.cs (ChromiumLaunchScanner)
+### ChromiumJumpListTests.cs (ChromiumJumpListTests)
 
-- **1. Randfall / unwirksame Prüfung (hoch)** — `StripCStyleComments` (Zeile 130) erkennt keine Zeichenkettenliterale. Ein `/*` innerhalb eines Strings gilt als Beginn eines Blockkommentars, und ohne späteres `*/` wird der gesamte Rest der Datei ausgeblendet. Ein `//` in einem String, etwa in einer URL, blendet den Rest der Zeile aus. Der Guard meldet in diesen Bereichen nichts.
+- **1. Fehlerbehandlung / Test kann den Fehler übersehen (mittel)** — Eine neue Jumplist, die der Test nicht lesen kann, führt zu einem grünen Ergebnis. Die Empfehlung aus Iteration 1, solche Dateien in der Prüfphase zu melden, wurde nicht umgesetzt.
+  - `TryReadEntry` (Zeile 145) überspringt eine dauerhaft gesperrte Datei und schreibt nur nach `Console.Error`. Sie fehlt dann im Bestand „nachher“ und wird nie geprüft.
+  - `FileReferencesProfile` (Zeile 172) liest mit `File.ReadAllBytes`, also ohne `FileShare.ReadWrite`. Hat ein anderer Prozess die Datei noch zum Schreiben offen, gelingt der erste Zugriff in `TryReadEntry`, der zweite löst eine `IOException` aus (nachgestellt). Der `catch` in Zeile 174 wertet das ohne Meldung als „gehört nicht zum Profil“.
+  - `UnauthorizedAccessException` fängt die Testklasse nirgends ab. Tritt sie im `finally`-Block auf (Zeile 79), verdeckt sie das Testergebnis, und `DeleteBestEffort(userDataDir)` läuft nicht.
 
-  Der Algorithmus wurde in Node nachgebaut und auf die 506 versionierten C#-/JavaScript-/TypeScript-Dateien angewendet. In fünf Dateien ist der Rest ab der genannten Zeile bis zum Dateiende unsichtbar, darunter drei Browsertest-Klassen, also genau der zu schützende Bereich:
-  - `Rezepte.Tests.Browser/ImportFileUploadTests.cs` ab Zeile 59 (`"**/recipes/*"`)
-  - `Rezepte.Tests.Browser/ImportFileUploadPathBaseTests.cs` ab Zeile 57 (`"**/rezepte/recipes/*"`)
-  - `Rezepte.Tests.Browser/ShareLinkBrowserTests.cs` ab Zeile 93 (`"**/sidedish/**"`)
-  - `Rezepte.Web/Services/Http/RemoteContentFetcher.cs` ab Zeile 99
-  - `Rezepte.Web/Services/Import/ImportOrchestrator.cs` ab Zeile 336
+  Empfehlung: Den Inhalt in `TryReadEntry` einmal lesen und daraus Hash und Profilzuordnung bestimmen; `FileReferencesProfile` entfällt. Unlesbare Dateien als solche im Bestand führen und den Test fehlschlagen lassen, wenn eine davon neu ist. `UnauthorizedAccessException` wie `IOException` behandeln und `DeleteBestEffort(userDataDir)` in einen eigenen `finally`-Block legen.
 
-  Empfehlung: Beim Entfernen der Kommentare Literale überspringen und unverändert ausgeben: in C# normale, verbatim-, interpolierte, Raw-String- und Zeichenliterale, in JavaScript `'`, `"` und Template-Literale. Der Inhalt muss erhalten bleiben, weil R3 und R5 darin suchen. Testfälle ergänzen, in denen `"**/recipes/*"` beziehungsweise `"https://…"` vor einem `playwright.Chromium.LaunchAsync()` steht. Einen nicht geschlossenen Blockkommentar als Fehler melden, statt ihn still zu akzeptieren.
+- **5. Fehlerbehandlung (niedrig)** — `Playwright.CreateAsync()` steht in Zeile 36 weiterhin vor dem `try`-Block. Behoben ist nur der Teil zur Plattformprüfung. Eine `PlaywrightException` aus dem Treiberstart lässt den Test unter Windows fehlschlagen, während `PlaywrightBrowserFixture` denselben Fall als Überspringen behandelt. Die Commit-Nachricht `238a109` beschreibt den Aufruf als „inside the test method's own try block“; das trifft nicht zu.
 
-- **2. Randfall / unvollständige Erkennung (hoch)** — `LaunchCallPattern` (Zeile 26) verlangt als Empfänger einen Bezeichner direkt vor dem Punkt. Nicht gemeldet werden:
-  - `playwright["chromium"].LaunchAsync(new() { Headless = true })` — der Indexer `IPlaywright.Item(string)` ist in `Microsoft.Playwright` 1.65.2 vorhanden, und durch `new()` erscheint auch kein verbotener Typname
-  - `browserType?.LaunchAsync(…)`
-  - `GetBrowserType().LaunchAsync(…)`
-
-  `JavaScriptPlaywrightImportPattern` (Zeile 29) übersieht `require('playwright-chromium')`, `require('puppeteer-core')`, `require('playwright/test')`, Template-Literale, einen Zeilenumbruch zwischen `from` und dem Paketnamen sowie `import 'playwright'`. `review.md` nennt einen Teil dieser Lücken bereits unter R2 und R3.
-
-  Empfehlung: Die Regel umkehren: jedes `.LaunchAsync(` und `.LaunchPersistentContextAsync(` melden, dem nicht unmittelbar `ChromiumLauncher` vorausgeht. Im JavaScript-Muster `\s*` statt `[ \t]*` verwenden, Backticks zulassen, `import '…'` aufnehmen und die Paketnamen auf `playwright(-core|-chromium)?`, `@playwright/test` und `puppeteer(-core)?` samt Unterpfaden erweitern. Jede genannte Variante als `InlineData` ergänzen.
+  Empfehlung: Den Aufruf in den Block ziehen, dessen `catch (PlaywrightException)` zu `Assert.Skip` führt, und die Instanz im `finally` freigeben.
 
 ### ChromiumLaunchGuardTests.cs (ChromiumLaunchGuardTests)
 
-- **3. Testqualität (mittel)** — `CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` (Zeile 76) prüft die Übergabe der Argumente nur teilweise:
-  - Für JavaScript wird nur die Konstante `ARGS` gelesen. Entfällt `args: ARGS` in `launchChromium`, bleibt der Test grün.
-  - Für .NET wird die feste Anzahl 2 erwartet (Zeile 87). Eine dritte Startmethode ohne `Args` fällt nicht auf, eine dritte mit `Args` lässt den Test fehlschlagen.
+- **2. Testqualität (mittel)** — Die vier neuen Beispiele für Indexer, `?.`, `!.` und Aufrufergebnis (Zeilen 146–149) belegen die Empfängerprüfung nicht. Jedes enthält einen verbotenen Optionstyp und wird deshalb auch ohne sie gemeldet. Allein auf der Empfängerprüfung beruht nur Zeile 145 (`browserType\n    .LaunchAsync(options)`); für `LaunchPersistentContextAsync` gibt es keinen solchen Fall. Der Scanner selbst arbeitet richtig: Mit `new()` werden alle vier Varianten gemeldet.
 
-  Außerdem fehlt Abdeckung für den Scanner: `FindIneffectiveSwitchUsages` hat keinen eigenen Test, daher bestünde die Prüfung zu R5 auch bei defekter Erkennung. Für JavaScript gibt es keinen Negativfall (Import von `./chromium-launcher`, Erwähnung im Kommentar). `playwright-core`, `@playwright/test` und `puppeteer` sind ungetestet. Die Empfängerregel für `LaunchPersistentContextAsync` ist nicht einzeln belegt, weil beide Beispiele zugleich `.Chromium` und `IBrowserType` oder einen Optionstyp enthalten.
+  Empfehlung: In den Zeilen 146–149 `new()` statt des Typnamens verwenden. Zusätzlich die erwartete Beschreibung als Theory-Parameter prüfen statt nur `NotBeEmpty()`, damit jedes Beispiel die gemeinte Regel belegt.
 
-  Empfehlung: In `ChromiumLauncher.cs` die Anzahl der Aufrufe `.Chromium.Launch…Async(` mit der Anzahl der Übergaben `Args = Args.ToList()` vergleichen. In `chromium-launcher.js` ebenso `chromium.launch…(` mit `args: ARGS`. Die fehlenden Positiv- und Negativfälle ergänzen und in der Theory die erwartete Beschreibung prüfen statt nur `NotBeEmpty()`.
+- **3. Randfall / unvollständige Erkennung (mittel)** — `CentralLaunchers_LaunchArguments_ContainVerifiedSwitchInBothStacks` (Zeile 86) erkennt eine dritte Startmethode ohne `Args` nur, wenn der Aufruf in einer Zeile steht. `DotNetLaunchCallPattern` (Zeile 43) erlaubt vor `.Launch` keinen Zeilenumbruch. Nachgestellt mit einer an `ChromiumLauncher.cs` angehängten Methode:
+  - `p.Chromium.LaunchAsync(…)`: 3 Aufrufe, 2 Übergaben, der Test schlägt an
+  - `p.Chromium\n    .LaunchAsync(…)`: 2 Aufrufe, 2 Übergaben, der Test bleibt grün
+  - `var t = p.Chromium; return t.LaunchAsync(…)`: ebenfalls grün
 
-### ChromiumJumpListTests.cs (ChromiumJumpListTests)
+  `JavaScriptLaunchCallPattern` (Zeile 47) hat dieselbe Einschränkung. Da beide Launcher vom Repository-Scan ausgenommen sind, fängt keine andere Prüfung diesen Fall ab. Gezählt wird außerdem im Rohtext, also auch in Kommentaren.
 
-- **4. Randfall / Test kann den Fehler übersehen (hoch)** — `FileReferencesProfile` (Zeile 132) dekodiert die Datei ab Byte 0 als UTF-16 und sucht darin den Profilnamen. Beginnt der Text an einem ungeraden Byte-Offset, wird er nicht gefunden. Die Jumplist zählt dann nicht als eigene Datei: Der Test besteht, und die Datei bleibt liegen.
+  Empfehlung: Jeden Aufruf `.LaunchAsync(` und `.LaunchPersistentContextAsync(` in der Datei unabhängig vom Empfänger zählen, mit `\s*` um den Punkt und nach Entfernen der Kommentare. Für JavaScript entsprechend `.launch(` und `.launchPersistentContext(`. Den Vergleich in eine Methode auslagern und mit den drei Beispielen testen.
 
-  Jumplists enthalten Shell-Links, in denen die Textposition von der Länge des Zielpfads abhängt. Nachgestellt mit vier selbst erzeugten `.lnk`-Dateien, deren Icon-Pfad den Profilnamen enthält: Bei Zielnamen mit 1 und 3 Zeichen lag der Text an geradem Offset, mit 2 und 4 Zeichen an ungeradem. Da `chrome.exe` standardmäßig unter `%LOCALAPPDATA%\ms-playwright` liegt, kann das Ergebnis von der Länge des Benutzernamens abhängen. Mit einer echten Jumplist wurde das nicht nachgestellt.
+### DemoDataSeederTests_Sequence.cs (DemoDataSeederTests_Sequence) / DemoDataSeeder.cs (DemoDataSeeder)
 
-  Empfehlung: Die UTF-16LE-Bytefolge des Profilnamens unabhängig vom Offset suchen, zum Beispiel `bytes.AsSpan().IndexOf(Encoding.Unicode.GetBytes(profileName)) >= 0`, und zusätzlich die ASCII-Bytefolge. Die Suche mit einem Unit-Test für geraden und ungeraden Offset absichern.
+- **4. Testqualität / datumsabhängige Prüfung (mittel)** — `SeedForUserAsync_WithDemoDataSource_CreatesFiveCalendarEvents` (Zeile 55) verspricht die Prüfung „regardless of how close today is to month end“, verwendet aber `DateTime.Today`. An 305 von 365 Tagen des Jahres 2026 würden die Datumsprüfungen auch mit der alten Berechnung `AddDays(i + 1)` bestehen. Der letzte Tag des Monats (`daysLeftInMonth == 0`) wird nur an zwölf Tagen im Jahr geprüft. Außerdem ist die frühere Prüfung entfallen, dass die Termine mitten im Monat auf fünf aufeinanderfolgende Tage fallen: Lägen alle fünf auf heute, bliebe der Test grün.
 
-- **5. Fehlerbehandlung (mittel)** — `CaptureCustomDestinations` (Zeile 102) liest alle Dateien eines Ordners, den auch andere Anwendungen jederzeit beschreiben. Eine zum Schreiben geöffnete oder zwischen Auflistung und `FileInfo.Length` gelöschte Datei löst eine `IOException` aus, und der Test scheitert ohne Bezug zum Launch-Standard. Derselbe Aufruf steht im `finally`-Block (Zeile 88). Wirft er dort, verdeckt er das eigentliche Testergebnis, und das Profilverzeichnis wird nicht gelöscht. Das widerspricht dem Grundsatz von `TempDirectoryCleanup`, dass Aufräumen nie wirft.
+  Empfehlung: Das Datum in `DemoDataSeeder` über `TimeProvider` beziehen; er ist in `ServiceCollectionExtensions.cs` (Zeile 283) registriert, und `FixedTimeProvider` liegt in `Rezepte.Tests/TestSupport`. Den Test als Theory mit festen Daten und exakt erwarteten Tagen schreiben: Monatsmitte, genau fünf Resttage, zwei Resttage, letzter Tag des Monats.
 
-  Empfehlung: Dateien mit `FileShare.ReadWrite | FileShare.Delete` öffnen, verschwundene Dateien überspringen und gesperrte kurz erneut versuchen. Eine dauerhaft unlesbare neue oder geänderte Datei in der Prüfphase melden, damit kein falsches Grün entsteht. Im `finally`-Block Fehler abfangen und nach `Console.Error` schreiben; `DeleteBestEffort(userDataDir)` muss immer laufen.
+### ChromiumLaunchScanner.cs (ChromiumLaunchScanner)
 
-- **6. Fehlerbehandlung (niedrig)** — `InitializeAsync` (Zeile 26) startet den Playwright-Treiber vor der Plattformprüfung, also auch unter Linux. Eine `PlaywrightException` aus `Playwright.CreateAsync()` lässt den Test fehlschlagen, während `PlaywrightBrowserFixture` denselben Fall als Überspringen behandelt.
+- **6. Randfall / Fehlermeldung ohne Kontext (niedrig)** — Der JavaScript-Zweig kennt keine Regex-Literale. Ein `//` oder `/*` darin gilt als Kommentar. Nachgestellt:
+  - `s.replace(/\/*$/, '')` löst die `InvalidOperationException` „Found an unterminated '/*' block comment.“ aus.
+  - Nach `s.replace(/[/*]/g, '')` wird ein folgender `require('playwright')` nicht gemeldet, wenn später im Text ein `*/` steht.
 
-  Empfehlung: `Playwright.CreateAsync()` nach `Assert.SkipUnless(OperatingSystem.IsWindows(), …)` in den vorhandenen `try`-Block der Testmethode ziehen. `IAsyncLifetime` und das Feld `_playwright` entfallen dann.
+  Im Repository ist derzeit nur `scripts/check-site.mjs` Zeile 200 betroffen; dort wird das Zeilenende ausgeblendet, ein Import geht nicht verloren. Die Ausnahme nennt weder Datei noch Zeile. Auch `RepositorySources_DirectChromiumLaunch_IsNotPresentOutsideCentralLaunchers` ergänzt den Dateinamen nicht, die Ursache wäre also schwer zu finden.
+
+  Empfehlung: Regex-Literale beim Scannen überspringen oder die Einschränkung im Kommentar nennen. In jedem Fall die Startzeile in die Meldung aufnehmen und im Guard-Test den Dateipfad ergänzen.
+
+- **9. Struktur / doppelter Code (niedrig)** — `ConsumeCSharpQuotedString` (Zeilen 324–386) ist 63 Zeilen lang. Die Klammerzählung für Interpolationen (Zeilen 331–344) steht fast wortgleich in `ConsumeTemplateLiteral` (Zeilen 423–436).
+
+  Empfehlung: Die Klammerzählung in eine Methode wie `SkipInterpolationHole(content, i)` auslagern und an beiden Stellen verwenden.
 
 ### PluginWorkspaceBrowserTests.cs (PluginWorkspaceBrowserTests)
 
-- **7. Testqualität / Verstoß gegen eine neue Projektregel (mittel)** — `ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` (Zeile 114) legt `Rezepte.E2E.Marker.{guid}` im gemeinsamen `publish/plugins` an. Genau das verbietet der in diesem Branch ergänzte Abschnitt „Test-Plugins und gemeinsame Ausgabeordner“ in `Docs/testing.md`; der Test steht dort auch nicht als Ausnahme.
+- **7. Testqualität (niedrig)** — `ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` (Zeile 116) schreibt nicht mehr in den gemeinsamen Ordner. Zwei Punkte bleiben:
+  - Die Prüfung in Zeile 122 kann nicht fehlschlagen. `OwnApplicationDirectory` stammt immer aus `CreateTempSubdirectory` und ist daher nie gleich `SharedPublishDirectory`. Würde `RezepteAppFixture` den Rückgabewert von `PrepareApplicationDirectory` ignorieren und aus dem Publish-Ordner starten, bliebe sie grün.
+  - Die Kopierregeln brauchen keine Anwendung, werden aber übersprungen, wenn `Rezepte.Web` nicht veröffentlicht ist. Der Test prüft zwei getrennte Fälle.
 
-  Der Test kopiert zudem das gesamte Publish-Verzeichnis ein zweites Mal und benötigt eine laufende Anwendung, obwohl nur `CopyApplicationDirectory` geprüft wird. Dass `.install-state.json` und die Ordner `logs`, `data-protection-keys`, `exports` und `updates` nicht kopiert werden, prüft er nicht. Dass die Anwendung tatsächlich aus der eigenen Kopie läuft, prüft er trotz seines Namens ebenfalls nicht.
+  Empfehlung: Den Test teilen. Im ersten Teil das tatsächliche Startverzeichnis prüfen, also `ApplicationDirectory` aus `RezepteAppFixture` statt `_ownApplicationDirectory`. Den Teil zu `CopyApplicationDirectory` in eine eigene Testklasse ohne Fixtures verschieben.
 
-  Empfehlung: Ein kleines künstliches Quellverzeichnis im Temp-Ordner aufbauen (ausgeliefertes Plugin, Test-Plugin, `.install-state.json`, Laufzeitordner, normaler Unterordner) und daran alle Kopierregeln prüfen. Zusätzlich zusichern, dass das Startverzeichnis der Fixture nicht das Publish-Verzeichnis ist.
+### RezepteAppFixture.cs (RezepteAppFixture)
 
-### PluginWorkspaceAppFixture.cs / RezepteAppFixture.cs (PluginWorkspaceAppFixture, RezepteAppFixture)
+- **8. Namenskonvention / verdeckter Seiteneffekt (niedrig)** — Umbenennung und Konstante aus Iteration 1 sind umgesetzt. `ResolveApplicationDllPath` (Zeilen 464 und 484) ruft `PrepareApplicationDirectory` aber weiterhin selbst auf. Eine Methode, die nach einer Abfrage klingt, kopiert damit in `PluginWorkspaceAppFixture` das gesamte Publish-Verzeichnis.
 
-- **8. Fehlerbehandlung (mittel)** — Die Kopie entsteht in `ResolveStartDirectory`, aufgerufen über `ResolveApplicationDllPath()` in `RezepteAppFixture.InitializeAsync` (Zeile 82). Das liegt vor dem `try`-Block (Zeile 91), dessen `catch` das Aufräumen über `DisposeAsync()` auslöst. Scheitert das Kopieren, etwa wegen einer gesperrten Datei oder vollem Datenträger, greift dieses Aufräumen nicht. Die Teilkopie (laut Plan bis rund 175 MB) bleibt dann möglicherweise im Temp-Ordner. Ob xUnit die Fixture in diesem Fall selbst freigibt, wurde nicht geprüft.
+  Empfehlung: `ResolveApplicationDllPath` nur den Publish-Pfad liefern lassen und `PrepareApplicationDirectory` in `InitializeAsync` innerhalb des `try`-Blocks aufrufen.
 
-  Empfehlung: Die Auflösung des Startverzeichnisses in den `try`-Block von `InitializeAsync` verschieben.
+### Docs/features.md, Docs/help/user-accounts.md
 
-- **9. Namenskonvention und hartcodierte Werte (niedrig)** — `ResolveStartDirectory` klingt nach einer reinen Abfrage, legt in der Ableitung aber ein Verzeichnis an und kopiert die Anwendung. Dadurch hat auch `ResolveApplicationDllPath` einen Seiteneffekt. Das Literal `"Rezepte.Web.dll"` steht jetzt viermal in `RezepteAppFixture` (Zeilen 452, 463, 479, 483).
+- **10. Konsistenz (niedrig)** — Beide Dateien beschreiben noch das alte Verhalten der Demo-Kalendereinträge und liegen außerhalb des Diffs. Betroffen sind `Docs/features.md` Zeile 10 („für die nächsten fünf Tage“) und `Docs/help/user-accounts.md` Zeilen 35, 36 und 42 („für die nächsten fünf Tage“, „für den nächsten Tag geplant“, `DateTime.Today.AddDays(1..5)`). Am Monatsende stimmt das nicht mehr: Einträge teilen sich dann Tage, am letzten Tag liegen alle fünf auf heute.
 
-  Empfehlung: Umbenennen, zum Beispiel in `PrepareApplicationDirectory`, und erst in `InitializeAsync` nach der Pfadauflösung aufrufen. So bleibt `ResolveApplicationDllPath` frei von Seiteneffekten, und Befund 8 lässt sich im selben Schritt beheben. Den Dateinamen in eine Konstante auslagern.
+  Empfehlung: Die vier genannten Stellen um die Begrenzung auf den laufenden Monat ergänzen.
 
-### chromium-launcher.js
+### generate-screenshots.js
 
-- **10. Speculative Generality (niedrig)** — `launchChromium(options = {})` (Zeile 13) nimmt Optionen an, die kein Aufrufer übergibt. `args` und `headless` aus `options` werden ohne Hinweis überschrieben. Der Export `ARGS` (Zeile 17) wird nirgends importiert; der Guard-Test liest den Dateitext.
+- **11. Fehlerbehandlung (niedrig)** — Schritt 8 (Zeilen 198–209) überspringt das Bild der Rezeptdetailseite ohne Meldung, wenn kein Eintrag gefunden wird oder `absoluteHref` leer ist. Anders als Schritt 5 wartet er nicht auf die Trefferliste. Das Skript endet dann mit Exit 0 und „Screenshots saved“, während `recipe-detail.png` auf dem alten Stand bleibt. Die Korrektur der Adresse selbst ist richtig.
 
-  Empfehlung: Den Parameter und den Export `ARGS` entfernen. Werden Optionen später gebraucht, zusätzliche `args` mit `[...ARGS, ...(options.args ?? [])]` zusammenführen.
-
-### ChromiumLauncher.cs (ChromiumLauncher)
-
-- **11. Speculative Generality (niedrig)** — `LaunchPersistentContextAsync` (Zeile 44) hat den Standardwert `fullChromium = false`. Der einzige Aufrufer übergibt `true`. Der Standardwert startet die Headless-Shell, die laut XML-Dokumentation keinen Jumplist-Code enthält. Ein künftiger Jumplist-Test, der den Parameter vergisst, könnte daher nie fehlschlagen.
-
-  Empfehlung: Den Standardwert entfernen, damit Aufrufer sich ausdrücklich entscheiden. Der im Plan vorgesehene Parameter bleibt erhalten.
-
-### PluginManagerTests.cs (PluginManagerTests)
-
-- **12. Doppelter Code (niedrig)** — Die beiden umgestellten Tests (Zeilen 68 und 954) bauen dasselbe temporäre Anwendungsverzeichnis samt `try`/`finally`-Aufräumen jeweils selbst auf, obwohl `PluginWorkspace` diese Aufgabe für das Content-Root bereits übernimmt.
-
-  Empfehlung: `PluginWorkspace` um eine Eigenschaft `ApplicationDirectory` erweitern, die in `Dispose()` mit gelöscht wird, und beide Tests darauf umstellen.
+  Empfehlung: Vor dem Zugriff auf den ersten Eintrag warten, wie in Schritt 5, und bei fehlendem Eintrag oder leerer Adresse einen Fehler werfen.
 
 ## Ohne Befund
 
-- `PluginManager.cs`: Die Änderung ist auf den optionalen Parameter und seine Verwendung in `GetPluginRoots` begrenzt. Ohne Angabe gilt weiterhin `AppContext.BaseDirectory`. Die Registrierung in `ServiceCollectionExtensions.cs` Zeile 295 bleibt unverändert.
-- Umstellung der Startstellen: Außerhalb der beiden Launcher wurde kein weiterer direkter Chromium-Start gefunden. Durchsucht wurden alle versionierten Dateien außer Markdown, `Docs/features` und den beiden Guard-Dateien, unter anderem nach `.Chromium`, `LaunchAsync`, `LaunchPersistentContextAsync`, `IBrowserType`, `chromium.launch`, `playwright[`, `msedge`, `chrome.exe` sowie Importen von `playwright` und `puppeteer`.
+- `DemoDataSeeder.SeedCalendarAsync`: Die Berechnung ist richtig, auch bei genau fünf Resttagen und am letzten Tag des Monats. `Calendar.razor` zeigt mehrere Einträge am selben Tag ohne Begrenzung an, das Screenshot-Skript findet also weiterhin fünf.
+- `CustomDestinationsProfileMatcher`: Die Bytesuche ist unabhängig vom Offset. Der zugehörige Test deckt gerade und ungerade Offsets ab und schlüge mit der alten Dekodierung ab Byte 0 fehl.
+- `PluginWorkspaceAppFixture`, `PluginManager.cs`, `ChromiumLauncher.cs`, `PlaywrightBrowserFixture.cs` und `chromium-launcher.js`: keine Befunde.
+- Zwei falsche oder zu weit gehende Aussagen in `Docs/testing.md` (geprüfter Chromium-Tag für Revision 1234, Nebenwirkungen) stehen bereits in `review.md` und sind hier nicht erneut gezählt.
 - Eine Datei `inventory/querschnitt.md` existiert nicht; der Abgleich entfällt.
 
 ## Geprüfte Dateien
@@ -110,15 +121,20 @@ Vollständig gelesen:
 - `Rezepte.Tests.Browser/Infrastructure/PluginWorkspaceAppFixture.cs`
 - `Rezepte.Tests.Browser/Infrastructure/RezepteAppFixture.cs`
 - `Rezepte.Tests.Browser/PluginWorkspaceBrowserTests.cs`
+- `Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj`
 - `Rezepte.Tests/Deployment/ChromiumLaunchGuardTests.cs`
-- `Rezepte.Tests/Services/Import/PluginManagerTests.cs`
 - `Rezepte.Tests/TestHelpers/ChromiumLaunchScanner.cs`
-- `Rezepte.Web/Services/Import/Plugins/PluginManager.cs`
+- `Rezepte.Tests/TestHelpers/CustomDestinationsProfileMatcher.cs`
+- `Rezepte.Tests/TestHelpers/CustomDestinationsProfileMatcherTests.cs`
 - `scripts/screenshots/chromium-launcher.js`
 - `scripts/screenshots/generate-screenshots.js`
 
-Nur die geänderten Abschnitte gelesen:
+Nur die geänderten Abschnitte und ihr Umfeld gelesen:
 
+- `Rezepte.Tests/Services/DemoDataSeederTests_Sequence.cs`
+- `Rezepte.Tests/Services/Import/PluginManagerTests.cs`
+- `Rezepte.Web/Services/DemoDataSeeder.cs`
+- `Rezepte.Web/Services/Import/Plugins/PluginManager.cs`
 - `Docs/help/os-interface-tests.md`
 - `Docs/screenshot-generation.md`
 - `Docs/testing.md`

@@ -19,10 +19,10 @@ Branch: `task/issue-287-6d615a44ef9e47929ff9cc0c99666d6a-playwright-chromium-jum
 | [x] | 9 | Code-Review (Unteragent) | `review-code.md` |
 | [x] | 9b | Lizenzprüfung der Abhängigkeiten (Unteragent) | `license-check.md` |
 | [x] | 10 | Tests ausführen inkl. Sichtprüfung der Abnahme-Screenshots (Unteragent) | `test-results.md` |
-| [ ] | – | Iteration oder Abschluss entscheiden | – |
-| [ ] | 11 | Folgeaufgaben dokumentieren (bei Schleifenabbruch) | `continue.md` |
-| [ ] | 12 | Dokumentation erstellen (Unteragent) | `docs/help/` |
-| [ ] | 12b | README aktualisieren (Unteragent) | `README.md` |
-| [ ] | 12c | Release Notes aktualisieren (Unteragent) | `docs/RELEASE_NOTES.md` |
+| [x] | – | Iteration oder Abschluss entscheiden | Abschluss (8 Review-Runden konvergiert, alle sechs Scope-Erweiterungen umgesetzt, verbleibende Punkte bewusst zurückgestellt bzw. vorbestehend) |
+| [ ] | 11 | Folgeaufgaben dokumentieren (bei Schleifenabbruch) | entfällt (kein Schleifenabbruch) |
+| [x] | 12 | Dokumentation erstellen | `Docs/features.md` (Hinweis auf wöchentliche Serien und Bestätigungsabfragen ergänzt) |
+| [x] | 12b | README aktualisieren | geprüft, keine Änderung nötig (Kalenderansicht bereits generisch erwähnt) |
+| [x] | 12c | Release Notes aktualisieren | `Docs/RELEASE_NOTES.md` (Breaking Change `RecipeId`, Kalender-Fixes, Jumplist-Vermeidung, je EN+DE) |
 | [ ] | – | Feature-Verzeichnis löschen | – |
 | [ ] | – | Commit durchführen | – |

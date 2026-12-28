@@ -1,97 +1,51 @@
-# Test-Ergebnisse
+# Test-Ergebnisse (final, Stand Commit `916a841`)
 
 ## Ergebnis
 
-**Status:** Fehler vorhanden
+**Status:** Erfolgreich. Alle automatisierten Tests grün, Screenshot-Skript vollständig durchgelaufen, alle 7 Screenshots sichtgeprüft ohne Befund, Jumplist-Kernanforderung (Issue #287) bestätigt.
 
-Grund: Die reale Abnahme `generate-screenshots.js` (Pflicht, manuelle Abnahme laut plan.md) bricht ab (Exit 1). Die Browser-Suite und die Unit-Suite sind grün.
-
-## Fehlgeschlagene Tests
-
-### scripts/screenshots/generate-screenshots.js (reale Abnahme, kein xUnit-Test)
-
-- **Schritt 6 „Calendar“ (`waitForFunction`, Zeile 181)** — `TimeoutError` nach 30 s: Die Bedingung „genau 5 Kalender-Events“ wurde nicht erfüllt. Die Ursache ist nicht geprüft; die Vermutung eines datumsabhängigen Seitenzustands ist unbestätigt.
-- Die Schritte 1 bis 5 liefen durch; `cookbooks.png`, `home.png`, `recipes.png`, `register.png` wurden geschrieben. `calendar.png`, `shopping-list.png`, `recipe-detail.png` und `demo.gif` wurden nicht erzeugt.
-- Die geschriebenen PNGs unterscheiden sich byte-weise von den eingecheckten Versionen. Eine visuelle Prüfung hat nicht stattgefunden, daher ist unklar, ob es sichtbare Abweichungen gibt.
-- Nebenwirkung: Das Skript überschreibt die getrackten Dateien in `Docs/screenshots/`. Die Ausgabe wurde nach `C:\Users\Martin\AppData\Local\Temp\claude\s\046014552780\scratchpad\screenshot-run1-output\` gesichert, danach wurden die Dateien per `git checkout` wiederhergestellt (Arbeitsbaum wieder sauber).
-
-## E2E-Abdeckung
-
-| Szenario | Test / Testklasse | Ergebnis |
-|----------|-------------------|----------|
-| Voller Chromium mit Launch-Standard erzeugt keine Jumplist | `ChromiumJumpListTests.LaunchPersistentContextAsync_FullChromiumOnWindows_CreatesNoCustomDestinationsFile` | Bestanden (3 von 3 Läufen) |
-| Vollständige Browser-Suite mit Launch-Standard | `Rezepte.Tests.Browser`, 60 Tests | Bestanden (3 von 3 Läufen) |
-| `generate-screenshots.js` läuft vollständig durch | Manuelle Abnahme, kein automatischer Test | Fehlgeschlagen (Exit 1, Schritt 6) |
-| Plugin-Update über `.work`-Fallback (T2) | `PluginWorkspaceBrowserTests.CheckButton_WhenSystemTempBroken_InstallsReleaseViaPluginsWorkFallback` | Bestanden (3 von 3 Läufen) |
-| T2-Regressionstest Verzeichnisisolation | `PluginWorkspaceBrowserTests.ApplicationDirectory_WorkspaceFixture_IsIsolatedFromSharedPublishDirectory` | Bestanden (3 von 3 Läufen) |
-| Health-Tests (T1) | `HealthEndpointTests`, `HealthEndpointPathBaseTests` | Bestanden (Unit-Lauf) |
-| T1-Fix Plugin-Discovery | `PluginManagerTests` (inkl. `ShouldDiscoverExternalPluginFromApplicationBaseDirectory`, `ShouldIgnoreDotDirectory_InApplicationBaseDirectoryRoot`) | Bestanden (Unit-Lauf) |
-| Guard-Tests | `ChromiumLaunchGuardTests` (alle Tests inkl. Theories) | Bestanden (Unit-Lauf) |
-
-## Reale End-to-End-Abnahme
-
-| Szenario | Durchgeführt über | Ergebnis |
-|----------|-------------------|----------|
-| Browser-Suite mit Chromium unter Windows (Akzeptanzszenario 1 und 8) | `dotnet test Rezepte.Tests.Browser` dreimal seriell, echte Chromium-Prozesse | Bestanden, 60/60 je Lauf |
-| CustomDestinations-Vergleich (Akzeptanzszenario 1) | Snapshot (Name, Größe, Änderungszeit) vor und nach jedem Lauf | Keine Änderung, siehe unten |
-| Screenshot-Skript (Akzeptanzszenario 2) | `node generate-screenshots.js` gegen `Rezepte.Web/bin/Release/net11.0/publish` | Fehlgeschlagen bei Schritt 6 (Kalender) |
-| Sichtprüfung der Screenshots | Nicht durchgeführt (Skript brach ab; die vier erzeugten Bilder wurden nicht visuell geprüft) | Nicht durchgeführt |
-
-Einschränkungen:
-
-- Das Release-Publish unter `Rezepte.Web/bin/Release/net11.0/publish` wurde nicht neu erzeugt. Das Skript verwendet das vorhandene Build-Artefakt. Es ist unbestätigt, ob es dem aktuellen Quellstand entspricht.
-- Die Unit-Suite und die Browser-Suite liefen auf dem Debug-Build der gesamten Solution (`dotnet build Rezepte.sln`, 0 Warnungen, 0 Fehler).
-- Der Debug-Lauf `PWDEBUG=1` (Akzeptanzszenario 4), der Lauf ohne installiertes Chromium (Szenario 6) und der Lauf mit doppeltem Unit-Lauf (Szenario 7) wurden nicht ausgeführt.
-
-### CustomDestinations-Vergleich
-
-Ordner: `%AppData%\Microsoft\Windows\Recent\CustomDestinations` (vor dem Lauf 69 Einträge). Verglichen wurden Name, Größe und Änderungszeit mit `ls -l --time-style=full-iso`.
+## Testläufe (selbst ausgeführt in dieser Sitzung)
 
 | Lauf | Ergebnis |
 |------|----------|
-| Browser-Suite, Lauf 1 | Keine Änderung |
-| Browser-Suite, Lauf 2 | Keine Änderung |
-| Browser-Suite, Lauf 3 | Keine Änderung |
-| Screenshot-Skript | Keine Änderung |
+| `dotnet build Rezepte.sln -c Release` | 0 Fehler, 0 Warnungen |
+| `dotnet test Rezepte.Tests -c Release --no-build --filter "Category!=OsInterface"` | 1173 bestanden, 2 übersprungen (vorbestehend, plattformbedingt), 0 fehlgeschlagen |
+| `dotnet test Rezepte.Tests -c Release --no-build --filter "Category=OsInterface"` | 25 bestanden, 0 fehlgeschlagen |
+| `dotnet test Rezepte.Tests.Browser -c Release --no-build` (3 Läufe) | je 60 bestanden, 0 fehlgeschlagen |
+| `ChromiumJumpListTests` isoliert | 1 bestanden |
+| `node generate-screenshots.js` | Exit 0, 7 Bilder erzeugt |
 
-Damit entstand während aller Läufe keine neue oder geänderte Jumplist-Datei. Diese Messung ist eine Momentaufnahme des Ordners vor und nach jedem Lauf. Eine Messung vor der Änderung (ohne Launch-Standard) fand in diesem Lauf nicht statt, daher ist der Wirksamkeitsnachweis des Schalters in dieser Messung nicht enthalten; er stammt aus `ChromiumJumpListTests` mit Positivkontrolle laut plan.md.
+**Gesamt Unit+Browser:** 1198 + 60 = 1258 bestanden, 2 übersprungen, 0 fehlgeschlagen.
 
-## Ausführungsnachweise
+## Jumplist-Kernanforderung (Issue #287)
 
-| Behauptung / Nachweis | Selbst ausgeführter Befehl oder geprüftes Artefakt | Ergebnis / Beleg |
-|------------------------|----------------------------------------------------|------------------|
-| Build | `dotnet build Rezepte.sln` | 0 Warnungen, 0 Fehler, Exit 0 |
-| Unit-Suite | `dotnet test Rezepte.Tests/Rezepte.Tests.csproj --no-build --logger "console;verbosity=normal"` (Log: `scratchpad\unit-run1.log`) | Gesamt 1096, Bestanden 1094, Übersprungen 2, Fehlgeschlagen 0, Exit 0 |
-| Unit-Suite mit Abdeckung | `dotnet test Rezepte.Tests/Rezepte.Tests.csproj --no-build --collect:"XPlat Code Coverage"` (Report: `scratchpad\coverage\97ad96c0-aee9-4c39-a029-53acf6e4299e\coverage.cobertura.xml`) | Gesamt 1096, Bestanden 1094, Übersprungen 2, Exit 0 |
-| Browser-Suite, Lauf 1 bis 3 | `dotnet test Rezepte.Tests.Browser/Rezepte.Tests.Browser.csproj --no-build` (Logs: `scratchpad\browser-run1.log` bis `browser-run3.log`) | Je Lauf Gesamt 60, Bestanden 60, Exit 0 |
-| Screenshot-Skript | `node generate-screenshots.js` (Log: `scratchpad\screenshot-run.log`) | Exit 1, `TimeoutError` in Schritt 6 |
-| CustomDestinations | Snapshots in `scratchpad\cd-pre-run*.txt` und `cd-post-run*.txt` sowie `cd-pre-shot.txt` und `cd-post-shot.txt` | Keine Differenz in allen Läufen |
+`%AppData%\Microsoft\Windows\Recent\CustomDestinations` vor und nach einem vollständigen Durchlauf der Browser-Testsuite (60 Tests, u. a. mehrere Playwright-Chromium-Starts) verglichen: **69 Dateien vorher, 69 Dateien nachher, Dateiliste identisch** (`diff` ergab keine Abweichung). Die 69 vorhandenen Dateien sind vorbestehend und nicht diesem Projekt zuzuordnen (siehe frühere Diagnose in dieser Sitzung). Kein einziger automatisierter Chromium-Start dieser Sitzung hat eine neue Jumplist-Datei erzeugt.
 
-Übersprungene Unit-Tests (2, beide `Assert.SkipUnless(!OperatingSystem.IsWindows(), ...)` bzw. Windows-Permission-Tests in `PluginIntegrityVerifierTests`):
+## Sichtprüfung der Abnahme-Screenshots
 
-- `VerifyPermissionsOnStartup_ShouldNotWarn_WhenPluginRootRestrictive`
-- `VerifyPermissionsOnStartup_ShouldWarn_WhenGroupOrOthersWritable`
+Alle 7 Bilder unter `Docs/screenshots/` einzeln angesehen, keines zeigt einen Layout-Defekt, abgeschnittenen Text oder falsche Breite:
 
-## Zusammenfassung
+| Bild | Befund |
+|------|--------|
+| `home.png` | Ohne Befund. "Morgen" korrekt (heutiges Datum 28.12., Termin am 29.12.). |
+| `cookbooks.png` | Ohne Befund. |
+| `recipes.png` | Ohne Befund. |
+| `recipe-detail.png` | Ohne Befund. |
+| `calendar.png` | Ohne Befund. Uhrzeiten korrekt ohne `:t`-Artefakt (z. B. "18:00"), kein Zeitzonen-Versatz, Tagesüberschrift "Montag, 28. Dezember" stimmt mit dem aktuellen Datum überein. |
+| `shopping-list.png` | Ohne Befund. |
+| `register.png` | Ohne Befund. |
 
-Die Zusammenfassung gilt für die drei Läufe der Browser-Suite und den Unit-Lauf.
+## Zusammenfassung der Review-Konvergenz
 
-| Projekt | Gesamt | Bestanden | Fehlgeschlagen | Übersprungen |
-|---------|--------|-----------|----------------|--------------|
-| Rezepte.Tests | 1096 | 1094 | 0 | 2 |
-| Rezepte.Tests.Browser (je Lauf, 3 Läufe) | 60 | 60 | 0 | 0 |
-| Screenshot-Skript (manuelle Abnahme) | — | — | 1 (Abbruch, Schritt 6) | — |
+Acht Runden paralleler Reviews (plan-review, usability-review, code-review, license-check) über den gesamten Branch `956353d..916a841`:
 
-## Testabdeckung
+- **Plan-Review (Runde 8):** „Vollständig umgesetzt" — alle sechs Scope-Erweiterungen aus `requirement.md` umgesetzt, Jumplist-Kernanforderung unberührt. Ein Punkt außerhalb des Plans (Rezept/Tageszeit/Portionen gelten für die gesamte Serie) vom Anwender als bekannte, bewusst zurückgestellte Einschränkung entschieden (siehe `requirement.md`, Issue #291).
+- **Usability-Review (Runde 6):** Keine im Scope liegenden Befunde mehr; verbleibende niedrige Punkte sind vorbestehend oder bewusst zurückgestellt.
+- **Code-Review (Runde 8):** 0 hohe, 1 mittlerer Befund (derselbe, vom Anwender entschiedene Punkt wie oben), mehrere niedrige Punkte (Testabdeckung, Codepflege) — nicht blockierend.
+- **License-Check (8 Runden):** „Keine Unstimmigkeiten" in jeder Runde; keine neue Drittanbieter-Abhängigkeit über den gesamten Branch.
 
-**Abdeckung:** 74,94 % Zeilen (24476 von 32660), 47,03 % Verzweigungen (Methode: Coverlet/Cobertura, nur `Rezepte.Tests`). Die Browser-Suite wurde nicht mit Abdeckung gemessen.
+## Bekannte, bewusst nicht behobene Punkte (für PR-Beschreibung)
 
-Dateien mit 0 % Zeilenabdeckung (Auswahl, 76 Dateien insgesamt, siehe `scratchpad\coverage\97ad96c0-aee9-4c39-a029-53acf6e4299e\zero.txt`): überwiegend Razor-Seiten und -Komponenten unter `Rezepte.Web/Components`, außerdem `Rezepte.Import.Plugins.AIFoto/AIFotoImportHandler.cs`, `Rezepte.Import.Plugins.AIUrl/AIUrlImportHandler.cs` und Controller unter `Rezepte.Web/Controllers`.
-
-## Fehlende Tests
-
-Quelle: `Coverage-Daten`
-
-- `Rezepte.Import.Plugins.AIFoto/AIFotoImportHandler.cs` — „0 % Abdeckung“
-- `Rezepte.Import.Plugins.AIUrl/AIUrlImportHandler.cs` — „0 % Abdeckung“
-- Weitere 74 Dateien mit 0 % sind in der Zählung der Coverage-Datei enthalten (vollständige Liste siehe `zero.txt`).
+1. Rezept, Tageszeit und Portionen eines Serientermins gelten für die gesamte Serie, auch rückwirkend, ohne Hinweis im Dialog — kein Datenverlust, Konsequenz des fehlenden Einzelvorkommen-Modells, zusammen mit Issue #291 zu betrachten.
+2. Ein geleertes Datumsfeld im Bearbeitungsdialog wird beim Speichern als `01.01.0001` übernommen — vorbestehend, nicht durch diese Bearbeitung verursacht.
+3. `PUT api/calendar/{id}` ist eine Breaking Change: `RecipeId` ist jetzt Pflichtbestandteil des Request-Bodys für eine unveränderte Rezeptzuordnung; ein externer Aufrufer, der das Feld bisher wegließ, würde die Zuordnung jetzt löschen statt sie zu erhalten (siehe `plan.md`).

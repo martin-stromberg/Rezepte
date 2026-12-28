@@ -33,7 +33,7 @@ Details zur Rezeptsuche und zu Beilagen stehen in [Docs/help/recipe-search.md](h
 ## Planung und Listen
 
 - Einkaufsliste mit Gruppen, abhakbaren Zutaten und Übernahme von Rezeptzutaten inklusive gruppierter Beilagenzutaten.
-- Kalenderansicht für geplante Rezepte mit optionaler Übernahme hinterlegter Beilagen.
+- Kalenderansicht für geplante Rezepte mit optionaler Übernahme hinterlegter Beilagen, einschließlich wöchentlich wiederkehrender Termine. Änderungen, die eine ganze Serie betreffen (Löschen eines Vorkommens, Verschieben des Serienbeginns, Beenden der Wiederholung), fragen vorher nach Bestätigung.
 
 Details zur Einkaufsliste stehen in [Docs/help/shopping-list.md](help/shopping-list.md).
 
