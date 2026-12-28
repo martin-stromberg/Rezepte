@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rezepte.Web.Data;
 using Rezepte.Web.Dtos;
 using Rezepte.Web.Entities;
+using Rezepte.Web.Services.SecurityTxt;
 
 namespace Rezepte.Web.Services;
 

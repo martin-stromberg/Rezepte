@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using Rezepte.Web.Dtos;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.SecurityTxt;
 
 /// <summary>
 /// Represents the security txt renderer class.

@@ -1,9 +1,9 @@
 using FluentAssertions;
 using Rezepte.Web.Dtos;
-using Rezepte.Web.Services;
+using Rezepte.Web.Services.SecurityTxt;
 using Xunit;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.Services.SecurityTxt;
 
 /// <summary>
 /// Class representing the security txt renderer tests.

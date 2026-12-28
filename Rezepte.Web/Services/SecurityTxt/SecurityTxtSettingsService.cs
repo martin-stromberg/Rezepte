@@ -4,7 +4,7 @@ using Rezepte.Web.Data;
 using Rezepte.Web.Dtos;
 using Rezepte.Web.Entities;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.SecurityTxt;
 
 /// <summary>
 /// Represents the security txt settings service class.

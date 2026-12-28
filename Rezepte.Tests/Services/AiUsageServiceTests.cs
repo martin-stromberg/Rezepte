@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services;
+using Rezepte.Web.Services.SecurityTxt;
 using Xunit;
 
 namespace Rezepte.Tests.Services;

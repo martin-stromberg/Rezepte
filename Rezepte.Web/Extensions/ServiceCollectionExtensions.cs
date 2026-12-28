@@ -24,6 +24,7 @@ using Rezepte.Web.Services.DemoData;
 using Rezepte.Web.Services.Http;
 using Rezepte.Web.Services.Import;
 using Rezepte.Web.Services.Import.Plugins;
+using Rezepte.Web.Services.SecurityTxt;
 using Rezepte.Web.Services.Updates;
 using Rezepte.Web.Services.Validation;
 using Rezepte.Web.ViewModels;

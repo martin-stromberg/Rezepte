@@ -1,6 +1,6 @@
 using Rezepte.Web.Dtos;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.SecurityTxt;
 
 /// <summary>
 /// Defines the isecurity txt renderer interface.
