@@ -4,16 +4,16 @@ Aufgaben ab Nr. 11 sind gesperrt, bis der Repository-Inhaber über Regeltext und
 
 | # | Bereich | Aufgabe | Status | Testnachweis |
 |---|---------|---------|--------|--------------|
-| 1 | Vorschlag (Phase A) | Regelabgleich R1–R29 nach dem Verfahren im Plan (ganzer Regeltext, nicht nur die Tabelle) über den gesamten Bestand wiederholen und neue Treffer in Teil 2 des Plans ergänzen | Offen | — |
-| 2 | Vorschlag (Phase A) | Ergebnis des Regelabgleichs in `structure-check.md` festhalten und mit dem ergänzten `plan.md` committen | Offen | — |
-| 3 | Vorschlag (Phase A) | Analysebericht in der Sitzung als Text vorlegen | Offen | — |
-| 4 | Vorschlag (Phase A) | Regelabschnitt und Abweichungsliste vollständig in der Sitzung vorlegen | Offen | — |
-| 5 | Freigabe (Gate) | Ausdrückliche Entscheidung des Repository-Inhabers zu Regeltext und allen 30 IDs (K1–K16, A1–A4, A6, A7, A9–A12, A14–A17) in der Sitzung einholen | Offen | — |
-| 6 | Freigabe (Gate) | `approval.md` mit den drei Statusfeldern im Kopf (Gesamtstatus, Stand, „F3 und F4 ausführen – offen bis zum Löschen“), Datum, Quelle (Sitzung), Wortlaut, genauem Regeltext und Entscheidung je ID anlegen; offene IDs als gesperrt führen | Offen | — |
-| 7 | Freigabe (Gate) | Sperre nach den fünf Punkten aus „Nachweis der Sperre“ im Plan prüfen (`.claude/` ist ein bekannter Eintrag) | Offen | — |
-| 8 | Freigabe (Nachweis) | Abschnitt „Freigabe“ mit Entscheidung je ID, Nummer des Stands und Commit-ID in dieser Aufgabenliste ergänzen und nach jedem neuen Stand committen | Offen | — |
-| 9 | Freigabe (Nachweis) | Jeden Stand von `approval.md` sofort in eigenem Commit sichern | Offen | — |
-| 10 | Freigabe (Nachweis) | Prüfpunkt F1 vor dem Regel-Commit ausführen und prüfen, dass `approval.md` alle drei Statusfelder und die committete Aufgabenliste den Abschnitt „Abschlussprüfung“ enthält | Offen | — |
+| 1 | Vorschlag (Phase A) | Regelabgleich R1–R29 nach dem Verfahren im Plan (ganzer Regeltext, nicht nur die Tabelle) über den gesamten Bestand wiederholen und neue Treffer in Teil 2 des Plans ergänzen | Erledigt | `structure-check.md`, Commit `27ad3d8` |
+| 2 | Vorschlag (Phase A) | Ergebnis des Regelabgleichs in `structure-check.md` festhalten und mit dem ergänzten `plan.md` committen | Erledigt | Commit `27ad3d8` |
+| 3 | Vorschlag (Phase A) | Analysebericht in der Sitzung als Text vorlegen | Erledigt | Vorgelegt in der Sitzung am 2026-12-28 |
+| 4 | Vorschlag (Phase A) | Regelabschnitt und Abweichungsliste vollständig in der Sitzung vorlegen | Erledigt | Vorgelegt in der Sitzung am 2026-12-28 |
+| 5 | Freigabe (Gate) | Ausdrückliche Entscheidung des Repository-Inhabers zu Regeltext und allen 30 IDs (K1–K16, A1–A4, A6, A7, A9–A12, A14–A17) in der Sitzung einholen | Erledigt | „alles wie vorgeschlagen“, 2026-12-28 |
+| 6 | Freigabe (Gate) | `approval.md` mit den drei Statusfeldern im Kopf (Gesamtstatus, Stand, „F3 und F4 ausführen – offen bis zum Löschen“), Datum, Quelle (Sitzung), Wortlaut, genauem Regeltext und Entscheidung je ID anlegen; offene IDs als gesperrt führen | Erledigt | `approval.md`, Commit `43a05f0` |
+| 7 | Freigabe (Gate) | Sperre nach den fünf Punkten aus „Nachweis der Sperre“ im Plan prüfen (`.claude/` ist ein bekannter Eintrag) | Erledigt | Alle fünf Punkte geprüft 2026-12-28; keine Abweichung |
+| 8 | Freigabe (Nachweis) | Abschnitt „Freigabe“ mit Entscheidung je ID, Nummer des Stands und Commit-ID in dieser Aufgabenliste ergänzen und nach jedem neuen Stand committen | Erledigt | Siehe Abschnitt „Freigabe“ unten |
+| 9 | Freigabe (Nachweis) | Jeden Stand von `approval.md` sofort in eigenem Commit sichern | Erledigt | Commit `43a05f0` |
+| 10 | Freigabe (Nachweis) | Prüfpunkt F1 vor dem Regel-Commit ausführen und prüfen, dass `approval.md` alle drei Statusfelder und die committete Aufgabenliste den Abschnitt „Abschlussprüfung“ enthält | Erledigt | F1 bestanden: letzter Stand (1) committet in `43a05f0`; drei Statusfelder vorhanden; Abschnitt „Abschlussprüfung“ unten vorhanden |
 | 11 | Konvention | Eintrag `/AGENTS.md` aus `.gitignore` entfernen | Offen | — |
 | 12 | Konvention | `AGENTS.md` mit freigegebenem Regelabschnitt anlegen | Offen | — |
 | 13 | Konvention | Tabelle „Dokumentierte Ausnahmen“ in `AGENTS.md` mit allen nicht konsolidierten Abweichungen befüllen | Offen | — |
@@ -72,6 +72,33 @@ Aufgaben ab Nr. 11 sind gesperrt, bis der Repository-Inhaber über Regeltext und
 | 66 | Prüfung | Namespace jeder verschobenen Datei gegen ihren Ordnerpfad prüfen und nach entfallenen Namespaces (K1, K5, K6) als ganze Wörter suchen | Offen | — |
 | 67 | Prüfung | `AGENTS.md`, Commits und Strukturdokumente gegen `approval.md` und Repository-Bestand abgleichen | Offen | — |
 | 68 | Prüfung | Prüfpunkt F2: Der letzte Stand von `approval.md` ist committet und im Abschnitt „Freigabe“ mit Commit-ID genannt | Offen | — |
+
+## Freigabe
+
+Diese Tabelle wird bei jedem neuen Stand von `approval.md` ergänzt (nicht überschrieben) und sofort danach committet. Dieser Abschnitt und der folgende Abschnitt „Abschlussprüfung“ sind bei jedem Neuschreiben dieser Datei unverändert zu übernehmen.
+
+- **Stand 1** (2026-12-28, Quelle: Arbeitssitzung, Wortlaut „alles wie vorgeschlagen“): Gesamtstatus `vollständig`. Regeltext (R1–R29) freigegeben. Entscheidung je ID:
+
+| ID | Entscheidung | ID | Entscheidung |
+|---|---|---|---|
+| K1 | freigegeben | A1 | freigegeben (Ausnahme) |
+| K2 | freigegeben | A2 | freigegeben (Ausnahme) |
+| K3 | freigegeben | A3 | freigegeben (Ausnahme) |
+| K4 | freigegeben | A4 | freigegeben (Ausnahme) |
+| K5 | freigegeben | A6 | freigegeben (Ausnahme) |
+| K6 | freigegeben | A7 | freigegeben (Ausnahme) |
+| K7 | freigegeben | A9 | freigegeben (Ausnahme) |
+| K8 | freigegeben | A10 | freigegeben (Ausnahme) |
+| K9 | freigegeben | A11 | freigegeben (Ausnahme) |
+| K10 | freigegeben | A12 | freigegeben (Ausnahme) |
+| K11 | freigegeben | A14 | freigegeben (Ausnahme) |
+| K12 | freigegeben | A15 | freigegeben (Ausnahme) |
+| K13 | freigegeben | A16 | freigegeben (Ausnahme) |
+| K14 | freigegeben | A17 | freigegeben (Ausnahme) |
+| K15 | freigegeben | | |
+| K16 | freigegeben | | |
+
+  - **Commit von `approval.md` (Stand 1):** `43a05f0`
 
 ## Abschlussprüfung durch den Orchestrator
 
