@@ -268,7 +268,7 @@ else
     [Parameter] public EventCallback OnCancel { get; set; }
 
     // Neues Parameterobjekt: InitialEvent wird vom Parent gesetzt, wenn editieren
-    [Parameter] public Rezepte.Web.Models.CalendarEventDto? InitialEvent { get; set; }
+    [Parameter] public Rezepte.Web.Dtos.CalendarEventDto? InitialEvent { get; set; }
 
     // Wenn true, zeigt die Komponente sich als zentriertes Overlay
     [Parameter] public bool Modal { get; set; } = false;
@@ -327,7 +327,7 @@ else
     // after awaiting the recipe preview, so a slower, now-stale preview load for a previously
     // edited event cannot overwrite data already shown for a newer one.
     private bool formInitialized;
-    private Rezepte.Web.Models.CalendarEventDto? loadedInitialEvent;
+    private Rezepte.Web.Dtos.CalendarEventDto? loadedInitialEvent;
     private int dialogParamsVersion;
 
     // DTOs / local types

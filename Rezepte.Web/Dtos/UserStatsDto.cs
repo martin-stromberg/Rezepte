@@ -1,4 +1,4 @@
-namespace Rezepte.Web.Dto;
+namespace Rezepte.Web.Dtos;
 
 /// <summary>
 /// users the stats dto.

@@ -1,4 +1,4 @@
-namespace Rezepte.Web.Models;
+namespace Rezepte.Web.Dtos;
 
 /// <summary>
 /// calendars the event dto.

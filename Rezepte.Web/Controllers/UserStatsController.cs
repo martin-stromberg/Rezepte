@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Rezepte.Web.Dto;
+using Rezepte.Web.Dtos;
 using Rezepte.Web.Controllers;
 using Rezepte.Web.Services;
 

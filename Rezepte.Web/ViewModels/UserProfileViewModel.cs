@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using Rezepte.Web.Contracts;
+using Rezepte.Web.Dtos;
 
 namespace Rezepte.Web.ViewModels;
 

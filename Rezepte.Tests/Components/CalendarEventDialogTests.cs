@@ -13,7 +13,7 @@ using Rezepte.Tests.ViewModels;
 using Rezepte.Web;
 using Rezepte.Web.Components.Shared;
 using Rezepte.Web.Entities;
-using Rezepte.Web.Models;
+using Rezepte.Web.Dtos;
 using Rezepte.Web.Services;
 using Xunit;
 

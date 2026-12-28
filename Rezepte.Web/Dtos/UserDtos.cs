@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Rezepte.Web.Contracts;
+namespace Rezepte.Web.Dtos;
 
 /// <summary>
 /// users the profile dto.

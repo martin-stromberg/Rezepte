@@ -1,6 +1,6 @@
 using Google.Apis.Services;
 using Microsoft.EntityFrameworkCore;
-using Rezepte.Web.Contracts;
+using Rezepte.Web.Dtos;
 using Rezepte.Web.Data;
 using Rezepte.Web.Security;
 using Rezepte.Web.Services.BackgroundJobs;
