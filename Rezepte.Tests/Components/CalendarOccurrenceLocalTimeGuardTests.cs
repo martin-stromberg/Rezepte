@@ -21,7 +21,7 @@ public sealed class CalendarOccurrenceLocalTimeGuardTests
     private static readonly string[] GuardedRelativePaths =
     [
         "Rezepte.Web/Components/Pages/Calendar.razor",
-        "Rezepte.Web/Components/Pages/ScheduledRecipes.razor",
+        "Rezepte.Web/Components/Shared/ScheduledRecipes.razor",
         "Rezepte.Web/Components/Shared/CalendarEventDialog.razor"
     ];
 

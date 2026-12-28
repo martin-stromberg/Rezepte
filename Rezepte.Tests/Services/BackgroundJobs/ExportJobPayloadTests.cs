@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Moq;
 using Rezepte.Web.Services.BackgroundJobs;
+using Rezepte.Web.Services.Export;
 using Xunit;
 
 namespace Rezepte.Tests.Services.BackgroundJobs;

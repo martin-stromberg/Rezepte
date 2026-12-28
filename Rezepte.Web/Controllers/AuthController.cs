@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Rezepte.Web.Contracts;
+using Rezepte.Web.Dtos;
 using Rezepte.Web.Security;
 using Rezepte.Web.Services;
 

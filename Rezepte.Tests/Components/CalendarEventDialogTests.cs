@@ -9,11 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Rezepte.Tests.ViewModels;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web;
 using Rezepte.Web.Components.Shared;
 using Rezepte.Web.Entities;
-using Rezepte.Web.Models;
+using Rezepte.Web.Dtos;
 using Rezepte.Web.Services;
 using Xunit;
 

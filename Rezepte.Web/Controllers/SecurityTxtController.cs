@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Rezepte.Web.Dtos;
 using Rezepte.Web.Services;
+using Rezepte.Web.Services.SecurityTxt;
 
 namespace Rezepte.Web.Controllers;
 

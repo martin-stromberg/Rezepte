@@ -1,3 +1,12 @@
+## 2026-12-28 — Verbindliche Projektstruktur und Ablagekonventionen (Issue #288)
+
+- Neue `AGENTS.md` im Repository-Root (nicht mehr in `.gitignore`) mit den Ablageregeln R1–R29 und der Tabelle „Dokumentierte Ausnahmen“; eingebunden in `CLAUDE.md`, verlinkt in `README.md` und `Docs/index.md`. Es gibt keine automatische Prüfung der Regeln.
+- `Rezepte.Web`: DTOs aus `Contracts/`, `Dto/` und `Models/` nach `Dtos/`; Demo-Daten, `security.txt` und Export in eigenen Ordnern unter `Services/` (`DemoData/`, `SecurityTxt/`, `Export/`); `UpdateBackupService` nach `Services/Updates/`, `IBackgroundJobHandler` nach `Services/BackgroundJobs/Handlers/`, `ScheduledRecipes` nach `Components/Shared/`; `IRecipeService` in eigener Datei; `UserStatsController` mit Namespace `Rezepte.Web.Controllers`. Namespaces entsprechen den neuen Ordnern, das Laufzeitverhalten ist unverändert.
+- Entfernt: `ScheduledRecipeDto` und `LoginRequest` (ohne Verwender).
+- Tests: Hilfsklassen einheitlich in `Rezepte.Tests/TestHelpers/`, Testdateien in den Spiegelordnern ihrer Quellen, Page-Objects der Browser-Tests in `Rezepte.Tests.Browser/Infrastructure/`.
+- `.gitignore`: Laufzeitordner `Rezepte.Web/exports/` und `Rezepte.Web/update-backups/`.
+- Dokumentation: `Docs/project-structure.md` und `.github/copilot-instructions.md` (Abschnitte 4.1, 4.2, 4.3 und 7) an `AGENTS.md` angeglichen.
+
 ## 2026-12-14 — CI-Lieferkette: Actions-SHA-Pinning, Dependabot, Workflow-Permissions (Issue #274)
 
 - 43 externe `uses:`-Referenzen (6 Actions) in Workflows und Composite Actions auf Commit-SHA + exakten Versionskommentar gepinnt; SHAs per `git ls-remote` gegen die Release-Tags geprüft. `scripts/Test-ActionPinning.ps1` erzwingt das im Job `static checks` (PR- und Staging-CI).
