@@ -11,7 +11,7 @@ using Rezepte.Web.Services;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Rezepte.Tests.Deployment;
+namespace Rezepte.Tests.Components.Layout;
 
 /// <summary>
 /// Class representing the loading bar wiring tests.
