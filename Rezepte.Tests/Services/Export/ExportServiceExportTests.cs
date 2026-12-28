@@ -6,10 +6,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Rezepte.Web.Configuration;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
-using Rezepte.Web.Services;
+using Rezepte.Web.Services.Export;
 using Xunit;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.Services.Export;
 
 /// <summary>
 /// Class representing the export service export tests.

@@ -2,9 +2,8 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
-using Rezepte.Web.Services.BackgroundJobs;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.Export;
 
 /// <summary>
 /// exports the cleanup settings.

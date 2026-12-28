@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Rezepte.Tests.TestHelpers;
 using Moq;
 using Rezepte.Web.Controllers;
-using Rezepte.Web.Services;
+using Rezepte.Web.Services.Export;
 using Xunit;
 
 namespace Rezepte.Tests.Controllers;

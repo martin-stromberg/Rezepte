@@ -10,7 +10,7 @@ using QuestPDF.Infrastructure;
 using Rezepte.Web.Data;
 using Rezepte.Web.Services;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.Export;
 
 /// <summary>
 /// Simple PDF generator using QuestPDF.

@@ -15,6 +15,7 @@ using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Controllers;
 using Rezepte.Web.Services;
 using Rezepte.Web.Services.BackgroundJobs;
+using Rezepte.Web.Services.Export;
 using Xunit;
 
 namespace Rezepte.Tests.Controllers;

@@ -3,10 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Rezepte.Tests.TestHelpers;
 using Moq;
-using Rezepte.Web.Services;
+using Rezepte.Web.Services.Export;
 using Xunit;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.Services.Export;
 
 /// <summary>
 /// Class representing the export cleanup hosted service tests.

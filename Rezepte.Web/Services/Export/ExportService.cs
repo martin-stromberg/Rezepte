@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.Json;
 using static Grpc.Core.Metadata;
 
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.Export;
 
 /// <summary>
 /// Defines the iexport service interface.

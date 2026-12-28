@@ -1,4 +1,4 @@
-namespace Rezepte.Web.Services;
+namespace Rezepte.Web.Services.Export;
 
 /// <summary>
 /// Periodically checks whether the daily export cleanup is due and runs it.

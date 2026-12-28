@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 
-namespace Rezepte.Web.Services.BackgroundJobs;
+namespace Rezepte.Web.Services.Export;
 
 /// <summary>
 /// Represents the export job file store class.

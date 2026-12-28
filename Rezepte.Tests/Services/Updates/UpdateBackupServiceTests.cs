@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Configuration;
-using Rezepte.Web.Services;
+using Rezepte.Web.Services.Export;
 using Rezepte.Web.Services.Updates;
 using Xunit;
 
