@@ -1,4 +1,4 @@
-﻿namespace Rezepte.Web.Services.BackgroundJobs;
+﻿namespace Rezepte.Web.Services.BackgroundJobs.Handlers;
 
 /// <summary>
 /// Implementieren für jeden Job‑Typ. Registriere Handler als Scoped/Transient.
