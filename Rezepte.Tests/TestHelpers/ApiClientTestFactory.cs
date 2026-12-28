@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Rezepte.Web;
 
-namespace Rezepte.Tests.ViewModels;
+namespace Rezepte.Tests.TestHelpers;
 
 /// <summary>
 /// Builds an <see cref="ApiClient"/> whose responses are provided by the test instead of a running server.

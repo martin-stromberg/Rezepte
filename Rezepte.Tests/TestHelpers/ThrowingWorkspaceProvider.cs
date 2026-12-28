@@ -1,6 +1,6 @@
 using Rezepte.Web.Services.Import.Plugins;
 
-namespace Rezepte.Tests.Services.Import;
+namespace Rezepte.Tests.TestHelpers;
 
 /// <summary>
 /// Workspace provider test double that always fails to provide a work directory by throwing the

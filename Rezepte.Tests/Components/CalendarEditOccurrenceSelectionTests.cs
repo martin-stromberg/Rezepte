@@ -13,7 +13,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Rezepte.Tests.TestHelpers;
-using Rezepte.Tests.ViewModels;
 using Rezepte.Web;
 using Rezepte.Web.Components.Pages;
 using Rezepte.Web.Components.Shared;

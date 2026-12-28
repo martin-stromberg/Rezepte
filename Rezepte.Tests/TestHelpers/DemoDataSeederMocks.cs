@@ -3,7 +3,7 @@ using Moq;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services;
 
-namespace Rezepte.Tests.Services;
+namespace Rezepte.Tests.TestHelpers;
 
 /// <summary>
 /// Provides mock factories shared by the <see cref="DemoDataSeeder"/> test classes.
