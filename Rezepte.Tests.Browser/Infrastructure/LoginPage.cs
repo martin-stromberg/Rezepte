@@ -1,6 +1,6 @@
 using Microsoft.Playwright;
 
-namespace Rezepte.Tests.Browser.Auth;
+namespace Rezepte.Tests.Browser.Infrastructure;
 
 /// <summary>
 /// Page object for the login page.

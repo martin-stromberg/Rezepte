@@ -1,7 +1,6 @@
 using Microsoft.Playwright;
-using Rezepte.Tests.Browser.Infrastructure;
 
-namespace Rezepte.Tests.Browser.Auth;
+namespace Rezepte.Tests.Browser.Infrastructure;
 
 /// <summary>
 /// Page object for the registration page.

@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Playwright;
-using Rezepte.Tests.Browser.Auth;
 using Rezepte.Tests.Browser.Infrastructure;
 using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Services.BackgroundJobs;
