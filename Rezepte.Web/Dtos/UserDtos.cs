@@ -7,23 +7,19 @@ namespace Rezepte.Web.Dtos;
 /// </summary>
 /// <param name="Id">The id parameter.</param>
 /// <param name="Username">The username parameter.</param>
-/// <param name="Email">The email parameter.</param>
 /// <returns>The result.</returns>
 public record UserProfileDto(
     string Id,
-    string Username,
-    string? Email
+    string Username
 );
 
 /// <summary>
 /// Updates the profile request.
 /// </summary>
 /// <param name="Username">The username parameter.</param>
-/// <param name="Email">The email parameter.</param>
 /// <returns>The result.</returns>
 public record UpdateProfileRequest(
-    [param: Required] string Username,
-    [param: EmailAddress] string? Email
+    [param: Required] string Username
 );
 
 /// <summary>

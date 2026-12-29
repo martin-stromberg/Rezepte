@@ -8,7 +8,6 @@ namespace Rezepte.Tests.Browser.Infrastructure;
 public sealed class RegisterPage : IAsyncDisposable
 {
     private const string UsernameSelector = "#register-username";
-    private const string EmailSelector = "#register-email";
     private const string PasswordSelector = "#register-password";
     private const string CreateDemoDataSelector = "#register-create-demo-data";
     // Scoped to .page-auth: an unscoped "button[type='submit']" would match the navigation
@@ -71,16 +70,6 @@ public sealed class RegisterPage : IAsyncDisposable
     public async Task FillUsernameAsync(string username)
     {
         await Page.FillAsync(UsernameSelector, username);
-    }
-
-    /// <summary>
-    /// Fills the email input.
-    /// </summary>
-    /// <param name="email">The email to enter.</param>
-    /// <returns>A task that represents the asynchronous fill operation.</returns>
-    public async Task FillEmailAsync(string email)
-    {
-        await Page.FillAsync(EmailSelector, email);
     }
 
     /// <summary>

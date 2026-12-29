@@ -126,11 +126,9 @@ public class RezepteDbContext(DbContextOptions<RezepteDbContext> options) : DbCo
         {
             b.HasKey(u => u.Id);
             b.Property(u => u.Username).IsRequired().HasMaxLength(64);
-            b.Property(u => u.Email).HasMaxLength(256);
             b.Property(u => u.PasswordHash).IsRequired();
             b.Property(u => u.IsAdmin).HasDefaultValue(false);
             b.HasIndex(u => u.Username).IsUnique();
-            b.HasIndex(u => u.Email).IsUnique(false);
         });
 
         modelBuilder.Entity<Cookbook>(b =>

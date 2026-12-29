@@ -50,7 +50,7 @@ public sealed class HealthEndpointTests : IAsyncLifetime
     [Fact]
     public async Task Endpoint_ShouldNotRedirectToLoginWhenUsersExist()
     {
-        await WithDbAsync(db => db.Users.Add(new User { Username = "admin", Email = "admin@example.test", PasswordHash = "x", IsAdmin = true }));
+        await WithDbAsync(db => db.Users.Add(new User { Username = "admin", PasswordHash = "x", IsAdmin = true }));
         var client = _factory.CreateAnonymousClient();
 
         var root = await client.GetAsync("/", TestContext.Current.CancellationToken);

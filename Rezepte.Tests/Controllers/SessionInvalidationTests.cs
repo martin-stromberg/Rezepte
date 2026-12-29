@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +17,7 @@ namespace Rezepte.Tests.Controllers;
 /// Integration tests verifying that cookie sessions and API tokens follow the current user state
 /// (Issue #270): role removal, deletion, password change and logout invalidate existing sessions.
 /// </summary>
-public sealed partial class SessionInvalidationTests
+public sealed class SessionInvalidationTests
 {
     private const string Username = "sessionuser";
     private const string Password = "session-password-123";
@@ -54,7 +53,7 @@ public sealed partial class SessionInvalidationTests
         await WithUsersAsync(factory, async users =>
         {
             var user = await users.FindByUsernameAsync(Username, CancellationToken.None);
-            var (ok, _) = await users.UpdateUserAsync(user!.Id, user.Username, user.Email, false, CancellationToken.None);
+            var (ok, _) = await users.UpdateUserAsync(user!.Id, user.Username, false, CancellationToken.None);
             ok.Should().BeTrue();
         });
 
@@ -123,7 +122,7 @@ public sealed partial class SessionInvalidationTests
         var tokens = factory.Services.GetRequiredService<ITokenService>();
         tokens.GetToken(userId).Should().NotBeNull();
 
-        var antiforgeryToken = await GetAntiforgeryTokenAsync(client, "/");
+        var antiforgeryToken = await AntiforgeryTokenHelper.GetAntiforgeryTokenAsync(client, "/");
         using var logout = await client.PostAsync("/api/session/logout?returnUrl=/login", new FormUrlEncodedContent(
         [
             new KeyValuePair<string, string>("__RequestVerificationToken", antiforgeryToken)
@@ -182,7 +181,7 @@ public sealed partial class SessionInvalidationTests
 
     private static async Task<string> LoginAsync(HttpClient client)
     {
-        var antiforgeryToken = await GetAntiforgeryTokenAsync(client, "/login");
+        var antiforgeryToken = await AntiforgeryTokenHelper.GetAntiforgeryTokenAsync(client, "/login");
         using var response = await client.PostAsync("/api/session/login?returnUrl=/", new FormUrlEncodedContent(
         [
             new KeyValuePair<string, string>("username", Username),
@@ -207,16 +206,4 @@ public sealed partial class SessionInvalidationTests
         => new JwtSecurityTokenHandler().ReadJwtToken(jwt).Claims
             .Where(c => c.Type is "role" or ClaimTypes.Role)
             .Select(c => c.Value);
-
-    private static async Task<string> GetAntiforgeryTokenAsync(HttpClient client, string path)
-    {
-        using var response = await client.GetAsync(path);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var match = AntiforgeryTokenRegex().Match(await response.Content.ReadAsStringAsync());
-        match.Success.Should().BeTrue($"{path} must render an antiforgery token");
-        return WebUtility.HtmlDecode(match.Groups["token"].Value);
-    }
-
-    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*?value=\"(?<token>[^\"]+)\"")]
-    private static partial Regex AntiforgeryTokenRegex();
 }

@@ -45,12 +45,12 @@ Die Steuerung erfolgt ausschließlich über das Registrierungsformular bzw. das 
 
 ## Profil
 
-Im Profil kann der eigene Benutzername geändert werden. Für die Änderung gelten dieselben Regeln wie bei der Registrierung.
+Im Profil kann der eigene Benutzername geändert werden. Für die Änderung gelten dieselben Regeln wie bei der Registrierung. Ist der neue Name nicht erlaubt oder bereits vergeben, oder stimmt beim Passwortwechsel das aktuelle Passwort nicht, zeigt die Anwendung ebenfalls eine deutschsprachige, spezifische Fehlermeldung an.
 
-Nach einer erfolgreichen Änderung kann eine erneute Anmeldung nötig sein, damit der neue Name in der Navigation angezeigt wird.
+Nach einer erfolgreichen Änderung kann eine erneute Anmeldung nötig sein, damit der neue Name in der Navigation angezeigt wird. Beim Passwortwechsel wird die Sitzung dabei innerhalb kurzer Zeit beendet; ein Hinweis unter dem Formular weist darauf hin.
 
 ## Benutzerverwaltung für Administratoren
 
-Administratoren können Benutzer in den Einstellungen unter `Benutzer` anlegen und bearbeiten. Auch dort werden Benutzernamen serverseitig mit denselben Regeln geprüft.
+Administratoren können Benutzer in den Einstellungen unter `Benutzer` anlegen und bearbeiten. Auch dort werden Benutzernamen serverseitig mit denselben Regeln geprüft, und eine abgelehnte Eingabe zeigt dieselbe deutschsprachige, spezifische Fehlermeldung wie bei der Registrierung.
 
 Die Prüfung ersetzt nicht die Eindeutigkeitsprüfung. Ein technisch gültiger Benutzername wird weiterhin abgelehnt, wenn er bereits von einem anderen Benutzer verwendet wird.

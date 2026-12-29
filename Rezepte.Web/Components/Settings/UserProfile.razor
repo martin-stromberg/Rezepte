@@ -13,43 +13,36 @@
             }
             else
             {
-                @if (!string.IsNullOrWhiteSpace(Vm.Message))
-                {
-                    <div class="alert @(Vm.IsError ? "alert-danger" : "alert-success")">@Vm.Message</div>
-                }
-
                 <div class="row g-4">
                     <div class="col-12 col-lg-6">
                         <div class="card h-100">
                             <div class="card-header">
-                                <h6 class="mb-0">Profil</h6>
+                                <h6 class="mb-0">@Localizer["Profile"]</h6>
                             </div>
                             <div class="card-body">
-                                <EditForm Model="@Vm.Profile" OnValidSubmit="@(() => Vm.SaveProfileAsync())" FormName="profile">
+                                @if (!string.IsNullOrWhiteSpace(Vm.Message) && Vm.ActiveMessageTarget == UserProfileViewModel.MessageTarget.Profile)
+                                {
+                                    <div id="profile-message" class="alert @(Vm.IsError ? "alert-danger" : "alert-success")">@Vm.Message</div>
+                                }
+
+                                <EditForm Model="@Vm.Profile" OnValidSubmit="@(() => Vm.SaveProfileAsync())" OnInvalidSubmit="@Vm.ClearMessage" FormName="profile">
                                     <DataAnnotationsValidator />
                                     <ValidationSummary />
 
                                     <input type="hidden" id="Id" name="Id" value="@Vm.Profile.Id" />
 
                                     <div class="mb-3">
-                                        <label for="name" class="form-label">Benutzername</label>
+                                        <label for="name" class="form-label">@Localizer["Username"]</label>
                                         <InputText id="name" class="form-control"
                                                    @bind-Value="Vm.Profile.Username" />
                                         <ValidationMessage For="@(() => Vm.Profile.Username)" />
                                     </div>
 
-                                    <div class="mb-3">
-                                        <label for="Email" class="form-label">E-Mail</label>
-                                        <InputText id="Email" class="form-control"
-                                                   @bind-Value="Vm.Profile.Email" />
-                                        <ValidationMessage For="@(() => Vm.Profile.Email)" />
-                                    </div>
-
                                     <div class="d-grid">
-                                        <button class="btn btn-primary" type="submit" disabled="@Vm.IsBusy">Speichern</button>
+                                        <button class="btn btn-primary" type="submit" disabled="@Vm.IsBusy">@Localizer["Save"]</button>
                                     </div>
                                     <div class="form-text mt-2">
-                                        Hinweis: Nach Änderung des Benutzernamens kann eine erneute Anmeldung nötig sein, damit der Name in der Navigation aktualisiert wird.
+                                        @Localizer["UsernameChangeHint"]
                                     </div>
                                 </EditForm>
                             </div>
@@ -62,7 +55,12 @@
                                 <h6 class="mb-0">@Localizer["ChangePassword"]</h6>
                             </div>
                             <div class="card-body">
-                                <EditForm Model="@Vm.Password" OnValidSubmit="@(() => Vm.ChangePasswordAsync())" FormName="changePassword">
+                                @if (!string.IsNullOrWhiteSpace(Vm.Message) && Vm.ActiveMessageTarget == UserProfileViewModel.MessageTarget.Password)
+                                {
+                                    <div id="password-message" class="alert @(Vm.IsError ? "alert-danger" : "alert-success")">@Vm.Message</div>
+                                }
+
+                                <EditForm Model="@Vm.Password" OnValidSubmit="@(() => Vm.ChangePasswordAsync())" OnInvalidSubmit="@Vm.ClearMessage" FormName="changePassword">
                                     <DataAnnotationsValidator />
                                     <ValidationSummary />
 
@@ -84,6 +82,9 @@
 
                                     <div class="d-grid">
                                         <button class="btn btn-outline-primary" type="submit" disabled="@Vm.IsBusy">@Localizer["ChangePassword"]</button>
+                                    </div>
+                                    <div class="form-text mt-2">
+                                        @Localizer["PasswordChangeSignOutHint"]
                                     </div>
                                 </EditForm>
                             </div>

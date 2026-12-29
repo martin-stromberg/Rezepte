@@ -39,11 +39,11 @@ public class UsersController(IUserService users) : ControllerBase
         if (user is null)
             return NotFound();
 
-        return new UserProfileDto(user.Id, user.Username, user.Email);
+        return new UserProfileDto(user.Id, user.Username);
     }
 
     /// <summary>
-    /// Updates the current user's profile (username and e-mail).
+    /// Updates the current user's profile (username).
     /// </summary>
     /// <param name="dto">Profile update request.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -57,13 +57,13 @@ public class UsersController(IUserService users) : ControllerBase
             return Unauthorized();
 
         if (!ModelState.IsValid)
-            return BadRequest(new { message = "Ungültige Eingaben." });
+            return BadRequest(new { message = "Invalid input." });
 
-        var (ok, error, updated) = await _users.UpdateProfileAsync(userId, dto.Username, dto.Email, ct);
+        var (ok, error, updated) = await _users.UpdateProfileAsync(userId, dto.Username, ct);
         if (!ok || updated is null)
-            return BadRequest(new { message = error ?? "Profil konnte nicht aktualisiert werden." });
+            return BadRequest(new { message = error ?? "The profile could not be updated." });
 
-        return Ok(new UserProfileDto(updated.Id, updated.Username, updated.Email));
+        return Ok(new UserProfileDto(updated.Id, updated.Username));
     }
 
     /// <summary>
@@ -81,11 +81,11 @@ public class UsersController(IUserService users) : ControllerBase
             return Unauthorized();
 
         if (!ModelState.IsValid)
-            return BadRequest(new { message = "Ungültige Eingaben." });
+            return BadRequest(new { message = "Invalid input." });
 
         var (ok, error) = await _users.ChangePasswordAsync(userId, dto.CurrentPassword, dto.NewPassword, ct);
         if (!ok)
-            return BadRequest(new { message = error ?? "Passwort konnte nicht geändert werden." });
+            return BadRequest(new { message = error ?? "The password could not be changed." });
 
         return Ok();
     }

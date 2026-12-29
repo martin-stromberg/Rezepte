@@ -65,7 +65,6 @@ public class RegisterTests
 
         await registerPage.GotoAsync();
         await registerPage.FillUsernameAsync(username);
-        await registerPage.FillEmailAsync($"{username}@example.invalid");
         await registerPage.FillPasswordAsync(Password);
         await registerPage.CheckCreateDemoDataAsync(true);
         await registerPage.SubmitAsync();
@@ -107,8 +106,8 @@ public class RegisterTests
         await using var registerPage = await RegisterPage.CreateAsync(_browserFixture.Browser!, _appFixture.BaseAddress);
 
         await registerPage.GotoAsync();
+        (await registerPage.Page.Locator("#register-email").CountAsync()).Should().Be(0);
         await registerPage.FillUsernameAsync(username);
-        await registerPage.FillEmailAsync($"{username}@example.invalid");
         await registerPage.FillPasswordAsync(Password);
         await registerPage.CheckCreateDemoDataAsync(false);
         await registerPage.SubmitAsync();
@@ -124,6 +123,49 @@ public class RegisterTests
         (await CountRecipesAsync(registerPage.Page)).Should().Be(EmptyCount);
         (await CountCalendarEventsAsync(registerPage.Page)).Should().Be(EmptyCount);
         (await CountShoppingListItemsAsync(registerPage.Page)).Should().Be(EmptyCount);
+    }
+
+    /// <summary>
+    /// Verifies that registering with a reserved username (e.g. "admin") shows the German
+    /// reserved-username error on the registration page, and that the user can immediately retry
+    /// with a different, valid username on the same page without needing to navigate away first.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous test operation.</returns>
+    [Fact]
+    public async Task Register_WithReservedUsername_ShowsGermanError()
+    {
+        Assert.SkipUnless(_browserFixture.BrowsersAvailable, _browserFixture.UnavailableReason ?? "Playwright Chromium browser is not installed.");
+        Assert.SkipUnless(_appFixture.ApplicationAvailable, _appFixture.ApplicationUnavailableSkipReason);
+
+        // See Register_WithDemoData_CreatesDemoData for why the empty-database restart is needed.
+        await _appFixture.RestartWithEmptyDatabaseAsync();
+
+        await using var registerPage = await RegisterPage.CreateAsync(_browserFixture.Browser!, _appFixture.BaseAddress);
+
+        await registerPage.GotoAsync();
+        await registerPage.FillUsernameAsync("admin");
+        await registerPage.FillPasswordAsync(Password);
+        await registerPage.SubmitAsync();
+
+        // The registration form posts directly to the API endpoint (a real HTTP form post, not a
+        // SPA submission), which redirects back to /register?error=... on failure.
+        await registerPage.Page.WaitForURLAsync(
+            url => url.Contains("/register", StringComparison.OrdinalIgnoreCase) && url.Contains("error=", StringComparison.OrdinalIgnoreCase),
+            new PageWaitForURLOptions { Timeout = 10000 });
+        await registerPage.Page.WaitForSelectorAsync("#register-username", new PageWaitForSelectorOptions { Timeout = 10000 });
+
+        var error = await registerPage.GetErrorAsync();
+        error?.Trim().Should().Be("Dieser Benutzername ist reserviert.");
+
+        // Acceptance scenario 4: the user can immediately enter another name on the same page.
+        var username = GenerateUniqueUsername();
+        await registerPage.FillUsernameAsync(username);
+        await registerPage.FillPasswordAsync(Password);
+        await registerPage.SubmitAsync();
+
+        await registerPage.Page.WaitForURLAsync(
+            url => url.Contains("/login", StringComparison.OrdinalIgnoreCase),
+            new PageWaitForURLOptions { Timeout = 10000 });
     }
 
     private static string GenerateUniqueUsername()

@@ -266,7 +266,7 @@ public class ExportService : BaseService, IExportService
             ExportedAt = DateTime.UtcNow,
             Cookbooks = cookbookDtos,
             Recipes = recipeDtos,
-            Users = includeUsers ? users?.Select(u => new ExportUserDto { Id = u.Id, UserName = u.Username, Email = u.Email, IsAdmin = u.IsAdmin }).ToList() : null,
+            Users = includeUsers ? users?.Select(u => new ExportUserDto { Id = u.Id, UserName = u.Username, IsAdmin = u.IsAdmin }).ToList() : null,
             SystemData = includeUsers ? systemData : null
         };
 
@@ -644,7 +644,6 @@ public class ExportService : BaseService, IExportService
                         {
                             Id = u.Id,
                             Username = u.UserName,
-                            Email = u.Email ?? string.Empty,
                             PasswordHash = string.Empty, // sichere Wiederherstellung: Admin muss Passwort neu setzen
                             IsAdmin = u.IsAdmin
                         };
@@ -1398,10 +1397,6 @@ public record ExportUserDto
     /// Represents the public class.
     /// </summary>
     public string UserName { get; init; } = default!;
-    /// <summary>
-    /// Represents the public class.
-    /// </summary>
-    public string? Email { get; init; }
     /// <summary>
     /// Represents the public class.
     /// </summary>

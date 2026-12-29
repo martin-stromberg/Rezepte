@@ -122,7 +122,6 @@ function waitFor(predicate, timeoutMs = 120000, intervalMs = 500) {
     const password = 'DemoTest!123';
 
     await page.fill('#register-username', username);
-    await page.fill('#register-email', `${username}@example.invalid`);
     await page.fill('#register-password', password);
     await page.check('#register-create-demo-data');
 

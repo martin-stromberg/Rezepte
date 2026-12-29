@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Configuration;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
@@ -39,7 +40,6 @@ public class ExportServiceRestoreTests
         {
             Id = adminUserId,
             Username = "admin",
-            Email = "admin@target.local",
             PasswordHash = "hash",
             IsAdmin = true
         });
@@ -54,7 +54,6 @@ public class ExportServiceRestoreTests
                 {
                     Id = "source-admin",
                     UserName = "admin",
-                    Email = "admin@source.local",
                     IsAdmin = true
                 }
             ],
@@ -80,6 +79,52 @@ public class ExportServiceRestoreTests
 
         var cookbook = await db.Cookbooks.AsNoTracking().SingleAsync();
         cookbook.UserId.Should().Be(adminUserId);
+    }
+
+    /// <summary>
+    /// Restoring a legacy archive whose recipes.json still contains an "email" field for every user
+    /// (from before the Email column was removed) succeeds, ignores that field for both users, and
+    /// correctly restores the recipe owned by the first user, keeping its source id as the owner id
+    /// (there is no username conflict, so the user keeps its source id and is not merged into the
+    /// restoring admin, unlike <see cref="RestoreFromZipAsync_ShouldSkipImportedUser_WhenUsernameAlreadyExists"/>).
+    /// </summary>
+    [Fact]
+    public async Task RestoreFromZipAsync_ShouldIgnoreEmail_WhenArchiveIsFromOlderVersion()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<RezepteDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new RezepteDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        const string adminUserId = "current-admin";
+        db.Users.Add(new Rezepte.Web.Entities.User
+        {
+            Id = adminUserId,
+            Username = "admin",
+            PasswordHash = "hash",
+            IsAdmin = true
+        });
+        await db.SaveChangesAsync();
+
+        await using var zip = LegacyExportArchive.CreateZipStream();
+
+        var sut = new ExportService(db, NullLogger<ExportService>.Instance);
+
+        await sut.RestoreFromZipAsync(zip, adminUserId);
+
+        var users = await db.Users.AsNoTracking().ToListAsync();
+        var firstUser = users.Should().ContainSingle(u => u.Username == "legacy-first-user").Which;
+        firstUser.Id.Should().Be("legacy-user-1");
+        users.Should().ContainSingle(u => u.Username == LegacyExportArchive.SecondUserUsername);
+
+        var recipe = await db.Recipes.AsNoTracking().SingleAsync(r => r.Id == LegacyExportArchive.RecipeId);
+        recipe.Title.Should().Be(LegacyExportArchive.RecipeTitle);
+        recipe.UserId.Should().Be(firstUser.Id);
     }
 
     /// <summary>
@@ -225,7 +270,6 @@ public class ExportServiceRestoreTests
             {
                 Id = adminUserId,
                 Username = "admin",
-                Email = "admin@target.local",
                 PasswordHash = "hash",
                 IsAdmin = true
             },
@@ -233,7 +277,6 @@ public class ExportServiceRestoreTests
             {
                 Id = existingUserId,
                 Username = "existing",
-                Email = "existing@target.local",
                 PasswordHash = "hash",
                 IsAdmin = false
             });
@@ -263,7 +306,6 @@ public class ExportServiceRestoreTests
                 {
                     Id = "new-user",
                     UserName = "new",
-                    Email = "new@source.local",
                     IsAdmin = false
                 }
             ],
@@ -345,7 +387,6 @@ public class ExportServiceRestoreTests
                 {
                     Id = "restored-user",
                     UserName = "restored",
-                    Email = "restored@source.local",
                     IsAdmin = false
                 }
             ],

@@ -91,7 +91,6 @@ public sealed class ExportServiceSystemBackupTests
         {
             Id = "target-admin",
             Username = "target-admin",
-            Email = "target-admin@example.invalid",
             PasswordHash = "hash",
             IsAdmin = true
         });
@@ -145,7 +144,6 @@ public sealed class ExportServiceSystemBackupTests
         {
             Id = "user-1",
             Username = "admin",
-            Email = "admin@example.invalid",
             PasswordHash = "hash",
             IsAdmin = true
         });
