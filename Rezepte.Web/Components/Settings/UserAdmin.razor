@@ -3,7 +3,7 @@
 @inject Rezepte.Web.ViewModels.UserAdminViewModel Vm
 @inject IStringLocalizer<UiStrings> Localizer
 
-<h6 class="mb-3">Benutzerverwaltung</h6>
+<h6 class="mb-3">@Localizer["UserManagement"]</h6>
 
 @if (Vm.IsLoading)
 {
@@ -13,7 +13,7 @@ else
 {
     @if (!string.IsNullOrEmpty(Vm.Message))
     {
-        <div class="alert @(Vm.IsError ? "alert-danger" : "alert-success")">@Vm.Message</div>
+        <div class="alert @(Vm.IsError ? "alert-danger" : "alert-success") position-sticky top-0" style="z-index: 1020;">@Vm.Message</div>
     }
 
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -22,15 +22,22 @@ else
             <input class="form-control" placeholder="@Localizer["SearchPlaceholder"]" @bind="Vm.Query" />
         </div>
         <div class="card p-2">
-            <div class="d-flex align-items-end gap-2">
-                <input class="form-control" style="width: 12rem" placeholder="@Localizer["Username"]" @bind="Vm.NewUser.Username" />
-                <input class="form-control" style="width: 14rem" placeholder="@Localizer["EmailOptional"]" @bind="Vm.NewUser.Email" />
-                <input class="form-control" style="width: 12rem" placeholder="@Localizer["Password"]" type="password" @bind="Vm.NewUser.Password" />
-                <div class="form-check ms-2">
-                    <input class="form-check-input" type="checkbox" id="nuAdmin" @bind="Vm.NewUser.IsAdmin" />
-                    <label class="form-check-label" for="nuAdmin">Admin</label>
+            <div class="row row-cols-1 row-cols-sm-auto g-2 align-items-end">
+                <div class="col">
+                    <input class="form-control" style="min-width: 10rem" placeholder="@Localizer["Username"]" @bind="Vm.NewUser.Username" />
                 </div>
-                <button class="btn btn-sm btn-success" @onclick="(() => Vm.CreateAsync())" disabled="@Vm.IsBusy">@Localizer["Create"]</button>
+                <div class="col">
+                    <input class="form-control" style="min-width: 10rem" placeholder="@Localizer["Password"]" type="password" @bind="Vm.NewUser.Password" />
+                </div>
+                <div class="col">
+                    <div class="form-check ms-sm-2">
+                        <input class="form-check-input" type="checkbox" id="nuAdmin" @bind="Vm.NewUser.IsAdmin" />
+                        <label class="form-check-label" for="nuAdmin">@Localizer["AdminLabel"]</label>
+                    </div>
+                </div>
+                <div class="col">
+                    <button class="btn btn-sm btn-success w-100" @onclick="(() => Vm.CreateAsync())" disabled="@Vm.IsBusy">@Localizer["Create"]</button>
+                </div>
             </div>
         </div>
     </div>
@@ -39,10 +46,9 @@ else
         <table class="table table-sm align-middle">
             <thead>
                 <tr>
-                    <th>Benutzername</th>
-                    <th>E-Mail</th>
-                    <th>Admin</th>
-                    <th class="text-end">Aktionen</th>
+                    <th>@Localizer["Username"]</th>
+                    <th>@Localizer["AdminLabel"]</th>
+                    <th class="text-end">@Localizer["Actions"]</th>
                 </tr>
             </thead>
             <tbody>
@@ -50,13 +56,12 @@ else
                 {
                     <tr>
                         <td>@u.Username</td>
-                        <td>@u.Email</td>
                         <td>
                             <input type="checkbox" class="form-check-input" @bind="u.IsAdmin" />
                         </td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-primary me-1" @onclick="() => Vm.SaveAsync(u)" disabled="@Vm.IsBusy">Speichern</button>
-                            <button class="btn btn-sm btn-outline-danger" @onclick="() => Vm.DeleteAsync(u)" disabled="@Vm.IsBusy">Löschen</button>
+                            <button class="btn btn-sm btn-primary me-1" @onclick="() => Vm.SaveAsync(u)" disabled="@Vm.IsBusy">@Localizer["Save"]</button>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => Vm.DeleteAsync(u)" disabled="@Vm.IsBusy">@Localizer["Delete"]</button>
                         </td>
                     </tr>
                 }

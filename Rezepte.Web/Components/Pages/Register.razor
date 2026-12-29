@@ -7,7 +7,7 @@
 
 <div class="page-auth my-5">
     <div class="card shadow-soft">
-        <div class="card-header"><h3 class="mb-0">Registrieren</h3></div>
+        <div class="card-header"><h3 class="mb-0">@Localizer["Register"]</h3></div>
         <div class="card-body p-4">
             <!-- Browser-posting form: values are sent through name attributes directly to the API endpoint. -->
             <EditForm Model="model" Action="api/auth/register" Method="post" FormName="register">
@@ -15,15 +15,11 @@
                 <ValidationSummary />
 
                 <div class="mb-3">
-                    <label class="form-label" for="register-username">Benutzername</label>
+                    <label class="form-label" for="register-username">@Localizer["Username"]</label>
                     <InputText id="register-username" class="form-control" @bind-Value="model.Username" @bind-Value:event="oninput" name="Username" autocomplete="username" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label" for="register-email">@Localizer["EmailOptional"]</label>
-                    <InputText id="register-email" class="form-control" @bind-Value="model.Email" @bind-Value:event="oninput" name="Email" autocomplete="email" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="register-password">Passwort</label>
+                    <label class="form-label" for="register-password">@Localizer["Password"]</label>
                     <InputText id="register-password" class="form-control" @bind-Value="model.Password" @bind-Value:event="oninput" type="password" name="Password" autocomplete="new-password" />
                 </div>
                 <div class="mb-3 form-check">
@@ -32,7 +28,7 @@
                     <small class="form-text text-muted d-block">@Localizer["CreateDemoDataHelp"]</small>
                 </div>
                 <div class="d-grid">
-                    <button class="btn btn-accent" type="submit">Registrieren</button>
+                    <button class="btn btn-accent" type="submit">@Localizer["Register"]</button>
                 </div>
             </EditForm>
 
@@ -53,7 +49,6 @@
     private class RegisterModel
     {
         public string Username { get; set; } = string.Empty;
-        public string? Email { get; set; }
         public string Password { get; set; } = string.Empty;
         public bool CreateDemoData { get; set; }
     }

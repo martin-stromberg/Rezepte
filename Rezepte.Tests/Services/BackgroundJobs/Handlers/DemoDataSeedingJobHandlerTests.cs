@@ -41,7 +41,7 @@ public class DemoDataSeedingJobHandlerTests
         const string userId = "user1";
         var userService = new Mock<IUserService>();
         userService.Setup(s => s.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Rezepte.Web.Services.User(userId, "test", string.Empty, string.Empty, false, DateTime.UtcNow));
+            .ReturnsAsync(new Rezepte.Web.Services.User(userId, "test", string.Empty, false, DateTime.UtcNow));
         var demoDataSeeder = new Mock<IDemoDataSeeder>();
 
         var provider = BuildProvider(userService, demoDataSeeder);
@@ -97,7 +97,7 @@ public class DemoDataSeedingJobHandlerTests
         const string userId = "user3";
         var userService = new Mock<IUserService>();
         userService.Setup(s => s.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Rezepte.Web.Services.User(userId, "test", string.Empty, string.Empty, false, DateTime.UtcNow));
+            .ReturnsAsync(new Rezepte.Web.Services.User(userId, "test", string.Empty, false, DateTime.UtcNow));
         var demoDataSeeder = new Mock<IDemoDataSeeder>();
         demoDataSeeder.Setup(s => s.SeedForUserAsync(userId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("Seeding failed."));

@@ -29,7 +29,7 @@ public class AdminUsersController(IUserService users) : ControllerBase
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var list = await _users.GetAllAsync(ct);
-        var result = list.Select(u => new { u.Id, u.Username, u.Email, u.IsAdmin }).ToList();
+        var result = list.Select(u => new { u.Id, u.Username, u.IsAdmin }).ToList();
         return Ok(result);
     }
 
@@ -42,11 +42,6 @@ public class AdminUsersController(IUserService users) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateUserRequest dto, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(dto.Email))
-        {
-            if (!dto.Email.Contains('@') || dto.Email.Length > 256)
-                return BadRequest(new { message = "The email address is invalid." });
-        }
         if (string.IsNullOrWhiteSpace(dto.Password) || dto.Password.Length < 6)
             return BadRequest(new { message = "The password must be at least 6 characters long." });
 
@@ -57,11 +52,11 @@ public class AdminUsersController(IUserService users) : ControllerBase
         // Optionally set admin flag
         if (dto.IsAdmin && !user.IsAdmin)
         {
-            await _users.UpdateUserAsync(user.Id, user.Username, user.Email, true, ct);
+            await _users.UpdateUserAsync(user.Id, user.Username, true, ct);
             user = user with { IsAdmin = true };
         }
 
-        return Ok(new { user.Id, user.Username, user.Email, user.IsAdmin });
+        return Ok(new { user.Id, user.Username, user.IsAdmin });
     }
 
     /// <summary>
@@ -74,7 +69,7 @@ public class AdminUsersController(IUserService users) : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateUserRequest dto, CancellationToken ct)
     {
-        var (ok, error) = await _users.UpdateUserAsync(id, dto.Username, dto.Email, dto.IsAdmin, ct);
+        var (ok, error) = await _users.UpdateUserAsync(id, dto.Username, dto.IsAdmin, ct);
         if (!ok) return BadRequest(new { message = error ?? "Update failed." });
         return NoContent();
     }
@@ -95,22 +90,18 @@ public class AdminUsersController(IUserService users) : ControllerBase
 
     /// <summary>Creation DTO.</summary>
     /// <param name="Username">The username parameter.</param>
-    /// <param name="Email">The email parameter.</param>
     /// <param name="Password">The password parameter.</param>
     /// <param name="IsAdmin">The is admin parameter.</param>
     /// <param>...</param>
     /// <param>...</param>
-    /// <param>...</param>
     /// <returns>The result.</returns>
-    public record CreateUserRequest(string Username, string? Email, string Password, bool IsAdmin);
+    public record CreateUserRequest(string Username, string Password, bool IsAdmin);
 
     /// <summary>Update DTO.</summary>
     /// <param name="Username">The username parameter.</param>
-    /// <param name="Email">The email parameter.</param>
     /// <param name="IsAdmin">The is admin parameter.</param>
     /// <param>...</param>
     /// <param>...</param>
-    /// <param>...</param>
     /// <returns>The result.</returns>
-    public record UpdateUserRequest(string Username, string? Email, bool IsAdmin);
+    public record UpdateUserRequest(string Username, bool IsAdmin);
 }

@@ -430,3 +430,6 @@ data-protection-keys/
 
 # Pre-update backups written at runtime (UpdateBackups:Directory default)
 /Rezepte.Web/update-backups/
+
+# Lock files written at runtime by local tooling (e.g. a build-lock helper)
+/.claude/.locks/

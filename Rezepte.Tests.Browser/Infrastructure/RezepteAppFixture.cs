@@ -27,7 +27,6 @@ public class RezepteAppFixture : IAsyncLifetime
     private const string ApplicationDllFileName = "Rezepte.Web.dll";
     private const string TestJwtSigningKey = "browser-test-signing-key-0123456789";
     private const string RegisterEndpoint = "api/auth/register";
-    private const string TestEmail = "browsertest@example.invalid";
     private const int StartupTimeoutSeconds = 120;
     private const int ReadinessPollIntervalMilliseconds = 250;
     private const int ShutdownGraceMilliseconds = 5000;
@@ -425,8 +424,7 @@ public class RezepteAppFixture : IAsyncLifetime
         using var response = await httpClient.PostAsJsonAsync(RegisterEndpoint, new
         {
             Username = TestUsername,
-            Password = TestPassword,
-            Email = TestEmail
+            Password = TestPassword
         });
         response.EnsureSuccessStatusCode();
     }

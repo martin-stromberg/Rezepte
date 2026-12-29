@@ -1,6 +1,10 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using Microsoft.Extensions.Localization;
+using Rezepte.Web.Resources;
+using Rezepte.Web.Services;
 
 namespace Rezepte.Web.ViewModels;
 
@@ -9,8 +13,11 @@ namespace Rezepte.Web.ViewModels;
 /// </summary>
 public class UserAdminViewModel
 {
+    private const int MinimumPasswordLength = 6;
+
     private readonly ApiClient _api;
     private readonly ILogger<UserAdminViewModel> _logger;
+    private readonly IStringLocalizer<UiStrings> _localizer;
     /// <summary>
     /// Represents the public class.
     /// </summary>
@@ -43,8 +50,7 @@ public class UserAdminViewModel
     /// <returns>The result. Query: The query parameter.</returns>
     public IEnumerable<UserRow> Filtered => string.IsNullOrWhiteSpace(Query)
         ? Users
-        : Users.Where(u => (u.Username?.Contains(Query, StringComparison.OrdinalIgnoreCase) ?? false)
-                        || (u.Email?.Contains(Query, StringComparison.OrdinalIgnoreCase) ?? false));
+        : Users.Where(u => u.Username?.Contains(Query, StringComparison.OrdinalIgnoreCase) ?? false);
 
     /// <summary>
     /// Represents the public class.
@@ -62,10 +68,12 @@ public class UserAdminViewModel
     /// </summary>
     /// <param name="api">The api parameter.</param>
     /// <param name="logger">The logger parameter.</param>
-    public UserAdminViewModel(ApiClient api, ILogger<UserAdminViewModel> logger)
+    /// <param name="localizer">Localizer used for user-facing messages.</param>
+    public UserAdminViewModel(ApiClient api, ILogger<UserAdminViewModel> logger, IStringLocalizer<UiStrings> localizer)
     {
         _api = api ?? throw new ArgumentNullException(nameof(api));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
     }
 
     /// <summary>
@@ -77,15 +85,25 @@ public class UserAdminViewModel
         Reset(); IsLoading = true; Notify();
         try
         {
-            var items = await _api.Http.GetFromJsonAsync<List<UserRow>>("api/admin/users", ct) ?? [];
-            Users = items;
+            var res = await _api.Http.GetAsync("api/admin/users", ct);
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                Fail(_localizer["NotSignedIn"]);
+                return;
+            }
+            if (!res.IsSuccessStatusCode)
+            {
+                Fail(_localizer["UsersLoadFailed"]);
+                return;
+            }
+            Users = await res.Content.ReadFromJsonAsync<List<UserRow>>(cancellationToken: ct) ?? [];
             Ok();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Loading the user list failed.");
-            Fail("Users could not be loaded.");
+            Fail(_localizer["UsersLoadFailed"]);
         }
         finally { IsLoading = false; Notify(); }
     }
@@ -103,22 +121,22 @@ public class UserAdminViewModel
     {
         Reset();
         // Validate inputs (avoid null-forgiving)
-        if (string.IsNullOrWhiteSpace(NewUser.Username)) { Fail("Username is required."); Notify(); return; }
-        if (string.IsNullOrWhiteSpace(NewUser.Password)) { Fail("Password is required."); Notify(); return; }
+        if (string.IsNullOrWhiteSpace(NewUser.Username)) { Fail(_localizer["UsernameRequired"]); Notify(); return; }
+        if (string.IsNullOrWhiteSpace(NewUser.Password)) { Fail(_localizer["PasswordRequired"]); Notify(); return; }
+        if (NewUser.Password.Length < MinimumPasswordLength) { Fail(_localizer["PasswordTooShort", MinimumPasswordLength]); Notify(); return; }
         var username = NewUser.Username.Trim();
-        var emailRaw = NewUser.Email;
-        var email = string.IsNullOrWhiteSpace(emailRaw) ? null : emailRaw.Trim();
         var password = NewUser.Password;
         var isAdmin = NewUser.IsAdmin;
 
         IsBusy = true; Notify();
         try
         {
-            var payload = new { username, email, password, isAdmin };
+            var payload = new { username, password, isAdmin };
             var res = await _api.Http.PostAsJsonAsync("api/admin/users", payload, ct);
+            if (res.StatusCode == HttpStatusCode.Unauthorized) { Fail(_localizer["NotSignedIn"]); return; }
             if (!res.IsSuccessStatusCode)
             {
-                Fail(await ReadErrorAsync(res) ?? "Create failed."); return;
+                Fail(await ReadErrorAsync(res) ?? _localizer["UserCreateFailed"]); return;
             }
             var created = await res.Content.ReadFromJsonAsync<UserRow>(cancellationToken: ct);
             if (created is not null)
@@ -128,16 +146,15 @@ public class UserAdminViewModel
             }
             // Reset form
             NewUser.Username = string.Empty;
-            NewUser.Email = string.Empty;
             NewUser.Password = string.Empty;
             NewUser.IsAdmin = false;
-            Ok("User created.");
+            Ok(_localizer["UserCreated"]);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Creating user {Username} failed.", username);
-            Fail("Create failed.");
+            Fail(_localizer["UserCreateFailed"]);
         }
         finally { IsBusy = false; Notify(); }
     }
@@ -153,14 +170,15 @@ public class UserAdminViewModel
         try
         {
             var res = await _api.Http.PutAsJsonAsync($"api/admin/users/{user.Id}", user, ct);
-            if (!res.IsSuccessStatusCode) { Fail(await ReadErrorAsync(res) ?? "Save failed."); return; }
-            Ok("Saved.");
+            if (res.StatusCode == HttpStatusCode.Unauthorized) { Fail(_localizer["NotSignedIn"]); return; }
+            if (!res.IsSuccessStatusCode) { Fail(await ReadErrorAsync(res) ?? _localizer["UserSaveFailed"]); return; }
+            Ok(_localizer["UserSaved"]);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Saving user {UserId} failed.", user.Id);
-            Fail("Save failed.");
+            Fail(_localizer["UserSaveFailed"]);
         }
         finally { IsBusy = false; Notify(); }
     }
@@ -176,14 +194,15 @@ public class UserAdminViewModel
         try
         {
             var res = await _api.Http.DeleteAsync($"api/admin/users/{user.Id}", ct);
-            if (!res.IsSuccessStatusCode) { Fail("Delete failed."); return; }
-            Users.Remove(user); Ok("Deleted.");
+            if (res.StatusCode == HttpStatusCode.Unauthorized) { Fail(_localizer["NotSignedIn"]); return; }
+            if (!res.IsSuccessStatusCode) { Fail(_localizer["UserDeleteFailed"]); return; }
+            Users.Remove(user); Ok(_localizer["UserDeleted"]);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Deleting user {UserId} failed.", user.Id);
-            Fail("Delete failed.");
+            Fail(_localizer["UserDeleteFailed"]);
         }
         finally { IsBusy = false; Notify(); }
     }
@@ -192,9 +211,9 @@ public class UserAdminViewModel
     {
         try
         {
-            var obj = await res.Content.ReadFromJsonAsync<Dictionary<string, object?>>();
-            if (obj is not null && obj.TryGetValue("message", out var value) && value is string message)
-                return message;
+            var obj = await res.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>();
+            if (obj is not null && obj.TryGetValue("message", out var value) && value.ValueKind == JsonValueKind.String)
+                return UserErrorMessages.TryTranslate(value.GetString(), _localizer)?.Value;
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or HttpRequestException)
         {
@@ -221,11 +240,7 @@ public class UserAdminViewModel
         /// <summary>
         /// Represents the public class.
         /// </summary>
-        [Required] public string Username { get; set; } = string.Empty;
-        /// <summary>
-        /// Represents the public class.
-        /// </summary>
-        public string? Email { get; set; }
+        [Required] public string Username { get; set; } = string.Empty; // l10n-ignore: never displayed, UserAdmin.razor has no EditForm
         /// <summary>
         /// Represents the public class.
         /// </summary>
@@ -240,17 +255,12 @@ public class UserAdminViewModel
         /// <summary>
         /// Represents the public class.
         /// </summary>
-        [Required]
+        [Required] // l10n-ignore: never displayed, UserAdmin.razor has no EditForm
         public string? Username { get; set; }
         /// <summary>
         /// Represents the public class.
         /// </summary>
-        [EmailAddress]
-        public string? Email { get; set; }
-        /// <summary>
-        /// Represents the public class.
-        /// </summary>
-        [Required, MinLength(6)]
+        [Required, MinLength(6)] // l10n-ignore: never displayed, UserAdmin.razor has no EditForm
         public string Password { get; set; } = string.Empty;
         /// <summary>
         /// Represents the public class.

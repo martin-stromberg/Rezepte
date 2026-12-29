@@ -138,4 +138,43 @@ public class ExportServiceExportTests
         pdfEntries.Should().HaveCount(1);
         pdfEntries[0].Length.Should().BeGreaterThan(0);
     }
+
+    /// <summary>
+    /// An admin export of recipes.json does not contain an email field for exported users.
+    /// </summary>
+    [Fact]
+    public async Task ExportAllAsync_ShouldNotContainEmail()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<RezepteDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new RezepteDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Users.Add(new Rezepte.Web.Entities.User
+        {
+            Id = "admin-1",
+            Username = "admin",
+            PasswordHash = "hash",
+            IsAdmin = true
+        });
+        await db.SaveChangesAsync();
+
+        var sut = new ExportService(db, NullLogger<ExportService>.Instance);
+
+        await using var zip = await sut.ExportAllAsync("admin-1", includeImages: false, includePdf: false);
+
+        zip.Seek(0, SeekOrigin.Begin);
+        using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
+        await using var entryStream = archive.GetEntry("recipes.json")!.Open();
+        using var reader = new StreamReader(entryStream);
+        var json = await reader.ReadToEndAsync();
+
+        json.Should().NotContain("email", "the exported recipes.json must not contain any email field");
+        json.Should().Contain("\"userName\": \"admin\"");
+    }
 }

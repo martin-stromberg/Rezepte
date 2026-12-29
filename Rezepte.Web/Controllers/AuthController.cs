@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Localization;
 using Rezepte.Web.Dtos;
+using Rezepte.Web.Resources;
 using Rezepte.Web.Security;
 using Rezepte.Web.Services;
 
@@ -11,17 +13,16 @@ namespace Rezepte.Web.Controllers;
 /// Authentication endpoints such as registration. Accepts form posts for the website and JSON for API.
 /// </summary>
 /// <param name="userService">The user service parameter.</param>
-/// <param>...</param>
-/// <param>...</param>
-/// <param>...</param>
+/// <param name="localizer">Localizer used to translate registration errors shown on the form path.</param>
 /// <returns>The result.</returns>
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController(IUserService userService) : ControllerBase
+public class AuthController(IUserService userService, IStringLocalizer<UiStrings> localizer) : ControllerBase
 {
     private const int MinimumPasswordLength = 6;
 
     private readonly IUserService _userService = userService;
+    private readonly IStringLocalizer<UiStrings> _localizer = localizer;
 
     /// <summary>
     /// Registers a new user from form or JSON payloads. On form post, redirects to /login; otherwise returns JSON response.
@@ -41,7 +42,6 @@ public class AuthController(IUserService userService) : ControllerBase
     {
         string? username = null;
         string? password = null;
-        string? email = null;
         var createDemoData = false;
 
         if (Request.HasFormContentType)
@@ -54,7 +54,6 @@ public class AuthController(IUserService userService) : ControllerBase
             var form = await Request.ReadFormAsync(ct);
             username = form["Username"].FirstOrDefault();
             password = form["Password"].FirstOrDefault();
-            email = form["Email"].FirstOrDefault();
             _ = bool.TryParse(form["createDemoData"].FirstOrDefault(), out createDemoData);
         }
         else if (!Request.HasJsonContentType())
@@ -68,7 +67,6 @@ public class AuthController(IUserService userService) : ControllerBase
             {
                 username = dto.Username;
                 password = dto.Password;
-                email = dto.Email;
                 createDemoData = dto.CreateDemoData;
             }
         }
@@ -77,19 +75,18 @@ public class AuthController(IUserService userService) : ControllerBase
         {
             if (Request.HasFormContentType)
             {
-                return RedirectToRegisterError("Username and password are required.");
+                return RedirectToRegisterError(_localizer["UsernameAndPasswordRequired"]);
             }
             return BadRequest(new { message = "Username and password are required." });
         }
 
         if (password.Length < MinimumPasswordLength)
         {
-            var passwordError = $"The password must be at least {MinimumPasswordLength} characters long.";
             if (Request.HasFormContentType)
             {
-                return RedirectToRegisterError(passwordError);
+                return RedirectToRegisterError(_localizer["PasswordTooShort", MinimumPasswordLength]);
             }
-            return BadRequest(new { message = passwordError });
+            return BadRequest(new { message = $"The password must be at least {MinimumPasswordLength} characters long." });
         }
 
         var (ok, error, user) = await _userService.RegisterAsync(username, password, createDemoData, ct);
@@ -97,7 +94,7 @@ public class AuthController(IUserService userService) : ControllerBase
         {
             if (Request.HasFormContentType)
             {
-                return RedirectToRegisterError(error ?? "Registration failed.");
+                return RedirectToRegisterError(TranslateRegistrationError(error));
             }
             return BadRequest(new { message = error ?? "Registration failed." });
         }
@@ -108,16 +105,18 @@ public class AuthController(IUserService userService) : ControllerBase
             return LocalRedirect(Request.PathBase + "/login");
         }
 
-        return Ok(new AuthResponse(user.Id, user.Username, user.Email));
+        return Ok(new AuthResponse(user.Id, user.Username));
     }
 
     /// <summary>Form DTO used by the website registration page.</summary>
-    /// <param name="Email">The email parameter.</param>
     /// <param name="Username">The username parameter.</param>
     /// <param name="Password">The password parameter.</param>
     /// <param name="CreateDemoData">The create demo data parameter.</param>
     /// <returns>The result.</returns>
-    public record RegisterRequestForm(string? Email, string Username, string Password, bool CreateDemoData = false);
+    public record RegisterRequestForm(string Username, string Password, bool CreateDemoData = false);
+
+    private LocalizedString TranslateRegistrationError(string? error)
+        => UserErrorMessages.TryTranslate(error, _localizer) ?? _localizer["RegistrationFailed"];
 
     private LocalRedirectResult RedirectToRegisterError(string message)
     {

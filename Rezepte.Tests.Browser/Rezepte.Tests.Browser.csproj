@@ -42,6 +42,7 @@
     <Compile Include="..\Rezepte.Tests\TestHelpers\FlakyConventionTests.cs" Link="TestHelpers\FlakyConventionTests.cs" />
     <Compile Include="..\Rezepte.Tests\TestHelpers\CustomDestinationsProfileMatcher.cs" Link="TestHelpers\CustomDestinationsProfileMatcher.cs" />
     <Compile Include="..\Rezepte.Tests\TestHelpers\CustomDestinationsAttribution.cs" Link="TestHelpers\CustomDestinationsAttribution.cs" />
+    <Compile Include="..\Rezepte.Tests\TestHelpers\LegacyExportArchive.cs" Link="TestHelpers\LegacyExportArchive.cs" />
   </ItemGroup>
 
   <Target Name="PublishRezepteWebForBrowserTests" AfterTargets="ResolveProjectReferences" Inputs="..\Rezepte.Web\bin\$(Configuration)\$(TargetFramework)\Rezepte.Web.dll" Outputs="..\Rezepte.Web\bin\$(Configuration)\$(TargetFramework)\publish\Rezepte.Web.dll">

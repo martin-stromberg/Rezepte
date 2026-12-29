@@ -18,8 +18,8 @@ public class UserAdminViewModelTests
 {
     private const string UsersJson = """
         [
-          { "id": "1", "username": "alice", "email": "alice@example.com", "isAdmin": true },
-          { "id": "2", "username": "bob", "email": null, "isAdmin": false }
+          { "id": "1", "username": "alice", "isAdmin": true },
+          { "id": "2", "username": "bob", "isAdmin": false }
         ]
         """;
 
@@ -27,7 +27,7 @@ public class UserAdminViewModelTests
         Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
     {
         var factory = new ApiClientTestFactory(responseFactory);
-        return (new UserAdminViewModel(factory.Create(), NullLogger<UserAdminViewModel>.Instance), factory);
+        return (new UserAdminViewModel(factory.Create(), NullLogger<UserAdminViewModel>.Instance, LocalizerTestFactory.Create()), factory);
     }
 
     /// <summary>
@@ -36,7 +36,7 @@ public class UserAdminViewModelTests
     [Fact]
     public void Constructor_ShouldRejectMissingApiClient()
     {
-        Assert.Throws<ArgumentNullException>(() => new UserAdminViewModel(null!, NullLogger<UserAdminViewModel>.Instance));
+        Assert.Throws<ArgumentNullException>(() => new UserAdminViewModel(null!, NullLogger<UserAdminViewModel>.Instance, LocalizerTestFactory.Create()));
     }
 
     /// <summary>
@@ -80,7 +80,24 @@ public class UserAdminViewModelTests
         await sut.LoadAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Users could not be loaded.");
+        sut.Message.Should().Be("Die Benutzer konnten nicht geladen werden.");
+        sut.IsLoading.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Load async should report the same not-signed-in message as the profile page's
+    /// <c>LoadAsync</c> when the server already invalidated the session, instead of the generic
+    /// load-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task LoadAsync_ShouldReportUnauthorized()
+    {
+        var (sut, _) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+
+        await sut.LoadAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Nicht angemeldet.");
         sut.IsLoading.Should().BeFalse();
     }
 
@@ -100,10 +117,10 @@ public class UserAdminViewModelTests
     }
 
     /// <summary>
-    /// Filtered should match username and email case insensitively.
+    /// Filtered should match username case insensitively.
     /// </summary>
     [Fact]
-    public async Task Filtered_ShouldMatchUsernameAndEmailCaseInsensitively()
+    public async Task Filtered_ShouldMatchUsernameCaseInsensitively()
     {
         var (sut, _) = CreateSut(_ => ApiClientTestFactory.Json(HttpStatusCode.OK, UsersJson));
         await sut.LoadAsync();
@@ -113,7 +130,7 @@ public class UserAdminViewModelTests
         sut.Query = "BO";
         sut.Filtered.Select(u => u.Username).Should().Equal("bob");
 
-        sut.Query = "ALICE@EXAMPLE";
+        sut.Query = "ALICE";
         sut.Filtered.Select(u => u.Username).Should().Equal("alice");
 
         sut.Query = "nobody";
@@ -131,12 +148,12 @@ public class UserAdminViewModelTests
         sut.NewUser.Username = "  ";
         sut.NewUser.Password = "secret";
         await sut.CreateAsync();
-        sut.Message.Should().Be("Username is required.");
+        sut.Message.Should().Be("Bitte einen Benutzernamen eingeben.");
 
         sut.NewUser.Username = "carol";
         sut.NewUser.Password = "   ";
         await sut.CreateAsync();
-        sut.Message.Should().Be("Password is required.");
+        sut.Message.Should().Be("Bitte ein Passwort eingeben.");
 
         sut.IsError.Should().BeTrue();
         factory.Requests.Should().BeEmpty();
@@ -149,22 +166,20 @@ public class UserAdminViewModelTests
     public async Task CreateAsync_ShouldAddCreatedUserSortedAndResetForm()
     {
         var (sut, factory) = CreateSut(request => request.Method == HttpMethod.Post
-            ? ApiClientTestFactory.Json(HttpStatusCode.Created, "{\"id\":\"3\",\"username\":\"Aaron\",\"email\":null,\"isAdmin\":false}")
+            ? ApiClientTestFactory.Json(HttpStatusCode.Created, "{\"id\":\"3\",\"username\":\"Aaron\",\"isAdmin\":false}")
             : ApiClientTestFactory.Json(HttpStatusCode.OK, UsersJson));
         await sut.LoadAsync();
 
         sut.NewUser.Username = "  Aaron  ";
-        sut.NewUser.Email = "  aaron@example.com ";
         sut.NewUser.Password = "secret";
         sut.NewUser.IsAdmin = true;
 
         await sut.CreateAsync();
 
         sut.IsError.Should().BeFalse();
-        sut.Message.Should().Be("User created.");
+        sut.Message.Should().Be("Benutzer angelegt.");
         sut.Users.Select(u => u.Username).Should().Equal("Aaron", "alice", "bob");
         sut.NewUser.Username.Should().BeEmpty();
-        sut.NewUser.Email.Should().BeEmpty();
         sut.NewUser.Password.Should().BeEmpty();
         sut.NewUser.IsAdmin.Should().BeFalse();
         factory.Requests.Last().Method.Should().Be(HttpMethod.Post);
@@ -183,9 +198,60 @@ public class UserAdminViewModelTests
         await sut.CreateAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Create failed.");
+        sut.Message.Should().Be("Der Benutzer konnte nicht angelegt werden.");
         sut.Users.Should().BeEmpty();
         sut.NewUser.Username.Should().Be("carol");
+    }
+
+    /// <summary>
+    /// Create async should report the specific localized text for a known server message (username
+    /// already taken) instead of the generic create-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task CreateAsync_ShouldReportUsernameTaken_ForKnownServerMessage()
+    {
+        var (sut, _) = CreateSut(_ => ApiClientTestFactory.Error(HttpStatusCode.Conflict, "The username is already taken."));
+        sut.NewUser.Username = "carol";
+        sut.NewUser.Password = "secret";
+
+        await sut.CreateAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Der Benutzername ist bereits vergeben.");
+    }
+
+    /// <summary>
+    /// Create async should report the same not-signed-in message as <c>LoadAsync</c> when the
+    /// server already invalidated the session, instead of the generic create-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task CreateAsync_ShouldReportUnauthorized()
+    {
+        var (sut, _) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        sut.NewUser.Username = "carol";
+        sut.NewUser.Password = "secret";
+
+        await sut.CreateAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Nicht angemeldet.");
+    }
+
+    /// <summary>
+    /// Create async should reject a too-short password before making any request.
+    /// </summary>
+    [Fact]
+    public async Task CreateAsync_ShouldRejectTooShortPassword_WithoutRequest()
+    {
+        var (sut, factory) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.OK));
+
+        sut.NewUser.Username = "carol";
+        sut.NewUser.Password = "abc";
+        await sut.CreateAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Das Passwort muss mindestens 6 Zeichen lang sein.");
+        factory.Requests.Should().BeEmpty();
     }
 
     /// <summary>
@@ -201,7 +267,7 @@ public class UserAdminViewModelTests
         await sut.CreateAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Create failed.");
+        sut.Message.Should().Be("Der Benutzer konnte nicht angelegt werden.");
         sut.IsBusy.Should().BeFalse();
     }
 
@@ -217,7 +283,7 @@ public class UserAdminViewModelTests
         await sut.SaveAsync(user);
 
         sut.IsError.Should().BeFalse();
-        sut.Message.Should().Be("Saved.");
+        sut.Message.Should().Be("Benutzer gespeichert.");
         factory.Requests[0].Method.Should().Be(HttpMethod.Put);
         factory.Requests[0].RequestUri!.AbsolutePath.Should().Be("/api/admin/users/1");
     }
@@ -234,7 +300,39 @@ public class UserAdminViewModelTests
         await sut.SaveAsync(user);
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Save failed.");
+        sut.Message.Should().Be("Der Benutzer konnte nicht gespeichert werden.");
+    }
+
+    /// <summary>
+    /// Save async should report the specific localized text for a known server message (username
+    /// already taken) instead of the generic save-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task SaveAsync_ShouldReportUsernameTaken_ForKnownServerMessage()
+    {
+        var (sut, _) = CreateSut(_ => ApiClientTestFactory.Error(HttpStatusCode.Conflict, "The username is already taken."));
+        var user = new UserAdminViewModel.UserRow { Id = "1", Username = "alice" };
+
+        await sut.SaveAsync(user);
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Der Benutzername ist bereits vergeben.");
+    }
+
+    /// <summary>
+    /// Save async should report the same not-signed-in message as <c>LoadAsync</c> when the
+    /// server already invalidated the session, instead of the generic save-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task SaveAsync_ShouldReportUnauthorized()
+    {
+        var (sut, _) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var user = new UserAdminViewModel.UserRow { Id = "1", Username = "alice" };
+
+        await sut.SaveAsync(user);
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Nicht angemeldet.");
     }
 
     /// <summary>
@@ -252,7 +350,7 @@ public class UserAdminViewModelTests
         await sut.DeleteAsync(user);
 
         sut.IsError.Should().BeFalse();
-        sut.Message.Should().Be("Deleted.");
+        sut.Message.Should().Be("Benutzer gelöscht.");
         sut.Users.Select(u => u.Id).Should().Equal("1");
         factory.Requests.Last().RequestUri!.AbsolutePath.Should().Be("/api/admin/users/2");
     }
@@ -271,7 +369,23 @@ public class UserAdminViewModelTests
         await sut.DeleteAsync(sut.Users.Single(u => u.Id == "1"));
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Delete failed.");
+        sut.Message.Should().Be("Der Benutzer konnte nicht gelöscht werden.");
         sut.Users.Should().HaveCount(2);
+    }
+
+    /// <summary>
+    /// Delete async should report the same not-signed-in message as <c>LoadAsync</c> when the
+    /// server already invalidated the session, instead of the generic delete-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task DeleteAsync_ShouldReportUnauthorized()
+    {
+        var (sut, _) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var user = new UserAdminViewModel.UserRow { Id = "1", Username = "alice" };
+
+        await sut.DeleteAsync(user);
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Nicht angemeldet.");
     }
 }
