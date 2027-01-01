@@ -1,3 +1,7 @@
+## 2027-01-01 — Compliance-Review-Vorlage um entschiedene Randbedingungen ergänzt (Issue #301)
+
+- `.github/workflows/review-compliance.yml`: Jährlich erzeugte Review-Issues enthalten nun die geklärten Vorgaben zum privaten, nicht kommerziellen Projektcharakter, zu weiterhin als korrekt angenommenen Betreiberinformationen, zu GitHub Pages als einziger öffentlicher Webseite, zu fehlenden App-Store-Einträgen, zur direkten Umsetzung eindeutiger technisch-redaktioneller Korrekturen, zu Folge-Issues für komplexe Korrekturen sowie zur nur einfachen Einschätzung der KI-Nutzungsklausel.
+
 ## 2026-12-28 — E-Mail-Adresse vollständig entfernt, Lokalisierung repariert, Übersetzungs-Githook erweitert (Issue #295)
 
 - E-Mail-Adresse vollständig aus Benutzerkonten entfernt: Entity `User`, DTOs (`RegisterRequest`, `AuthResponse`, `UserProfileDto`, `UpdateProfileRequest`, verschachtelte Typen in `AdminUsersController`/`AuthController`), ViewModels (`UserProfileViewModel`, `UserAdminViewModel`), Export-/Wiederherstellungsformat (`ExportUserDto`) und UI (`Register.razor`, `UserProfile.razor`, `UserAdmin.razor`). Neue EF-Migration `RemoveUserEmail` entfernt `Users.Email` und `IX_Users_Email` beim ersten Start nach dem Update (Tabellenneubau unter SQLite, übrige Spalten und der eindeutige Index auf `Username` bleiben erhalten); gespeicherte Adressen gehen dabei unwiderruflich verloren, siehe `Docs/RELEASE_NOTES.md`.
