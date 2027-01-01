@@ -49,13 +49,23 @@ jobs:
             Prüfe:
 
             - Copyright-Hinweise im Quellcode
-            - Copyright-Angaben auf Webseiten
+            - Copyright-Angaben auf der öffentlichen GitHub-Pages-Projektseite und in der Anwendung
             - Copyright-Angaben in About-Dialogen
-            - Impressum
-            - Datenschutzerklärung
+            - Impressum — verhältnismäßig für ein privates, nicht kommerzielles Projekt bewerten
+            - Datenschutzerklärung — ebenfalls verhältnismäßig für ein privates, nicht kommerzielles Projekt bewerten
             - Drittanbieter-Lizenzen
             - Open-Source-Verpflichtungen
             - Unternehmens- und Kontaktinformationen
-            - App-Store-Metadaten (falls vorhanden)
+            - App-Store-Metadaten — aktuell keine App-Store-Einträge; nur dokumentieren, falls sich daran etwas geändert hat
 
             Erstelle konkrete Änderungsvorschläge und liste erkannte Risiken oder Handlungsbedarfe auf.
+
+            ## Entschiedene Randbedingungen
+
+            - **Betreiberinformationen:** Die vorliegenden Angaben gelten als weiterhin korrekt.
+            - **Projektcharakter:** Es handelt sich um ein privates, nicht kommerzielles Projekt. Vollständigkeit ist entsprechend verhältnismäßig und pragmatisch zu bewerten. Fehlende Angaben, die für die Bewertung nötig sind, müssen im Rahmen der Aufgabe erfragt werden. Mittlerweile unnötige Informationen sollen entfernt werden.
+            - **Öffentliche Webseiten:** Es gibt nur die GitHub-Pages-Projektseite (`https://martin-stromberg.github.io/Rezepte/`).
+            - **App Stores:** Es gibt keine App-Store-Einträge.
+            - **Direkte Umsetzung:** Eindeutige technisch-redaktionelle Korrekturen sollen direkt in einem Pull Request gegen `staging` umgesetzt werden.
+            - **Komplexe Korrekturen:** Komplexe Korrekturen sollen mit einem Folge-Issue eingefordert beziehungsweise erfasst werden.
+            - **KI-Nutzungsklausel:** Keine qualifizierte rechtliche Prüfung ist erforderlich; eine einfache Einschätzung genügt. Das Projekt ist privat, und Angaben sollen nach bestem Wissen und Gewissen erstellt werden, ohne daraus ein bürokratisches Monster zu machen.
