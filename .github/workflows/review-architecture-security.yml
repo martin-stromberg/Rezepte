@@ -49,13 +49,18 @@ jobs:
             Prüfe insbesondere:
 
             - Neue Sicherheitsrisiken in verwendeten Frameworks und Bibliotheken
-            - Bekannte Schwachstellen (CVEs) in NuGet-Abhängigkeiten
+            - Bekannte Schwachstellen (CVEs) in NuGet-Abhängigkeiten — nur soweit nicht bereits durch die wöchentliche NuGet-Paketprüfung abgedeckt; Schwerpunkt auf transitivem Risiko, Scan-Lücken und Pinning-Strategie
             - Neue Empfehlungen für ASP.NET Core, Blazor, .NET und verwandte Technologien
             - Änderungen bei Authentifizierung und Autorisierung
             - Neue oder inzwischen bevorzugte Design Patterns
             - Veraltete, abgekündigte oder problematische APIs
             - Verbesserungsmöglichkeiten hinsichtlich Wartbarkeit, Erweiterbarkeit und Testbarkeit
             - Aktuelle Empfehlungen zu Logging, Telemetrie und Monitoring
-            - Relevante Erkenntnisse aus der Community, Microsoft-Dokumentation und Sicherheitsmeldungen
+            - Relevante Erkenntnisse aus offiziellen Quellen: Microsoft-Dokumentation, offizielle Dokumentationen der verwendeten Frameworks und Bibliotheken sowie Hersteller-Sicherheitsmeldungen
 
-            Erstelle eine priorisierte Liste konkreter Handlungsempfehlungen.
+            Erstelle eine priorisierte Liste konkreter Handlungsempfehlungen als Kommentar an diesem Issue; je Empfehlung: Befund, Begründung/Risiko, Priorität (hoch/mittel/niedrig), grober Aufwand und Quellen-/Nachweisbezug. Gleiche die Empfehlungen mit dem letzten abgeschlossenen Review dieses Typs ab: welche damaligen Empfehlungen wurden umgesetzt, welche stehen noch aus, welche sind hinfällig?
+
+            ## Entschiedene Randbedingungen
+
+            - **Quellenbeschränkung:** Die Recherche beschränkt sich auf offizielle Dokumentationen — Microsoft-Dokumentation, offizielle Dokumentationen der verwendeten Frameworks und Bibliotheken, CVE-/GHSA-Datenbanken und Hersteller-Sicherheitsmeldungen. Community-Quellen und Blogs werden nicht ausgewertet.
+            - **Umsetzung:** Einfache, zweifelsfreie Empfehlungen werden direkt umgesetzt und landen in einem Pull Request gegen `staging`; komplexe oder klärungsbedürftige Empfehlungen werden als Folge-Issues erfasst.
