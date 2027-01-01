@@ -1,7 +1,7 @@
 using Bunit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Rezepte.Tests.ViewModels;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Components.Shared;
 using System.Net;
 using System.Net.Http.Json;

@@ -122,8 +122,7 @@ public abstract class BrowserPageObjectBase : IAsyncDisposable
         using var response = await httpClient.PostAsJsonAsync("api/auth/register", new
         {
             Username = username,
-            Password = password,
-            Email = (string?)null
+            Password = password
         });
         response.EnsureSuccessStatusCode();
     }

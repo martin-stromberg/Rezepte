@@ -24,9 +24,9 @@ public class RezepteAppFixture : IAsyncLifetime
     public const string TestPassword = "BrowserTest!123";
 
     private const string PublishDirectoryEnvironmentVariable = "REZEPTE_PUBLISH_DIR";
+    private const string ApplicationDllFileName = "Rezepte.Web.dll";
     private const string TestJwtSigningKey = "browser-test-signing-key-0123456789";
     private const string RegisterEndpoint = "api/auth/register";
-    private const string TestEmail = "browsertest@example.invalid";
     private const int StartupTimeoutSeconds = 120;
     private const int ReadinessPollIntervalMilliseconds = 250;
     private const int ShutdownGraceMilliseconds = 5000;
@@ -79,17 +79,17 @@ public class RezepteAppFixture : IAsyncLifetime
     /// <returns>A task that represents the asynchronous initialization operation.</returns>
     public virtual async ValueTask InitializeAsync()
     {
-        var applicationDllPath = ResolveApplicationDllPath();
-        if (applicationDllPath is null)
-        {
-            ApplicationAvailable = false;
-            return;
-        }
-
-        _applicationDllPath = applicationDllPath;
-        var databasePath = CreateTemporaryDatabase();
         try
         {
+            var applicationDllPath = ResolveApplicationDllPath();
+            if (applicationDllPath is null)
+            {
+                ApplicationAvailable = false;
+                return;
+            }
+
+            _applicationDllPath = applicationDllPath;
+            var databasePath = CreateTemporaryDatabase();
             await StartApplicationProcessWithRetryAsync(applicationDllPath, databasePath, "startup");
             if (SeedSharedTestUser)
             {
@@ -424,8 +424,7 @@ public class RezepteAppFixture : IAsyncLifetime
         using var response = await httpClient.PostAsJsonAsync(RegisterEndpoint, new
         {
             Username = TestUsername,
-            Password = TestPassword,
-            Email = TestEmail
+            Password = TestPassword
         });
         response.EnsureSuccessStatusCode();
     }
@@ -449,7 +448,7 @@ public class RezepteAppFixture : IAsyncLifetime
         var overrideDirectory = Environment.GetEnvironmentVariable(PublishDirectoryEnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(overrideDirectory))
         {
-            var overriddenDllPath = Path.Combine(overrideDirectory, "Rezepte.Web.dll");
+            var overriddenDllPath = Path.Combine(overrideDirectory, ApplicationDllFileName);
             if (!File.Exists(overriddenDllPath))
             {
                 // The environment variable is a deliberate override, so a missing DLL here is a
@@ -460,7 +459,7 @@ public class RezepteAppFixture : IAsyncLifetime
                     $"but the resolved path '{overriddenDllPath}' does not exist.");
             }
 
-            return overriddenDllPath;
+            return Path.Combine(PrepareApplicationDirectory(overrideDirectory), ApplicationDllFileName);
         }
 
         // A plain `dotnet build` output does not serve static assets correctly through
@@ -476,15 +475,27 @@ public class RezepteAppFixture : IAsyncLifetime
         var configuration = testAssemblyDirectory.Parent?.Name ?? "Release";
 
         var repositoryRoot = RepositoryPaths.FindRepositoryRoot();
-        var dllPath = Path.Combine(repositoryRoot.FullName, "Rezepte.Web", "bin", configuration, tfm, "publish", "Rezepte.Web.dll");
+        var dllPath = Path.Combine(repositoryRoot.FullName, "Rezepte.Web", "bin", configuration, tfm, "publish", ApplicationDllFileName);
 
         if (File.Exists(dllPath))
         {
-            return dllPath;
+            return Path.Combine(PrepareApplicationDirectory(Path.GetDirectoryName(dllPath)!), ApplicationDllFileName);
         }
 
         ApplicationUnavailableSkipReason =
             $"Rezepte.Web is not published at '{dllPath}'. Run 'dotnet publish Rezepte.Web -c {configuration}' before running the browser tests.";
         return null;
     }
+
+    /// <summary>
+    /// Prepares the directory the application process is actually started from, given the
+    /// resolved publish directory, and returns it. The default implementation has no side effect
+    /// and simply returns <paramref name="publishDirectory"/> unchanged. Fixtures that must not
+    /// share the publish directory's <c>plugins</c> state with other fixtures or with a previous
+    /// run of themselves override this to copy the publish directory into their own, isolated
+    /// directory and return that instead.
+    /// </summary>
+    /// <param name="publishDirectory">The resolved publish directory.</param>
+    /// <returns>The directory to start the application process from.</returns>
+    protected virtual string PrepareApplicationDirectory(string publishDirectory) => publishDirectory;
 }

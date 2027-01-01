@@ -3,10 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using Xunit;
 
 namespace Rezepte.Tests.Controllers;
@@ -16,7 +15,7 @@ namespace Rezepte.Tests.Controllers;
 /// (Security F-04): cookie-authenticated mutations are rejected, and the remaining cookie-reachable
 /// mutations (login, logout, form registration) require a valid antiforgery token.
 /// </summary>
-public sealed partial class CookieApiCsrfProtectionTests
+public sealed class CookieApiCsrfProtectionTests
 {
     private const string Username = "csrfuser";
     private const string Password = "csrf-password-123";
@@ -50,7 +49,7 @@ public sealed partial class CookieApiCsrfProtectionTests
             (HttpMethod.Delete, "/api/exports/any-id", null),
             (HttpMethod.Post, "/api/import/test-delete", new { url = "https://example.invalid/recipe" }),
             (HttpMethod.Post, "/api/recipes", new { title = "Forged" }),
-            (HttpMethod.Put, "/api/users/me", new { email = "forged@example.invalid" }),
+            (HttpMethod.Put, "/api/users/me", new { username = "forged" }),
         };
 
         foreach (var (method, path, body) in requests)
@@ -135,7 +134,7 @@ public sealed partial class CookieApiCsrfProtectionTests
         using var client = factory.CreateAnonymousClient();
         await RegisterWithJsonAsync(client);
         await LoginWithCookieAsync(client);
-        var antiforgeryToken = await GetAntiforgeryTokenAsync(client, "/");
+        var antiforgeryToken = await AntiforgeryTokenHelper.GetAntiforgeryTokenAsync(client, "/", "/ must render a form");
 
         using var response = await client.PostAsync("/api/session/logout?returnUrl=/login", new FormUrlEncodedContent(
         [
@@ -189,7 +188,7 @@ public sealed partial class CookieApiCsrfProtectionTests
     {
         await using var factory = CreateFactory();
         using var client = factory.CreateAnonymousClient();
-        var antiforgeryToken = await GetAntiforgeryTokenAsync(client, "/register");
+        var antiforgeryToken = await AntiforgeryTokenHelper.GetAntiforgeryTokenAsync(client, "/register", "/register must render a form");
 
         using var response = await client.PostAsync("/api/auth/register", CreateRegisterForm(antiforgeryToken));
 
@@ -229,7 +228,7 @@ public sealed partial class CookieApiCsrfProtectionTests
         antiforgeryCookie.Should().ContainEquivalentOf("path=/");
         antiforgeryCookie.Should().NotContainEquivalentOf("; secure");
 
-        var antiforgeryToken = ExtractAntiforgeryToken(await loginPage.Content.ReadAsStringAsync(), "/login");
+        var antiforgeryToken = AntiforgeryTokenHelper.ExtractToken(await loginPage.Content.ReadAsStringAsync(), "/login");
         using var loginResponse = await client.PostAsync("/api/session/login?returnUrl=/", CreateLoginForm(antiforgeryToken));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var authCookie = FindSetCookie(loginResponse, AuthCookieName + "=");
@@ -254,7 +253,7 @@ public sealed partial class CookieApiCsrfProtectionTests
         antiforgeryCookie.Should().ContainEquivalentOf("path=/");
         antiforgeryCookie.Should().ContainEquivalentOf("; secure");
 
-        var antiforgeryToken = ExtractAntiforgeryToken(await loginPage.Content.ReadAsStringAsync(), "/login");
+        var antiforgeryToken = AntiforgeryTokenHelper.ExtractToken(await loginPage.Content.ReadAsStringAsync(), "/login");
         using var loginResponse = await client.PostAsync("/api/session/login?returnUrl=/", CreateLoginForm(antiforgeryToken));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
         var authCookie = FindSetCookie(loginResponse, AuthCookieName + "=");
@@ -298,7 +297,7 @@ public sealed partial class CookieApiCsrfProtectionTests
         registerAntiforgeryCookie.Should().ContainEquivalentOf("; secure");
         var registerHtml = await registerPage.Content.ReadAsStringAsync();
         registerHtml.Should().Contain($"<base href=\"{pathBase}/\"");
-        var registerToken = ExtractAntiforgeryToken(registerHtml, $"{pathBase}/register");
+        var registerToken = AntiforgeryTokenHelper.ExtractToken(registerHtml, $"{pathBase}/register");
 
         using (var registerResponse = await client.PostAsync($"{pathBase}/api/auth/register", CreateRegisterForm(registerToken)))
         {
@@ -312,7 +311,7 @@ public sealed partial class CookieApiCsrfProtectionTests
             loginWithoutToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
-        var loginToken = await GetAntiforgeryTokenAsync(client, $"{pathBase}/login");
+        var loginToken = await AntiforgeryTokenHelper.GetAntiforgeryTokenAsync(client, $"{pathBase}/login", $"{pathBase}/login must render a form");
         using (var loginResponse = await client.PostAsync($"{pathBase}/api/session/login?returnUrl=/", CreateLoginForm(loginToken)))
         {
             loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -328,7 +327,7 @@ public sealed partial class CookieApiCsrfProtectionTests
             logoutWithoutToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
-        var logoutToken = await GetAntiforgeryTokenAsync(client, $"{pathBase}/");
+        var logoutToken = await AntiforgeryTokenHelper.GetAntiforgeryTokenAsync(client, $"{pathBase}/", $"{pathBase}/ must render a form");
         using (var logoutResponse = await client.PostAsync($"{pathBase}/api/session/logout?returnUrl=/login", new FormUrlEncodedContent(
         [
             new KeyValuePair<string, string>("__RequestVerificationToken", logoutToken)
@@ -371,7 +370,7 @@ public sealed partial class CookieApiCsrfProtectionTests
 
     private static async Task LoginWithCookieAsync(HttpClient client)
     {
-        var antiforgeryToken = await GetAntiforgeryTokenAsync(client, "/login");
+        var antiforgeryToken = await AntiforgeryTokenHelper.GetAntiforgeryTokenAsync(client, "/login", "/login must render a form");
         using var response = await client.PostAsync("/api/session/login?returnUrl=/", CreateLoginForm(antiforgeryToken));
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
         response.Headers.Location!.OriginalString.Should().NotContain("error");
@@ -384,21 +383,6 @@ public sealed partial class CookieApiCsrfProtectionTests
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return document.RootElement.GetProperty("token").GetString()
             ?? throw new InvalidOperationException("The token response did not contain a token.");
-    }
-
-    private static async Task<string> GetAntiforgeryTokenAsync(HttpClient client, string path)
-    {
-        using var response = await client.GetAsync(path);
-        response.StatusCode.Should().Be(HttpStatusCode.OK, $"{path} must render a form");
-        var html = await response.Content.ReadAsStringAsync();
-        return ExtractAntiforgeryToken(html, path);
-    }
-
-    private static string ExtractAntiforgeryToken(string html, string path)
-    {
-        var match = AntiforgeryTokenRegex().Match(html);
-        match.Success.Should().BeTrue($"{path} must render an antiforgery token");
-        return WebUtility.HtmlDecode(match.Groups["token"].Value);
     }
 
     private static FormUrlEncodedContent CreateLoginForm(string? antiforgeryToken)
@@ -431,7 +415,4 @@ public sealed partial class CookieApiCsrfProtectionTests
 
         return new FormUrlEncodedContent(fields);
     }
-
-    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*?value=\"(?<token>[^\"]+)\"")]
-    private static partial Regex AntiforgeryTokenRegex();
 }

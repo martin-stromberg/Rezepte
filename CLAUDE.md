@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+@AGENTS.md
+
 ## Code Language
 
 Program code must be written in English. This includes identifiers, comments, log messages, validation messages, and exception messages.

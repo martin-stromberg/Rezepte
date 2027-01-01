@@ -15,12 +15,12 @@ partial class RezepteDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213163300_AddUserSecurityVersion";
+    public override string LastMigrationId => "20261228174039_RemoveUserEmail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("Rezepte.Web.Entities.AiRequestLog", b =>
             {
@@ -683,11 +683,6 @@ partial class RezepteDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("TEXT");
 
-                b.Property<string>("Email")
-                    .IsRequired()
-                    .HasMaxLength(256)
-                    .HasColumnType("TEXT");
-
                 b.Property<bool>("IsAdmin")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER")
@@ -706,8 +701,6 @@ partial class RezepteDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
-
-                b.HasIndex("Email");
 
                 b.HasIndex("Username")
                     .IsUnique();

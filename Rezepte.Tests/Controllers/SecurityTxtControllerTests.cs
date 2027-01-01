@@ -5,6 +5,7 @@ using Moq;
 using Rezepte.Web.Controllers;
 using Rezepte.Web.Dtos;
 using Rezepte.Web.Services;
+using Rezepte.Web.Services.SecurityTxt;
 using Xunit;
 
 namespace Rezepte.Tests.Controllers;

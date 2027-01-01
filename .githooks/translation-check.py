@@ -19,21 +19,26 @@ import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 LOCALIZER_VAR = r"(?:this\.)?(?:[A-Za-z_][A-Za-z0-9_]*[lL]ocalizer|[Ll]ocalizer)"
 KEY_PATTERNS = [
     re.compile(rf'{LOCALIZER_VAR}\??\s*\[\s*"(?P<key>[^"]+)"'),
     re.compile(rf"{LOCALIZER_VAR}\??\s*\[\s*'(?P<key>[^']+)'"),
     re.compile(r'GetRequiredService<IStringLocalizer<[^>]+>>\(\)\s*\[\s*"(?P<key>[^"]+)"'),
     re.compile(r"GetRequiredService<IStringLocalizer<[^>]+>>\(\)\s*\[\s*'(?P<key>[^']+)'"),
+    re.compile(r'nameof\s*\(\s*UiStrings\.(?P<key>[A-Za-z_][A-Za-z0-9_]*)\s*\)'),
 ]
+
+CHECKED_SOURCE_PREFIX = 'Rezepte.Web/'
 
 RESX_CULTURE_RE = re.compile(r'^(.*?)(?:\.([a-zA-Z]{2}(?:-[a-zA-Z]{2})?))?\.resx$')
 EXCLUDED_DIRS = {'.git', 'bin', 'obj', 'TestResults', 'node_modules', '.vs', 'packages'}
 
 
 def run(*args):
-    res = subprocess.run(args, capture_output=True, text=True)
-    return res
+    return subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace')
 
 
 def repo_root():
@@ -44,17 +49,50 @@ def repo_root():
     return Path(res.stdout.strip())
 
 
-def staged_files():
-    res = run('git', 'diff', '--cached', '--name-only', '--diff-filter=ACM')
+def staged_name_status_entries(diff_filter):
+    """Rename-aware staged entries for the given --diff-filter. Returns list of
+    (status, path, old_path_or_None)."""
+    res = run('git', 'diff', '--cached', '--name-status', '-M', f'--diff-filter={diff_filter}', '-z')
     if res.returncode != 0:
         return []
-    return [p for p in res.stdout.splitlines() if p]
+    parts = res.stdout.split('\0')
+    entries = []
+    i = 0
+    while i < len(parts):
+        token = parts[i]
+        if not token:
+            i += 1
+            continue
+        status = token[0]
+        if status == 'R':
+            entries.append((status, parts[i + 2], parts[i + 1]))
+            i += 3
+        else:
+            entries.append((status, parts[i + 1], None))
+            i += 2
+    return entries
+
+
+def staged_files():
+    """Rename-aware list of staged file paths (current path), restricted to added/changed/renamed."""
+    return [path for _, path, _ in staged_name_status_entries('ACMR')]
+
+
+def staged_resx_touched():
+    """True if a .resx file was added, changed, deleted or renamed (old or new name) in the index."""
+    for _, path, old_path in staged_name_status_entries('ACDMR'):
+        if path.endswith('.resx') or (old_path and old_path.endswith('.resx')):
+            return True
+    return False
 
 
 def all_source_files(root):
     files = []
+    checked_root = root / CHECKED_SOURCE_PREFIX
+    if not checked_root.is_dir():
+        return files
     for ext in ('*.cs', '*.razor', '*.cshtml'):
-        for p in root.rglob(ext):
+        for p in checked_root.rglob(ext):
             if any(part in EXCLUDED_DIRS for part in p.parts):
                 continue
             files.append(str(p.relative_to(root).as_posix()))
@@ -128,7 +166,8 @@ def main():
         return 1
 
     resx = resx_files(root)
-    if not resx:
+    resx_staged = (not args.all) and staged_resx_touched()
+    if not resx and not resx_staged:
         print('No .resx files found; nothing to check.')
         return 0
 
@@ -147,10 +186,16 @@ def main():
     if args.all:
         files = all_source_files(root)
         scan_mode = 'all'
+    elif resx_staged:
+        # A staged .resx change (including deletion/rename) could silently orphan a still-used
+        # key if only the staged source files were checked, so widen the scan to every source
+        # file under Rezepte.Web/.
+        files = all_source_files(root)
+        scan_mode = 'staged (widened by staged .resx change)'
     else:
         files = staged_files()
         scan_mode = 'staged'
-    source_files = [f for f in files if f.endswith(('.cs', '.razor', '.cshtml'))]
+    source_files = [f for f in files if f.endswith(('.cs', '.razor', '.cshtml')) and f.startswith(CHECKED_SOURCE_PREFIX)]
     used_keys = set()
     missing = []
     for rel in source_files:

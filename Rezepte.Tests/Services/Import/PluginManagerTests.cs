@@ -66,27 +66,20 @@ public sealed class PluginManagerTests
     {
         using var workspace = PluginWorkspace.CreateWithoutPluginRoot();
         var pluginFolder = Directory.CreateDirectory(Path.Combine(
-            AppContext.BaseDirectory,
+            workspace.ApplicationDirectory,
             "plugins",
             $"Rezepte.Tests.PluginFixture.{Guid.NewGuid():N}")).FullName;
 
-        try
-        {
-            workspace.CopyFixturePlugin(pluginFolder);
-            await using var scope = CreateServices(workspace.ContentRoot, out var sut).CreateAsyncScope();
+        workspace.CopyFixturePlugin(pluginFolder);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, applicationDirectory: workspace.ApplicationDirectory).CreateAsyncScope();
 
-            await sut.InitializeAsync();
+        await sut.InitializeAsync();
 
-            var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
-            var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
-            plugin.Should().NotBeNull();
-            plugin!.Status.Should().Be(PluginStatus.Loaded);
-            plugin.Error.Should().BeNull();
-        }
-        finally
-        {
-            TempDirectoryCleanup.DeleteBestEffort(pluginFolder);
-        }
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var plugin = await db.PluginSettings.FindAsync("external-test-plugin");
+        plugin.Should().NotBeNull();
+        plugin!.Status.Should().Be(PluginStatus.Loaded);
+        plugin.Error.Should().BeNull();
     }
 
     /// <summary>
@@ -951,30 +944,23 @@ public sealed class PluginManagerTests
     {
         using var workspace = PluginWorkspace.CreateWithoutPluginRoot();
         var hiddenDirectory = Directory.CreateDirectory(Path.Combine(
-            AppContext.BaseDirectory,
+            workspace.ApplicationDirectory,
             "plugins",
             $".hidden-{Guid.NewGuid():N}")).FullName;
 
-        try
-        {
-            workspace.CopyFixturePlugin(hiddenDirectory);
-            await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce).CreateAsyncScope();
+        workspace.CopyFixturePlugin(hiddenDirectory);
+        await using var scope = CreateServices(workspace.ContentRoot, out var sut, PluginIntegrityMode.Enforce, workspace.ApplicationDirectory).CreateAsyncScope();
 
-            await sut.InitializeAsync();
+        await sut.InitializeAsync();
 
-            var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
-            var entries = await db.PluginSettings
-                .AsNoTracking()
-                .Select(p => p.PluginId)
-                .ToListAsync();
-            entries.Should().NotContain(id => id.Contains(Path.GetFileName(hiddenDirectory), StringComparison.Ordinal)
-                || id.Contains("external-test-plugin", StringComparison.Ordinal),
-                "dot-prefixed directories are excluded in every plugin root, managed or not");
-        }
-        finally
-        {
-            TempDirectoryCleanup.DeleteBestEffort(hiddenDirectory);
-        }
+        var db = scope.ServiceProvider.GetRequiredService<RezepteDbContext>();
+        var entries = await db.PluginSettings
+            .AsNoTracking()
+            .Select(p => p.PluginId)
+            .ToListAsync();
+        entries.Should().NotContain(id => id.Contains(Path.GetFileName(hiddenDirectory), StringComparison.Ordinal)
+            || id.Contains("external-test-plugin", StringComparison.Ordinal),
+            "dot-prefixed directories are excluded in every plugin root, managed or not");
     }
 
     /// <summary>
@@ -1103,7 +1089,7 @@ public sealed class PluginManagerTests
         return (System.Runtime.Loader.AssemblyLoadContext)Activator.CreateInstance(contextType, pluginPath, false, isResolvedPathAllowed)!;
     }
 
-    private static ServiceProvider CreateServices(string contentRoot, out PluginManager manager, string integrityMode = PluginIntegrityMode.Disabled)
+    private static ServiceProvider CreateServices(string contentRoot, out PluginManager manager, string integrityMode = PluginIntegrityMode.Disabled, string? applicationDirectory = null)
     {
         var databaseName = Guid.NewGuid().ToString();
         var services = new ServiceCollection();
@@ -1119,7 +1105,8 @@ public sealed class PluginManagerTests
             environment,
             new PluginDirectoryRegistry(environment, NullLogger<PluginDirectoryRegistry>.Instance),
             IntegrityTestHelpers.CreateVerifier(contentRoot, integrityMode),
-            NullLogger<PluginManager>.Instance);
+            NullLogger<PluginManager>.Instance,
+            applicationDirectory);
         return provider;
     }
 
@@ -1158,8 +1145,20 @@ public sealed class PluginManagerTests
             PluginRoot = Directory.CreateDirectory(Path.Combine(contentRoot, "plugins")).FullName;
         }
 
+        private string? _applicationDirectory;
+
         public string ContentRoot { get; }
         public string PluginRoot { get; }
+
+        /// <summary>
+        /// Gets a fresh, unique application base directory below the system temp directory,
+        /// distinct from <see cref="ContentRoot"/>. Created lazily on first access and removed
+        /// again by <see cref="Dispose"/>, so tests that need their own application directory
+        /// (as opposed to the managed content root) do not each repeat the same temp-directory
+        /// setup and teardown.
+        /// </summary>
+        public string ApplicationDirectory =>
+            _applicationDirectory ??= Path.Combine(Path.GetTempPath(), "rezepte-plugin-app-dir-tests", Guid.NewGuid().ToString("N"));
         public static IReadOnlyList<string> ExternalOnlinePluginProjects { get; } =
         [
             "Rezepte.Import.Plugins.Chefkoch",
@@ -1206,6 +1205,10 @@ public sealed class PluginManagerTests
         public void Dispose()
         {
             TempDirectoryCleanup.DeleteBestEffort(ContentRoot);
+            if (_applicationDirectory is not null)
+            {
+                TempDirectoryCleanup.DeleteBestEffort(_applicationDirectory);
+            }
         }
 
         public void CopyOutputAssembly(string fileName, string targetDirectory)

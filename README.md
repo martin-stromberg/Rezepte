@@ -84,6 +84,7 @@ Bei einem framework-abhängigen Publish (`--self-contained false`) müssen auf d
 - [GitHub Page — Pflege und Deployment](Docs/github-pages.md)
 - [Projektübersicht und Funktionsumfang](Docs/features.md)
 - [Projektstruktur](Docs/project-structure.md)
+- [Projektstruktur und Ablagekonventionen (verbindlich)](AGENTS.md)
 - [Konfiguration](Docs/configuration.md)
 - [Sicherheit und Datenschutz](Docs/security.md)
 - [Tests und Qualitätssicherung](Docs/testing.md)

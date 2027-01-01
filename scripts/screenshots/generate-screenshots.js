@@ -1,5 +1,5 @@
 const { spawn } = require('child_process');
-const { chromium } = require('playwright');
+const { launchChromium } = require('./chromium-launcher');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -109,7 +109,7 @@ function waitFor(predicate, timeoutMs = 120000, intervalMs = 500) {
       }
     }, 120000, 250);
 
-    const browser = await chromium.launch({ headless: true });
+    const browser = await launchChromium();
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
 
@@ -122,7 +122,6 @@ function waitFor(predicate, timeoutMs = 120000, intervalMs = 500) {
     const password = 'DemoTest!123';
 
     await page.fill('#register-username', username);
-    await page.fill('#register-email', `${username}@example.invalid`);
     await page.fill('#register-password', password);
     await page.check('#register-create-demo-data');
 
@@ -194,15 +193,27 @@ function waitFor(predicate, timeoutMs = 120000, intervalMs = 500) {
 
     // 8. First recipe detail
     await page.goto(`${baseUrl}/recipes/search?q=&page=1&pageSize=100`, { waitUntil: 'load' });
+    await page.waitForFunction(() => {
+      return document.querySelectorAll('.list-group .list-group-item').length >= 1 &&
+             document.querySelectorAll('.spinner-border').length === 0;
+    });
     const firstRecipe = page.locator('.list-group .list-group-item').first();
-    if (await firstRecipe.count() > 0) {
-      const href = await firstRecipe.getAttribute('href');
-      if (href) {
-        await page.goto(`${baseUrl}${href}`, { waitUntil: 'load' });
-        await page.waitForTimeout(1000);
-        await page.screenshot({ path: path.join(outputDir, 'recipe-detail.png'), fullPage: false });
-      }
+    if (await firstRecipe.count() === 0) {
+      throw new Error('No recipe found on the search page; cannot capture recipe-detail.png.');
     }
+
+    // The anchor's href attribute is relative (e.g. "recipes/{id}"), resolved against the
+    // app's <base href> by the browser. Reading the DOM property instead of the attribute
+    // gets that already-resolved absolute URL, instead of naively concatenating baseUrl with
+    // a relative path that is missing its leading slash.
+    const absoluteHref = await firstRecipe.evaluate(el => el.href);
+    if (!absoluteHref) {
+      throw new Error('First recipe has no resolvable detail link; cannot capture recipe-detail.png.');
+    }
+
+    await page.goto(absoluteHref, { waitUntil: 'load' });
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: path.join(outputDir, 'recipe-detail.png'), fullPage: false });
 
     await context.close();
     await browser.close();

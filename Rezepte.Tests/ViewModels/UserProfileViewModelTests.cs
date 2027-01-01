@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.ViewModels;
 using Xunit;
 
@@ -15,13 +16,13 @@ namespace Rezepte.Tests.ViewModels;
 /// </summary>
 public class UserProfileViewModelTests
 {
-    private const string ProfileJson = "{\"id\":\"user-1\",\"username\":\"alice\",\"email\":\"alice@example.com\"}";
+    private const string ProfileJson = "{\"id\":\"user-1\",\"username\":\"alice\"}";
 
     private static (UserProfileViewModel Sut, ApiClientTestFactory Factory, List<string> Notifications) CreateSut(
         Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
     {
         var factory = new ApiClientTestFactory(responseFactory);
-        var sut = new UserProfileViewModel(factory.Create(), NullLogger<UserProfileViewModel>.Instance);
+        var sut = new UserProfileViewModel(factory.Create(), NullLogger<UserProfileViewModel>.Instance, LocalizerTestFactory.Create());
         var notifications = new List<string>();
         sut.OnChange += () => notifications.Add(sut.Message ?? string.Empty);
         return (sut, factory, notifications);
@@ -44,7 +45,6 @@ public class UserProfileViewModelTests
         sut.Profile.Should().BeSameAs(profileInstance);
         sut.Profile.Id.Should().Be("user-1");
         sut.Profile.Username.Should().Be("alice");
-        sut.Profile.Email.Should().Be("alice@example.com");
         notifications.Should().NotBeEmpty();
     }
 
@@ -59,7 +59,7 @@ public class UserProfileViewModelTests
         await sut.LoadAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Not signed in.");
+        sut.Message.Should().Be("Nicht angemeldet.");
         sut.IsLoading.Should().BeFalse();
     }
 
@@ -74,7 +74,7 @@ public class UserProfileViewModelTests
         await sut.LoadAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Profile could not be loaded.");
+        sut.Message.Should().Be("Das Profil konnte nicht geladen werden.");
     }
 
     /// <summary>
@@ -88,7 +88,7 @@ public class UserProfileViewModelTests
         await sut.LoadAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Profile could not be loaded.");
+        sut.Message.Should().Be("Das Profil konnte nicht geladen werden.");
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public class UserProfileViewModelTests
         await sut.LoadAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("User not found.");
+        sut.Message.Should().Be("Benutzer nicht gefunden.");
     }
 
     /// <summary>
@@ -116,7 +116,7 @@ public class UserProfileViewModelTests
         await sut.LoadAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Profile could not be loaded.");
+        sut.Message.Should().Be("Das Profil konnte nicht geladen werden.");
         sut.IsLoading.Should().BeFalse();
     }
 
@@ -128,20 +128,50 @@ public class UserProfileViewModelTests
     {
         var (sut, factory, _) = CreateSut(_ => ApiClientTestFactory.Json(
             HttpStatusCode.OK,
-            "{\"id\":\"user-1\",\"username\":\"bob\",\"email\":null}"));
+            "{\"id\":\"user-1\",\"username\":\"bob\"}"));
         sut.Profile.Username = "  bob  ";
-        sut.Profile.Email = "   ";
 
         await sut.SaveProfileAsync();
 
         sut.IsBusy.Should().BeFalse();
         sut.IsError.Should().BeFalse();
-        sut.Message.Should().Be("Profile saved.");
+        sut.Message.Should().Be("Profil gespeichert.");
         sut.Profile.Username.Should().Be("bob");
-        sut.Profile.Email.Should().BeEmpty();
         factory.Requests.Should().ContainSingle();
         factory.Requests[0].Method.Should().Be(HttpMethod.Put);
         factory.Requests[0].RequestUri!.AbsolutePath.Should().Be("/api/users/me");
+    }
+
+    /// <summary>
+    /// Save profile async should report the same not-signed-in message as <c>LoadAsync</c> when
+    /// the auth cookie is still valid client-side but the server already invalidated the session
+    /// (e.g. right after a password change), instead of the generic save-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task SaveProfileAsync_ShouldReportUnauthorized()
+    {
+        var (sut, _, _) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+
+        await sut.SaveProfileAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Nicht angemeldet.");
+    }
+
+    /// <summary>
+    /// Save profile async should attribute its message to the profile card, so the Razor component
+    /// renders it there rather than in the password card.
+    /// </summary>
+    [Fact]
+    public async Task SaveProfileAsync_ShouldSetMessageTargetToProfile()
+    {
+        var (sut, _, _) = CreateSut(_ => ApiClientTestFactory.Json(
+            HttpStatusCode.OK,
+            "{\"id\":\"user-1\",\"username\":\"bob\"}"));
+
+        await sut.SaveProfileAsync();
+
+        sut.ActiveMessageTarget.Should().Be(UserProfileViewModel.MessageTarget.Profile);
     }
 
     /// <summary>
@@ -155,7 +185,39 @@ public class UserProfileViewModelTests
         await sut.SaveProfileAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Profile could not be saved.");
+        sut.Message.Should().Be("Das Profil konnte nicht gespeichert werden.");
+    }
+
+    /// <summary>
+    /// Save profile async should report the specific localized text for a known server message
+    /// (username already taken) instead of the generic save-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task SaveProfileAsync_ShouldReportUsernameTaken_ForKnownServerMessage()
+    {
+        var (sut, _, _) = CreateSut(_ => ApiClientTestFactory.Error(HttpStatusCode.Conflict, "The username is already taken."));
+
+        await sut.SaveProfileAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Der Benutzername ist bereits vergeben.");
+    }
+
+    /// <summary>
+    /// Save profile async should report the specific localized text for a known username-validator
+    /// message (invalid characters) instead of the generic save-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task SaveProfileAsync_ShouldReportUsernameCharactersInvalid_ForKnownServerMessage()
+    {
+        var (sut, _, _) = CreateSut(_ => ApiClientTestFactory.Error(
+            HttpStatusCode.BadRequest,
+            "The username may only contain letters, numbers, underscores, and hyphens."));
+
+        await sut.SaveProfileAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Der Benutzername darf nur die Buchstaben A–Z (keine Umlaute, kein ß), Zahlen, Unterstriche und Bindestriche enthalten.");
     }
 
     /// <summary>
@@ -169,7 +231,7 @@ public class UserProfileViewModelTests
         await sut.SaveProfileAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Profile could not be saved.");
+        sut.Message.Should().Be("Das Profil konnte nicht gespeichert werden.");
         sut.IsBusy.Should().BeFalse();
     }
 
@@ -187,7 +249,7 @@ public class UserProfileViewModelTests
         await sut.ChangePasswordAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("The new passwords do not match.");
+        sut.Message.Should().Be("Die neuen Passwörter stimmen nicht überein.");
         factory.Requests.Should().BeEmpty();
     }
 
@@ -206,7 +268,7 @@ public class UserProfileViewModelTests
         await sut.ChangePasswordAsync();
 
         sut.IsError.Should().BeFalse();
-        sut.Message.Should().Be("Password changed.");
+        sut.Message.Should().Be("Passwort geändert.");
         sut.Password.Should().BeSameAs(passwordInstance);
         sut.Password.CurrentPassword.Should().BeEmpty();
         sut.Password.NewPassword.Should().BeEmpty();
@@ -228,8 +290,26 @@ public class UserProfileViewModelTests
         await sut.ChangePasswordAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Password could not be changed.");
+        sut.Message.Should().Be("Das Passwort konnte nicht geändert werden.");
         sut.Password.CurrentPassword.Should().Be("old-secret");
+    }
+
+    /// <summary>
+    /// Change password async should report the specific localized text for a known server message
+    /// (current password incorrect) instead of the generic password-change-failed fallback.
+    /// </summary>
+    [Fact]
+    public async Task ChangePasswordAsync_ShouldReportCurrentPasswordIncorrect_ForKnownServerMessage()
+    {
+        var (sut, _, _) = CreateSut(_ => ApiClientTestFactory.Error(HttpStatusCode.BadRequest, "The current password is incorrect."));
+        sut.Password.CurrentPassword = "old-secret";
+        sut.Password.NewPassword = "new-secret";
+        sut.Password.ConfirmPassword = "new-secret";
+
+        await sut.ChangePasswordAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Das aktuelle Passwort ist nicht korrekt.");
     }
 
     /// <summary>
@@ -243,7 +323,44 @@ public class UserProfileViewModelTests
         await sut.ChangePasswordAsync();
 
         sut.IsError.Should().BeTrue();
-        sut.Message.Should().Be("Password could not be changed.");
+        sut.Message.Should().Be("Das Passwort konnte nicht geändert werden.");
         sut.IsBusy.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Change password async should report the same not-signed-in message as <c>LoadAsync</c> when
+    /// the server already invalidated the session, instead of the generic change-failed fallback.
+    /// This covers the window between "Passwort geändert." and the auth cookie's own expiry, in
+    /// which a second change attempt would otherwise fail without explanation.
+    /// </summary>
+    [Fact]
+    public async Task ChangePasswordAsync_ShouldReportUnauthorized()
+    {
+        var (sut, _, _) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        sut.Password.CurrentPassword = "old-secret";
+        sut.Password.NewPassword = "new-secret";
+        sut.Password.ConfirmPassword = "new-secret";
+
+        await sut.ChangePasswordAsync();
+
+        sut.IsError.Should().BeTrue();
+        sut.Message.Should().Be("Nicht angemeldet.");
+    }
+
+    /// <summary>
+    /// Change password async should attribute its message to the password card, so the Razor
+    /// component renders it there rather than in the profile card.
+    /// </summary>
+    [Fact]
+    public async Task ChangePasswordAsync_ShouldSetMessageTargetToPassword()
+    {
+        var (sut, _, _) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        sut.Password.CurrentPassword = "old-secret";
+        sut.Password.NewPassword = "new-secret";
+        sut.Password.ConfirmPassword = "new-secret";
+
+        await sut.ChangePasswordAsync();
+
+        sut.ActiveMessageTarget.Should().Be(UserProfileViewModel.MessageTarget.Password);
     }
 }

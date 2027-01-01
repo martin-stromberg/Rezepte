@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
 using Xunit;

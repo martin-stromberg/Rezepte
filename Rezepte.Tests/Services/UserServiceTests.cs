@@ -103,22 +103,21 @@ public class UserServiceTests
     }
 
     /// <summary>
-    /// Update profile async should update username and email when valid.
+    /// Update profile async should update username when valid.
     /// </summary>
     [Fact]
-    public async Task UpdateProfileAsync_ShouldUpdateUsernameAndEmail_WhenValid()
+    public async Task UpdateProfileAsync_ShouldUpdateUsername_WhenValid()
     {
         using var db = CreateDb();
         var sut = CreateSut(db);
         var (_, _, user) = await sut.RegisterAsync("edgar", "pw", false, CancellationToken.None);
         user.Should().NotBeNull();
 
-        var (ok, error, updated) = await sut.UpdateProfileAsync(user!.Id, "edward", "ed@example.com", CancellationToken.None);
+        var (ok, error, updated) = await sut.UpdateProfileAsync(user!.Id, "edward", CancellationToken.None);
 
         ok.Should().BeTrue();
         error.Should().BeNull();
         updated!.Username.Should().Be("edward");
-        updated.Email.Should().Be("ed@example.com");
     }
 
     /// <summary>
@@ -147,7 +146,7 @@ public class UserServiceTests
         var sut = CreateSut(db);
         var (_, _, user) = await sut.RegisterAsync("profileUser", "pw", false, CancellationToken.None);
 
-        var (ok, error, updated) = await sut.UpdateProfileAsync(user!.Id, "support_team", null, CancellationToken.None);
+        var (ok, error, updated) = await sut.UpdateProfileAsync(user!.Id, "support_team", CancellationToken.None);
 
         ok.Should().BeFalse();
         error.Should().Be(UsernameValidator.GenericBlockedMessage);
@@ -164,7 +163,7 @@ public class UserServiceTests
         var sut = CreateSut(db);
         var (_, _, user) = await sut.RegisterAsync("adminUser", "pw", false, CancellationToken.None);
 
-        var (ok, error) = await sut.UpdateUserAsync(user!.Id, "example.com", null, false, CancellationToken.None);
+        var (ok, error) = await sut.UpdateUserAsync(user!.Id, "example.com", false, CancellationToken.None);
 
         ok.Should().BeFalse();
         error.Should().Be(UsernameValidator.IpOrDomainMessage);
@@ -282,7 +281,7 @@ public class UserServiceTests
         var sut = CreateSut(db);
         var (_, _, user) = await sut.RegisterAsync("gary", "pw", false, CancellationToken.None);
 
-        var (ok, error) = await sut.UpdateUserAsync(user!.Id, user.Username, user.Email, true, CancellationToken.None);
+        var (ok, error) = await sut.UpdateUserAsync(user!.Id, user.Username, true, CancellationToken.None);
 
         ok.Should().BeTrue();
         error.Should().BeNull();
@@ -301,7 +300,7 @@ public class UserServiceTests
         var sut = CreateSut(db, sessions.Object);
         var (_, _, user) = await sut.RegisterAsync("ivy", "pw", true, CancellationToken.None);
 
-        await sut.UpdateUserAsync(user!.Id, user.Username, user.Email, false, CancellationToken.None);
+        await sut.UpdateUserAsync(user!.Id, user.Username, false, CancellationToken.None);
 
         var reloaded = await sut.GetByIdAsync(user.Id, CancellationToken.None);
         reloaded!.SecurityVersion.Should().Be(user.SecurityVersion + 1);
@@ -319,7 +318,7 @@ public class UserServiceTests
         var sut = CreateSut(db, sessions.Object);
         var (_, _, user) = await sut.RegisterAsync("jack", "pw", false, CancellationToken.None);
 
-        await sut.UpdateUserAsync(user!.Id, "jack2", "jack@example.com", user.IsAdmin, CancellationToken.None);
+        await sut.UpdateUserAsync(user!.Id, "jack2", user.IsAdmin, CancellationToken.None);
 
         var reloaded = await sut.GetByIdAsync(user.Id, CancellationToken.None);
         reloaded!.SecurityVersion.Should().Be(user.SecurityVersion);

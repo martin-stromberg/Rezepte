@@ -17,10 +17,6 @@ public class User
     /// <summary>
     /// Represents the public class.
     /// </summary>
-    public string Email { get; set; } = string.Empty;
-    /// <summary>
-    /// Represents the public class.
-    /// </summary>
     public string PasswordHash { get; set; } = string.Empty;
     /// <summary>
     /// Represents the public class.

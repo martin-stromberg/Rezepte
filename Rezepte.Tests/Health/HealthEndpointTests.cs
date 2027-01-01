@@ -3,7 +3,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry.Trace;
-using Rezepte.Tests.TestSupport;
+using Rezepte.Tests.TestHelpers;
 using Rezepte.Web.Data;
 using Rezepte.Web.Entities;
 using Rezepte.Web.Services.Import.Plugins;
@@ -50,7 +50,7 @@ public sealed class HealthEndpointTests : IAsyncLifetime
     [Fact]
     public async Task Endpoint_ShouldNotRedirectToLoginWhenUsersExist()
     {
-        await WithDbAsync(db => db.Users.Add(new User { Username = "admin", Email = "admin@example.test", PasswordHash = "x", IsAdmin = true }));
+        await WithDbAsync(db => db.Users.Add(new User { Username = "admin", PasswordHash = "x", IsAdmin = true }));
         var client = _factory.CreateAnonymousClient();
 
         var root = await client.GetAsync("/", TestContext.Current.CancellationToken);

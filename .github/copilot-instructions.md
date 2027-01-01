@@ -127,13 +127,7 @@ Diese Richtlinien definieren konsistente, wartbare und sichere Standards für di
 
 ## 4. Projekttyp-spezifische Richtlinien
 ### 4.1 Blazor Server
-- Verzeichnisstruktur:
-  - /Pages: Razor Components (Routen via @page)
-  - /Shared: Layouts & wiederverwendbare Components
-  - /Services: Application-/UI-nahe Services (keine EF direkt)
-  - /Data: EF DbContext & Migrations
-  - /ViewModels: UI State / Präsentationsmodelle
-  - /wwwroot: statische Assets
+- Verzeichnisstruktur: verbindlich ist der Abschnitt „Projektstruktur und Ablagekonventionen“ in [AGENTS.md](../AGENTS.md).
 - Razor Components schlank: UI Binding + minimale Orchestrierung. Business in Services / Domain.
 - Code-Behind (.razor.cs) nur bei umfangreicher (> ~150 Zeilen) oder wiederverwendbarer Logik.
 - Validierung: DataAnnotations + EditForm + ValidationSummary / ValidationMessage.
@@ -142,7 +136,7 @@ Diese Richtlinien definieren konsistente, wartbare und sichere Standards für di
 - SignalR nur für tatsächliche Echtzeitbedarfe (Kursevents / KPI-Liveupdate).
 
 ### 4.2 Web API (integriert im Blazor Projekt oder separat)
-- Ordner: /Controllers, /Services, /Data, /Dtos (statt ServiceModels), /Mappings, /Infrastructure.
+- Verzeichnisstruktur: siehe [AGENTS.md](../AGENTS.md).
 - Controller: Dünn (Parameter → DTO Validierung → Service → Ergebnis mapping). Kein Geschäftslogik-Duplikat.
 - Konsistentes Fehlerformat: ProblemDetails.
 - Global Exception Handling Middleware.
@@ -150,7 +144,6 @@ Diese Richtlinien definieren konsistente, wartbare und sichere Standards für di
 - Versionierung vorbereiten (z.B. URL oder Header) – optional initial.
 
 ### 4.3 .NET MAUI
-- Ordner: /Views, /ViewModels, /Services, /Data, /Resources.
 - MVVM Pattern strikt (INotifyPropertyChanged). Keine direkte Logik in Code-Behind außer UI-spezifische Event-Wiring.
 - Gemeinsame Logik via Shared/Domain Assemblies wiederverwenden.
 
@@ -166,7 +159,7 @@ Diese Richtlinien definieren konsistente, wartbare und sichere Standards für di
 - GDPR: Lösch-/Anonymisierungspfad für Benutzerdaten (Owner-Löschung → Transfer oder Delete per Businessregel).
 
 ## 7. Internationalisierung (i18n)
-- Ressourcen: `Resources/<Bereich>/<Name>.<culture>.resx`.
+- Ressourcen: `Rezepte.Web/Resources/UiStrings.resx`; weitere Ressourcendateien liegen im selben Ordner (siehe R16 in [AGENTS.md](../AGENTS.md)).
 - Fallback-Kette implementieren (siehe GR-012 im Anforderungskatalog).
 - Keine Format-Strings ohne Kultur (nutze string.Format(CultureInfo.CurrentUICulture,...)).
 

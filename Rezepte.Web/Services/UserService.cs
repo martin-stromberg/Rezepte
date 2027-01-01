@@ -1,6 +1,6 @@
 using Google.Apis.Services;
 using Microsoft.EntityFrameworkCore;
-using Rezepte.Web.Contracts;
+using Rezepte.Web.Dtos;
 using Rezepte.Web.Data;
 using Rezepte.Web.Security;
 using Rezepte.Web.Services.BackgroundJobs;
@@ -14,12 +14,11 @@ namespace Rezepte.Web.Services;
 /// <returns>The result.</returns>
 /// <param name="Id">User identifier.</param>
 /// <param name="Username">Username (unique).</param>
-/// <param name="Email">E-mail address (optional).</param>
 /// <param name="PasswordHash">Hashed password.</param>
 /// <param name="IsAdmin">True if user has admin privileges.</param>
 /// <param name="RegistrationTime">Timestamp of user registration.</param>
 /// <param name="SecurityVersion">Version of the security relevant user state; sessions with another version are invalid.</param>
-public record User(string Id, string Username, string Email, string PasswordHash, bool IsAdmin, DateTime RegistrationTime, int SecurityVersion = 0);
+public record User(string Id, string Username, string PasswordHash, bool IsAdmin, DateTime RegistrationTime, int SecurityVersion = 0);
 
 /// <summary>
 /// User management service contract.
@@ -69,14 +68,13 @@ public interface IUserService
     Task<User?> GetByIdAsync(string id, CancellationToken ct);
 
     /// <summary>
-    /// Updates the profile (username/email) of a user.
+    /// Updates the profile (username) of a user.
     /// </summary>
     /// <param name="id">User identifier.</param>
     /// <param name="username">New username.</param>
-    /// <param name="email">New e-mail address (optional).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Tuple with success flag, optional error and updated user projection.</returns>
-    Task<(bool ok, string? error, User? user)> UpdateProfileAsync(string id, string? username, string? email, CancellationToken ct);
+    Task<(bool ok, string? error, User? user)> UpdateProfileAsync(string id, string? username, CancellationToken ct);
 
     /// <summary>
     /// Changes the password of a user after verifying the current password.
@@ -102,11 +100,10 @@ public interface IUserService
     /// </summary>
     /// <param name="id">User identifier.</param>
     /// <param name="username">New username.</param>
-    /// <param name="email">New e-mail (optional).</param>
     /// <param name="isAdmin">Admin flag.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Tuple with success flag and optional error.</returns>
-    Task<(bool ok, string? error)> UpdateUserAsync(string id, string username, string? email, bool isAdmin, CancellationToken ct);
+    Task<(bool ok, string? error)> UpdateUserAsync(string id, string username, bool isAdmin, CancellationToken ct);
 
     /// <summary>
     /// Deletes a user by id.
@@ -126,6 +123,21 @@ public interface IUserService
 /// <returns>The result.</returns>
 public class UserService(RezepteDbContext db, IUsernameValidator usernameValidator, IBackgroundJobQueue backgroundJobQueue, IUserSessionValidator sessions) : BaseService, IUserService
 {
+    /// <summary>
+    /// Error message returned when the requested username is already taken by another user.
+    /// </summary>
+    public const string UsernameTakenMessage = "The username is already taken.";
+
+    /// <summary>
+    /// Error message returned when the supplied current password does not match the stored hash.
+    /// </summary>
+    public const string CurrentPasswordIncorrectMessage = "The current password is incorrect.";
+
+    /// <summary>
+    /// Error message returned when the requested new password is shorter than the minimum length.
+    /// </summary>
+    public const string NewPasswordTooShortMessage = "The new password must be at least 6 characters long.";
+
     private readonly IUserSessionValidator _sessions = sessions;
     private readonly RezepteDbContext _db = db;
     private readonly IUsernameValidator _usernameValidator = usernameValidator;
@@ -141,7 +153,7 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
             return (false, validation.ErrorMessage, null);
 
         if (await _db.Users.AnyAsync(u => u.Username == normalizedUsername, ct))
-            return (false, "The username is already taken.", null);
+            return (false, UsernameTakenMessage, null);
 
         var isFirst = !await _db.Users.AnyAsync(ct);
         var entity = new Entities.User
@@ -209,7 +221,7 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
     }
 
     /// <inheritdoc />
-    public async Task<(bool ok, string? error, User? user)> UpdateProfileAsync(string id, string? username, string? email, CancellationToken ct)
+    public async Task<(bool ok, string? error, User? user)> UpdateProfileAsync(string id, string? username, CancellationToken ct)
     {
         var entity = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (entity is null) return (false, "User not found.", null);
@@ -219,21 +231,14 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
         if (!validation.IsValid)
             return (false, validation.ErrorMessage, null);
 
-        if (!string.IsNullOrWhiteSpace(email))
-        {
-            if (!email.Contains('@') || email.Length > 256)
-                return (false, "The email address is invalid.", null);
-        }
-
         if (!string.Equals(entity.Username, normalizedUsername, StringComparison.Ordinal))
         {
             var exists = await _db.Users.AnyAsync(u => u.Username == normalizedUsername, ct);
             if (exists)
-                return (false, "The username is already taken.", null);
+                return (false, UsernameTakenMessage, null);
         }
 
         entity.Username = normalizedUsername;
-        entity.Email = email ?? string.Empty;
 
         await _db.SaveChangesAsync(ct);
 
@@ -247,10 +252,10 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
         if (entity is null) return (false, "User not found.");
 
         if (PasswordHasher.Verify(currentPassword, entity.PasswordHash) == PasswordVerificationResult.Failed)
-            return (false, "The current password is incorrect.");
+            return (false, CurrentPasswordIncorrectMessage);
 
         if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
-            return (false, "The new password must be at least 6 characters long.");
+            return (false, NewPasswordTooShortMessage);
 
         entity.PasswordHash = PasswordHasher.Hash(newPassword);
         entity.SecurityVersion++;
@@ -268,7 +273,7 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
     }
 
     /// <inheritdoc />
-    public async Task<(bool ok, string? error)> UpdateUserAsync(string id, string username, string? email, bool isAdmin, CancellationToken ct)
+    public async Task<(bool ok, string? error)> UpdateUserAsync(string id, string username, bool isAdmin, CancellationToken ct)
     {
         var entity = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (entity is null) return (false, "User not found.");
@@ -281,17 +286,10 @@ public class UserService(RezepteDbContext db, IUsernameValidator usernameValidat
         if (!string.Equals(entity.Username, normalizedUsername, StringComparison.Ordinal))
         {
             var exists = await _db.Users.AnyAsync(u => u.Username == normalizedUsername && u.Id != id, ct);
-            if (exists) return (false, "The username is already taken.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(email))
-        {
-            if (!email.Contains('@') || email.Length > 256)
-                return (false, "The email address is invalid.");
+            if (exists) return (false, UsernameTakenMessage);
         }
 
         entity.Username = normalizedUsername;
-        entity.Email = email ?? string.Empty;
         var adminChanged = entity.IsAdmin != isAdmin;
         entity.IsAdmin = isAdmin;
         if (adminChanged)

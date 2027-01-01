@@ -7,7 +7,7 @@ Rezepte ist eine deutschsprachige Webanwendung zur Verwaltung von Kochbüchern, 
 - Benutzerregistrierung, Login und Logout mit Cookie-Authentifizierung für die Weboberfläche.
 - Serverseitige Username-Validierung für Registrierung, Profil und Admin-Benutzerverwaltung.
 - JWT-Authentifizierung für API-Aufrufe.
-- Optionaler Demo-Daten bei der Registrierung: fünf vorbefüllte Kochbücher mit 43 Rezepten, fünf Kalendereinträge für die nächsten fünf Tage und Einkaufslisteneinträge.
+- Optionaler Demo-Daten bei der Registrierung: fünf vorbefüllte Kochbücher mit 43 Rezepten, fünf Kalendereinträge in den kommenden Tagen des laufenden Monats und Einkaufslisteneinträge.
 - Erster registrierter Benutzer wird automatisch Administrator.
 - Admin-Bereich für Benutzerverwaltung und globale Einstellungen.
 
@@ -33,7 +33,7 @@ Details zur Rezeptsuche und zu Beilagen stehen in [Docs/help/recipe-search.md](h
 ## Planung und Listen
 
 - Einkaufsliste mit Gruppen, abhakbaren Zutaten und Übernahme von Rezeptzutaten inklusive gruppierter Beilagenzutaten.
-- Kalenderansicht für geplante Rezepte mit optionaler Übernahme hinterlegter Beilagen.
+- Kalenderansicht für geplante Rezepte mit optionaler Übernahme hinterlegter Beilagen, einschließlich wöchentlich wiederkehrender Termine. Änderungen, die eine ganze Serie betreffen (Löschen eines Vorkommens, Verschieben des Serienbeginns, Beenden der Wiederholung), fragen vorher nach Bestätigung.
 
 Details zur Einkaufsliste stehen in [Docs/help/shopping-list.md](help/shopping-list.md).
 

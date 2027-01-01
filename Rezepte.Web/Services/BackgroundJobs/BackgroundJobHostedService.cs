@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Rezepte.Web.Data;
+using Rezepte.Web.Services.BackgroundJobs.Handlers;
 
 namespace Rezepte.Web.Services.BackgroundJobs;
 

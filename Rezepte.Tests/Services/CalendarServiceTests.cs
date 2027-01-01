@@ -196,6 +196,7 @@ public class CalendarServiceTests
         var (ok, error) = await sut.UpdateEventAsync(
             UserA,
             ev!.Id,
+            null,
             new DateTime(2025, 6, 2, 7, 30, 0),
             TimeSpan.FromHours(11),
             6,
@@ -225,10 +226,68 @@ public class CalendarServiceTests
         var sut = new CalendarService(db, CreateRecipeService().Object);
         var (_, _, ev) = await sut.CreateEventAsync(UserA, string.Empty, DateTime.Today, TimeSpan.Zero, 1, RecurrenceType.None, WeekDays.None, CancellationToken.None);
 
-        var (ok, error) = await sut.UpdateEventAsync(UserB, ev!.Id, DateTime.Today, TimeSpan.Zero, 2, RecurrenceType.None, WeekDays.None, CancellationToken.None);
+        var (ok, error) = await sut.UpdateEventAsync(UserB, ev!.Id, null, DateTime.Today, TimeSpan.Zero, 2, RecurrenceType.None, WeekDays.None, CancellationToken.None);
 
         ok.Should().BeFalse();
         error.Should().Be("Event not found");
+    }
+
+    /// <summary>
+    /// Update event async should persist a changed recipe assignment. Reproduces the usability-review
+    /// finding that changing the recipe of an existing calendar event was silently not persisted.
+    /// </summary>
+    [Fact]
+    public async Task UpdateEventAsync_ShouldPersistChangedRecipeAssignment()
+    {
+        using var db = CreateDb();
+        var oldRecipe = new Recipe { Id = "recipe-old", UserId = UserA, Title = "Suppe" };
+        var newRecipe = new Recipe { Id = "recipe-new", UserId = UserA, Title = "Auflauf" };
+        var recipes = new Mock<IRecipeService>();
+        recipes.Setup(s => s.GetByIdAsync(UserA, "recipe-old", It.IsAny<CancellationToken>())).ReturnsAsync(oldRecipe);
+        recipes.Setup(s => s.GetByIdAsync(UserA, "recipe-new", It.IsAny<CancellationToken>())).ReturnsAsync(newRecipe);
+        var sut = new CalendarService(db, recipes.Object);
+        var (_, _, ev) = await sut.CreateEventAsync(UserA, oldRecipe.Id, DateTime.Today, TimeSpan.Zero, 1, RecurrenceType.None, WeekDays.None, CancellationToken.None);
+
+        var (ok, error) = await sut.UpdateEventAsync(UserA, ev!.Id, "recipe-new", DateTime.Today, TimeSpan.Zero, 1, RecurrenceType.None, WeekDays.None, CancellationToken.None);
+
+        ok.Should().BeTrue();
+        error.Should().BeNull();
+        var updated = await sut.GetEventAsync(UserA, ev.Id, CancellationToken.None);
+        updated!.RecipeId.Should().Be("recipe-new");
+    }
+
+    /// <summary>
+    /// Update event async should persist the removal of a recipe assignment.
+    /// </summary>
+    [Fact]
+    public async Task UpdateEventAsync_ShouldPersistRemovedRecipeAssignment()
+    {
+        using var db = CreateDb();
+        var recipe = new Recipe { Id = "recipe-1", UserId = UserA, Title = "Suppe" };
+        var sut = new CalendarService(db, CreateRecipeService(recipe).Object);
+        var (_, _, ev) = await sut.CreateEventAsync(UserA, recipe.Id, DateTime.Today, TimeSpan.Zero, 1, RecurrenceType.None, WeekDays.None, CancellationToken.None);
+
+        var (ok, _) = await sut.UpdateEventAsync(UserA, ev!.Id, null, DateTime.Today, TimeSpan.Zero, 1, RecurrenceType.None, WeekDays.None, CancellationToken.None);
+
+        ok.Should().BeTrue();
+        var updated = await sut.GetEventAsync(UserA, ev.Id, CancellationToken.None);
+        updated!.RecipeId.Should().BeNull();
+    }
+
+    /// <summary>
+    /// Update event async should reject an unknown recipe.
+    /// </summary>
+    [Fact]
+    public async Task UpdateEventAsync_ShouldRejectUnknownRecipe()
+    {
+        using var db = CreateDb();
+        var sut = new CalendarService(db, CreateRecipeService().Object);
+        var (_, _, ev) = await sut.CreateEventAsync(UserA, string.Empty, DateTime.Today, TimeSpan.Zero, 1, RecurrenceType.None, WeekDays.None, CancellationToken.None);
+
+        var (ok, error) = await sut.UpdateEventAsync(UserA, ev!.Id, "missing", DateTime.Today, TimeSpan.Zero, 1, RecurrenceType.None, WeekDays.None, CancellationToken.None);
+
+        ok.Should().BeFalse();
+        error.Should().Be("Recipe not found");
     }
 
     /// <summary>
@@ -285,9 +344,8 @@ public class CalendarServiceTests
         var occurrences = (await sut.GetOccurrencesAsync(UserA, start, start.AddDays(10), CancellationToken.None)).ToList();
 
         occurrences.Select(o => o.Occurrence).Should().BeInAscendingOrder();
-        // The start date is emitted as base occurrence and again as weekly hit, followed by every matching weekday.
+        // The start date must appear exactly once, even though its weekday also matches the recurrence.
         occurrences.Select(o => o.Occurrence.Date).Should().Equal(
-            new DateTime(2025, 5, 5),
             new DateTime(2025, 5, 5),
             new DateTime(2025, 5, 7),
             new DateTime(2025, 5, 12),

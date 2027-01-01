@@ -16,6 +16,7 @@ public sealed class PluginManager : IPluginManager
     private readonly IPluginDirectoryRegistry _directoryRegistry;
     private readonly IPluginIntegrityVerifier _integrityVerifier;
     private readonly ILogger<PluginManager> _logger;
+    private readonly string _applicationDirectory;
     private readonly object _syncRoot = new();
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private IReadOnlyDictionary<string, ImportPluginDescriptor> _loadedPlugins = new Dictionary<string, ImportPluginDescriptor>();
@@ -28,13 +29,15 @@ public sealed class PluginManager : IPluginManager
     /// <param name="directoryRegistry">The directory registry parameter.</param>
     /// <param name="integrityVerifier">The integrity verifier parameter.</param>
     /// <param name="logger">The logger parameter.</param>
-    public PluginManager(IServiceScopeFactory scopeFactory, IHostEnvironment environment, IPluginDirectoryRegistry directoryRegistry, IPluginIntegrityVerifier integrityVerifier, ILogger<PluginManager> logger)
+    /// <param name="applicationDirectory">The application directory searched for an additional <c>plugins</c> root, alongside the content root. Defaults to <see cref="AppContext.BaseDirectory"/>.</param>
+    public PluginManager(IServiceScopeFactory scopeFactory, IHostEnvironment environment, IPluginDirectoryRegistry directoryRegistry, IPluginIntegrityVerifier integrityVerifier, ILogger<PluginManager> logger, string? applicationDirectory = null)
     {
         _scopeFactory = scopeFactory;
         _environment = environment;
         _directoryRegistry = directoryRegistry;
         _integrityVerifier = integrityVerifier;
         _logger = logger;
+        _applicationDirectory = applicationDirectory ?? AppContext.BaseDirectory;
     }
 
     /// <summary>
@@ -407,7 +410,7 @@ public sealed class PluginManager : IPluginManager
         var candidates = new[]
         {
             Path.Combine(_environment.ContentRootPath, "plugins"),
-            Path.Combine(AppContext.BaseDirectory, "plugins")
+            Path.Combine(_applicationDirectory, "plugins")
         };
 
         return candidates
